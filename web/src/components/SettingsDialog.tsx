@@ -25,6 +25,7 @@ interface SettingsSnapshot {
   max_messages_per_chat: number;
   rate_limit_rpm: number;
   redact_outbound_secrets: boolean;
+  compact_stale_tools: boolean;
   openrouter_key_set: boolean;
   openrouter_key_hint: string;
   telegram_configured: boolean;
@@ -58,6 +59,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
   const [maxMsgs, setMaxMsgs] = useState("100");
   const [rpm, setRpm] = useState("60");
   const [redactSecrets, setRedactSecrets] = useState(true);
+  const [compactTools, setCompactTools] = useState(true);
   const [orKeyInput, setOrKeyInput] = useState("");
   const [tgTokenInput, setTgTokenInput] = useState("");
   const [tgChatId, setTgChatId] = useState("");
@@ -79,6 +81,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
         setMaxMsgs(String(res.max_messages_per_chat));
         setRpm(String(res.rate_limit_rpm));
         setRedactSecrets(res.redact_outbound_secrets);
+        setCompactTools(res.compact_stale_tools ?? true);
         setTgChatId(res.telegram_chat_id || "");
         setOrKeyInput("");
         setTgTokenInput("");
@@ -107,6 +110,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
         max_messages_per_chat: Number.parseInt(maxMsgs, 10),
         rate_limit_rpm: Number.parseInt(rpm, 10),
         redact_outbound_secrets: redactSecrets,
+        compact_stale_tools: compactTools,
         telegram_chat_id: tgChatId.trim(),
       };
       if (orKeyInput.trim()) payload.openrouter_api_key = orKeyInput.trim();
@@ -313,6 +317,21 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                 onClick={() => setRedactSecrets((v) => !v)}
               >
                 {redactSecrets ? "Enabled" : "Disabled"}
+              </Button>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Compact Stale Tool Outputs</div>
+                <p className="text-[11px] text-muted-foreground">
+                  Trims oversized tool logs older than recent turns while keeping your system prompt KV-cache intact.
+                </p>
+              </div>
+              <Button
+                variant={compactTools ? "default" : "outline"}
+                size="sm"
+                onClick={() => setCompactTools((v) => !v)}
+              >
+                {compactTools ? "Enabled" : "Disabled"}
               </Button>
             </div>
             <div className="space-y-1.5 max-w-xs">

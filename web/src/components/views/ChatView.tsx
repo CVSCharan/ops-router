@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -48,11 +48,13 @@ import {
   type ChatSessionDetail,
   type ChatSessionSummary,
   type FreeModel,
+  type MasterBrainModel,
   type MasterBrainResponse,
   type ProfileEntry,
   type TabId,
   type WorktreeItem,
 } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
 
 interface ChatViewProps {
   apiKey: string;
@@ -274,6 +276,7 @@ export function ChatView({
   onAfterTurn,
   onRunTrackedJob,
 }: ChatViewProps) {
+  const { currency } = useGateway();
   const [localModel, setLocalModel] = useState("router/auto");
   const model = selectedModel ?? localModel;
   const setModel = (next: string) => {
@@ -313,6 +316,56 @@ export function ChatView({
   const activeModel = customModel.trim() || model;
   const messages = chatBuffers[sessionId] ?? [];
   const streaming = Boolean(streamingSessions[sessionId]);
+
+  const estInputTokens = useMemo(
+    () =>
+      Math.max(
+        0,
+        Math.ceil((prompt.length + attachedCtx.reduce((acc, c) => acc + c.content.length, 0)) / 4),
+      ),
+    [prompt, attachedCtx],
+  );
+
+  const preflightHint = useMemo(() => {
+    if (!masterBrain?.categories) return null;
+    const allModels = new Map<string, MasterBrainModel>();
+    for (const block of Object.values(masterBrain.categories)) {
+      for (const m of block.catalog) {
+        if (!allModels.has(m.id)) allModels.set(m.id, m);
+      }
+    }
+    const resolvedId = profiles[activeModel]?.model ?? activeModel;
+    const current = allModels.get(resolvedId);
+    if (!current) return null;
+
+    const estOutTokens = 1000;
+    const estUsd =
+      (current.prompt_usd_1m * estInputTokens + current.completion_usd_1m * estOutTokens) / 1_000_000;
+    const rate = masterBrain.usd_inr_rate || 84.5;
+    const label =
+      estUsd === 0
+        ? "$0"
+        : currency === "INR"
+          ? `₹${(estUsd * rate).toFixed(2)}`
+          : `$${estUsd.toFixed(4)}`;
+
+    let cheaper: { id: string; name: string; savePct: number } | null = null;
+    if (estInputTokens > 0 && estUsd >= 0.005) {
+      const codePool = masterBrain.categories.code?.top ?? [];
+      for (const cand of codePool) {
+        if (cand.id === current.id || cand.master_score < 75) continue;
+        if (!cand.supported_parameters.includes("tools")) continue;
+        const candUsd =
+          (cand.prompt_usd_1m * estInputTokens + cand.completion_usd_1m * estOutTokens) / 1_000_000;
+        if (candUsd <= estUsd * 0.25) {
+          const savePct = Math.round((1 - candUsd / estUsd) * 100);
+          cheaper = { id: cand.id, name: cand.name, savePct };
+          break;
+        }
+      }
+    }
+    return { label, cheaper };
+  }, [masterBrain, profiles, activeModel, estInputTokens, currency]);
 
   const codeTop = masterBrain?.categories?.code?.top ?? [];
   const seenIds = new Set(codeTop.map((m) => m.id));
@@ -1357,15 +1410,26 @@ export function ChatView({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[10px] text-muted-foreground">
           <span>Type <code className="rounded bg-muted px-1 font-mono">/</code> for prompts · <kbd className="rounded bg-muted px-1 font-mono">↑</kbd> recall · <kbd className="rounded bg-muted px-1 font-mono">Esc</kbd> stop</span>
-          <span className="font-mono">
-            ~{Math.max(
-              0,
-              Math.ceil(
-                (prompt.length + attachedCtx.reduce((acc, c) => acc + c.content.length, 0)) / 4,
-              ),
-            ).toLocaleString()}{" "}
-            est. input tokens
-          </span>
+          <div className="flex flex-wrap items-center gap-2 font-mono">
+            {preflightHint && (
+              <span>
+                Est. {preflightHint.label}
+                {preflightHint.cheaper && (
+                  <span className="ml-1.5 inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+                    Save ~{preflightHint.cheaper.savePct}% with {preflightHint.cheaper.name}
+                    <button
+                      type="button"
+                      onClick={() => setCustomModel(preflightHint.cheaper!.id)}
+                      className="underline hover:text-foreground"
+                    >
+                      Use
+                    </button>
+                  </span>
+                )}
+              </span>
+            )}
+            <span>~{estInputTokens.toLocaleString()} est. input tokens</span>
+          </div>
         </div>
       </Card>
       </div>

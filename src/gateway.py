@@ -27,6 +27,7 @@ from src import (
     bandit,
     context_tools,
     db,
+    harness_opt,
     master_brain,
     secret_guard,
     smoke_test,
@@ -193,33 +194,8 @@ def _normalize_params(payload: dict[str, Any], profile: ProfileConfig | None) ->
 
 
 def _apply_prompt_caching(messages: Any) -> Any:
-    """Attach ephemeral cache_control markers to system messages for prompt caching."""
-    if not isinstance(messages, list):
-        return messages
-
-    updated: list[Any] = []
-    for msg in messages:
-        if not isinstance(msg, dict) or msg.get("role") != "system":
-            updated.append(msg)
-            continue
-
-        msg_copy = dict(msg)
-        content = msg_copy.get("content")
-        if isinstance(content, str) and content:
-            msg_copy["content"] = [
-                {
-                    "type": "text",
-                    "text": content,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ]
-        elif isinstance(content, list) and content:
-            parts = [dict(p) if isinstance(p, dict) else p for p in content]
-            if isinstance(parts[-1], dict) and "cache_control" not in parts[-1]:
-                parts[-1]["cache_control"] = {"type": "ephemeral"}
-            msg_copy["content"] = parts
-        updated.append(msg_copy)
-    return updated
+    """Keep system messages at the top and attach ephemeral cache_control markers."""
+    return harness_opt.stabilize_cache_prefix(messages)
 
 
 def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool, list[str]]:
@@ -232,6 +208,14 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool, l
     payload = _normalize_params(dict(body), profile)
     is_paid = True
     fallbacks: list[str] = []
+
+    if settings.compact_stale_tools and isinstance(payload.get("messages"), list):
+        compacted, saved_chars = harness_opt.compact_stale_tool_messages(payload["messages"])
+        payload["messages"] = compacted
+        if saved_chars > 0:
+            logger.info(
+                "Harness compacted %d stale tool chars for %s", saved_chars, requested_model
+            )
 
     if profile is not None:
         is_paid = profile.paid
@@ -661,6 +645,7 @@ def _settings_snapshot() -> dict[str, Any]:
         "max_messages_per_chat": settings.max_messages_per_chat,
         "rate_limit_rpm": settings.rate_limit_rpm,
         "redact_outbound_secrets": settings.redact_outbound_secrets,
+        "compact_stale_tools": settings.compact_stale_tools,
         "openrouter_key_set": bool(or_hint),
         "openrouter_key_hint": or_hint,
         "telegram_configured": tg_set,
@@ -705,6 +690,7 @@ async def api_update_settings(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="rate_limit_rpm must be 0..6000")
 
     redact = bool(body.get("redact_outbound_secrets", settings.redact_outbound_secrets))
+    compact_tools = bool(body.get("compact_stale_tools", settings.compact_stale_tools))
     env_updates: dict[str, str] = {
         "USD_INR_RATE": str(usd_inr),
         "SOFT_ALERT_USD": f"{soft:.2f}",
@@ -714,6 +700,7 @@ async def api_update_settings(request: Request) -> dict[str, Any]:
         "MAX_MESSAGES_PER_CHAT": str(max_msgs),
         "RATE_LIMIT_RPM": str(rpm),
         "REDACT_OUTBOUND_SECRETS": "true" if redact else "false",
+        "COMPACT_STALE_TOOLS": "true" if compact_tools else "false",
     }
 
     settings.usd_inr_rate = usd_inr
@@ -724,6 +711,7 @@ async def api_update_settings(request: Request) -> dict[str, Any]:
     settings.max_messages_per_chat = max_msgs
     settings.rate_limit_rpm = rpm
     settings.redact_outbound_secrets = redact
+    settings.compact_stale_tools = compact_tools
 
     new_or_key = str(body.get("openrouter_api_key") or "").strip()
     if new_or_key:
