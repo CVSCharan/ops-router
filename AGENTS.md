@@ -26,6 +26,8 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **M4:** VS Code IDE config kit (Roo Code + Continue + lean MCPs + `.clineignore`/`.rooignore`), `ops-router service install` autostart, clean-machine 3-OS acceptance check, and 1-week real-world test.
 - **M5:** GitHub remote workflow (`.github/` templates, labels, branch protection, `CODEOWNERS`, Dependabot, Jules setup, `ops-router update` tagged-release pulls).
 - **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `src/ui/index.html`, `/api/spend`, `/api/events`, `/api/profiles`) sharing the same gateway and SQLite store as VS Code.
+- **M7:** Pure-Python UCB1 outcome-feedback scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) and external harness integration (`ide/hermes-agent-setup.md`).
+- **M8:** 14-day Daily FinOps Analytics + Telegram Digest (`ops-router digest`, `/api/analytics/daily`) and ParaDev-style Parallel Git Worktree Orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees*`) with test-gated merge.
 
 ## Maintenance & Git Rules
 - **Local runtime only:** Do not deploy to a public server. Run locally via `uv run ops-router serve` (or `ops-router service install`).
@@ -43,3 +45,5 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - [docs/README.md](./docs/README.md)
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/progress.md](./docs/progress.md)
+- [docs/troubleshooting.md](./docs/troubleshooting.md)
+- [CHANGELOG.md](./CHANGELOG.md)

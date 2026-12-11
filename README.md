@@ -15,7 +15,7 @@ uv run ops-router init
 uv run ops-router serve
 ```
 
-- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env` (includes Chat Playground, **Free Models (`$0` Chat Only)** selector, FinOps Spend, Doctor, Sync Catalog, Smoke Gate, and UCB1 Bandit rankings).
+- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env` (includes Chat Playground, **Free Models (`$0` Chat Only)** selector, FinOps Spend + 14-day Daily Analytics chart, OpenRouter Balance Sync & Telegram Digest, Doctor, Sync Catalog, Smoke Gate, UCB1 Bandit rankings, and **Parallel Workspaces**).
 - **VS Code Setup:** Point Roo Code / Continue to `http://127.0.0.1:4000/v1` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
 - **Health Check:** Run `uv run ops-router doctor` (add `--network` to test OpenRouter reachability).
 
@@ -34,6 +34,8 @@ uv run ops-router serve
 | `ops-router service` | Ready | Installs/uninstalls native OS autostart (`install [--dry-run]`, `uninstall`). |
 | `ops-router update` | Ready | Pulls latest verified release tag (`v*`), runs `pytest`, and rolls back on failure. |
 | `ops-router rank` | Ready | Displays UCB1 outcome-feedback rankings per role from SQLite telemetry. |
+| `ops-router digest` | Ready | Prints daily FinOps analytics digest (`--send` pushes to Telegram). |
+| `ops-router worktree` | Ready | Manages ParaDev-style isolated `.worktrees/` (`create`, `list`, `diff`, `merge`, `remove`). |
 
 ---
 
@@ -67,6 +69,8 @@ ops-router/
 │   ├── cli.py              # Cross-platform ops-router CLI
 │   ├── config.py           # Settings, platformdirs paths, profiles.yaml loader
 │   ├── db.py               # Embedded SQLite (WAL) FinOps & telemetry store
+│   ├── alerts.py           # Live OpenRouter /api/v1/key sync, Telegram alerts & daily digest
+│   ├── bandit.py           # Pure-Python UCB1 outcome-feedback model ranker
 │   ├── router.py           # Zero-cost router/auto heuristic classifier
 │   ├── loop_guard.py       # Hash-based 3-repeat loop detector
 │   ├── sync_models.py      # OpenRouter catalog diff & docs/model-updates.md generator
@@ -78,7 +82,7 @@ ops-router/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (external sockets blocked)
+├── tests/                  # Hermetic pytest suite (53 tests, external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
 ```

@@ -6,10 +6,10 @@
 
 ## 1. System Summary
 
-- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage`) alongside the local Web UI (`/`, `/api/spend`, `/api/events`, `/api/profiles`).
-- **VS Code + MCP Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), and lean **MCPs** (Context7 + Git).
-- **FinOps & Safety Guardrails (`src/db.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, metadata-only) tracking 5 tables, \$15/month cap (\$10 buffer halts `reasoning`/`plan` escalations), `cached_tokens` accounting, and hash-based loop detection.
-- **Model Lifecycle (`src/sync_models.py`, `src/smoke_test.py`):** Queries `GET /api/v1/models`, filters by `supported_parameters`, diffs `catalog_snapshot.json`, and gates promotions with a 4-case smoke test.
+- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage`) alongside the local Web UI (`/`, `/api/spend`, `/api/analytics/daily`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
+- **VS Code + MCP + Harness Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), lean **MCPs** (Context7 + Git), and `NousResearch/hermes-agent`.
+- **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only) tracking 6 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`), \$15/month cap (\$10 buffer), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
+- **Parallel Worktrees & Model Lifecycle (`src/worktrees.py`, `src/sync_models.py`, `src/smoke_test.py`, `src/bandit.py`):** ParaDev-style `.worktrees/<task>` isolation with test-gated merge, OpenRouter catalog diffing (`GET /api/v1/models`), 4-case smoke-test promotion gate, and UCB1 outcome ranking.
 
 ---
 
@@ -19,9 +19,10 @@
 | :--- | :--- |
 | [../README.md](../README.md) | Quickstart (<5 min), CLI reference, Web UI, profiles, and repo layout. |
 | [architecture.md](./architecture.md) | System diagram, role-based routing, `router/auto` rules, guardrails, and SQLite schema. |
-| [progress.md](./progress.md) | Milestone tracker (M0–M6), checklists, and decision log. |
+| [progress.md](./progress.md) | Milestone tracker (M0–M8), checklists, and decision log. |
 | [troubleshooting.md](./troubleshooting.md) | `ops-router doctor`-driven diagnostics and runtime fixes. |
 | [../ide/roo-code-setup.md](../ide/roo-code-setup.md) | VS Code (Roo Code + Continue + lean MCP) configuration guide. |
+| [../ide/hermes-agent-setup.md](../ide/hermes-agent-setup.md) | Hermes Agent external harness integration guide. |
 | [../AGENTS.md](../AGENTS.md) | Agent rules, non-negotiables, and two-lane GitHub workflow. |
 | [../CHANGELOG.md](../CHANGELOG.md) | Versioned change history across milestones. |
 
@@ -29,5 +30,6 @@
 
 ## 3. Current Status
 
-- **Implemented & Released (`v0.2.0`+):** **M1a–M1c, M2a–M2c, M3–M7**, Web UI action controls (`doctor`, `sync-models`, `smoke-test`, `bandit`), and **Free Models (`$0` Chat Only)** discovery with agentic-tool block — **47 hermetic tests** passing, 3-OS CI + `gitleaks` verified, `agent-ok`/`needs-human` labels created.
-- **Live Status:** Gateway running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
+- **Implemented (`v0.2.0`+ on `main`):** **M1a–M1c, M2a–M2c, M3–M8** — including Web UI action controls, **Free Models (`$0` Chat Only)** discovery with agentic-tool block, OpenRouter `/api/v1/key` billing sync, one-way Telegram alerts + daily digest, 14-day Daily Analytics SVG chart, and ParaDev-style `.worktrees/` orchestrator.
+- **Verification:** **53 hermetic tests** passing (`pytest`), `ruff` clean, and 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified green on `main`.
+- **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).

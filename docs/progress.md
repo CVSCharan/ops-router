@@ -1,7 +1,7 @@
 # Implementation Roadmap & Progress Tracker
 
-> **Status:** `PLANNING / REVISED FOR CURSOR-STYLE PERSONAL STACK`  
-> **Rule:** Finalize Phase 0 decisions before writing implementation code. Update checkboxes as each task completes.
+> **Status:** `ACTIVE / M1–M8 IMPLEMENTED (v0.2.0+ ON main; 1-WEEK LIVE TEST PENDING)`  
+> **Rule:** Update checklists and the decision log as each milestone or operational change lands.
 
 ---
 
@@ -10,7 +10,7 @@
 | Phase | Name | Goal | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
-| **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
+| **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `DONE` |
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps (`DONE`). **M2b:** Loop guard & `router/auto` (`DONE`). **M2c:** Prompt caching & fallback chains (`DONE`). | `DONE` |
 | **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
 | **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
@@ -90,3 +90,4 @@
 | 2026-12-11 | Released `v0.1.0` on `main`, created `agent-ok`/`needs-human` labels, added streaming 5xx fallback + connection pooling + `X-Request-Id`, and kept UI embedded (no Next.js/React). | Keeps single-process simplicity while matching production reliability and UI/CLI security boundaries. |
 | 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
 | 2026-12-11 | Completed M1a & M1b (PR #1 green across Ubuntu, macOS, Windows + gitleaks); deferred M1c containers until after M2. | Core gateway, CLI, packaging, and 3-OS portability verified before starting M2 SQLite telemetry. |
+| 2026-12-11 | Completed **M8** (PR #11 green across 3 OSes + gitleaks): 14-day Daily Analytics, Telegram Digest, and ParaDev-style `.worktrees/` orchestrator with test-gated merge. | Enables daily FinOps visibility and safe parallel agent/task isolation without leaving the single-process Python stack. |
