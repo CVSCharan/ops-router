@@ -6,6 +6,8 @@ import hmac
 import json
 import logging
 import time
+import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
 
@@ -24,8 +26,21 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 settings = Settings()
 profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
 
-app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0")
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Manage shared upstream HTTP connection pool across the gateway lifecycle."""
+    _app.state.shared_client = httpx.AsyncClient(timeout=120.0)
+    try:
+        yield
+    finally:
+        await _app.state.shared_client.aclose()
+        _app.state.shared_client = None
+
+
+app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0", lifespan=_lifespan)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
+app.state.shared_client = None
 loop_guard = LoopGuard()
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
@@ -174,9 +189,19 @@ def _openrouter_headers() -> dict[str, str]:
     }
 
 
-def _upstream_client() -> httpx.AsyncClient:
-    """Create AsyncClient using injected test transport when present."""
-    return httpx.AsyncClient(timeout=120.0, transport=app.state.upstream_transport)
+@asynccontextmanager
+async def _upstream_client() -> AsyncIterator[httpx.AsyncClient]:
+    """Yield shared pooled AsyncClient in production, or isolated mock client in tests."""
+    if app.state.upstream_transport is not None:
+        async with httpx.AsyncClient(timeout=120.0, transport=app.state.upstream_transport) as c:
+            yield c
+        return
+    shared = getattr(app.state, "shared_client", None)
+    if shared is not None and not shared.is_closed:
+        yield shared
+        return
+    async with httpx.AsyncClient(timeout=120.0) as c:
+        yield c
 
 
 def _safe_json_error(resp: httpx.Response) -> dict[str, Any]:
@@ -411,6 +436,7 @@ async def chat_completions(request: Request) -> Any:
 
     url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
     headers = _openrouter_headers()
+    req_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
     started = time.monotonic()
 
     if not payload.get("stream"):
@@ -443,7 +469,9 @@ async def chat_completions(request: Request) -> Any:
             status=resp.status_code,
             tags=tags,
         )
-        resp_headers = {"X-Ops-Loop-Action": loop_action_header} if loop_action_header else None
+        resp_headers: dict[str, str] = {"X-Request-Id": req_id}
+        if loop_action_header:
+            resp_headers["X-Ops-Loop-Action"] = loop_action_header
         return JSONResponse(status_code=resp.status_code, content=data, headers=resp_headers)
 
     async def stream_openrouter() -> AsyncIterator[bytes]:
@@ -528,7 +556,9 @@ async def chat_completions(request: Request) -> Any:
             tags=tags,
         )
 
-    resp_headers = {"X-Ops-Loop-Action": loop_action_header} if loop_action_header else None
+    resp_headers: dict[str, str] = {"X-Request-Id": req_id}
+    if loop_action_header:
+        resp_headers["X-Ops-Loop-Action"] = loop_action_header
     return StreamingResponse(
         stream_openrouter(), media_type="text/event-stream", headers=resp_headers
     )
