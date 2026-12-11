@@ -122,7 +122,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (85 tests, external sockets blocked) + web Vitest suite (6 tests)
+├── tests/                  # Hermetic pytest suite (87 tests, external sockets blocked) + web Vitest suite (6 tests)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```

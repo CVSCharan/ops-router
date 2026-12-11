@@ -76,6 +76,26 @@ export interface CustomProviderItem {
   key_hint: string;
 }
 
+export interface McpServerItem {
+  id: string;
+  transport: "stdio" | "http";
+  command: string;
+  args: string[];
+  url: string;
+  env_keys: string[];
+  env_masked: Record<string, string>;
+  enabled: boolean;
+  tool_count: number;
+  est_schema_tokens: number;
+  tools: string[];
+}
+
+export interface McpRegistryResponse {
+  servers: McpServerItem[];
+  total_enabled_schema_tokens: number;
+  high_overhead_warning: boolean;
+}
+
 export interface ActiveWorkspace {
   id?: string | null;
   active?: boolean;

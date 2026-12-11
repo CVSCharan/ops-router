@@ -29,6 +29,7 @@ from src import (
     db,
     harness_opt,
     master_brain,
+    mcp_registry,
     routes_workspace,
     secret_guard,
     smoke_test,
@@ -791,6 +792,74 @@ def api_delete_provider(provider_id: str) -> dict[str, Any]:
     if not deleted:
         raise HTTPException(status_code=404, detail="Provider not found")
     return {"deleted": True, "providers": custom_providers.list_providers(settings)}
+
+
+@app.get("/api/mcp-servers", dependencies=[Depends(_verify_auth)])
+def api_list_mcp_servers() -> dict[str, Any]:
+    """List configured custom MCP servers and estimated per-turn schema token overhead."""
+    return mcp_registry.list_mcp_servers(settings)
+
+
+@app.post("/api/mcp-servers", dependencies=[Depends(_verify_auth)])
+async def api_upsert_mcp_server(request: Request) -> dict[str, Any]:
+    """Add an MCP server via form fields or standard mcpServers JSON import."""
+    body = await request.json()
+    raw_json = str(body.get("mcp_json") or "").strip()
+    try:
+        if raw_json:
+            return mcp_registry.import_mcp_servers_json(settings, raw_json)
+        raw_args = body.get("args")
+        args = (
+            [str(a) for a in raw_args]
+            if isinstance(raw_args, list)
+            else str(raw_args or "").split()
+        )
+        return mcp_registry.upsert_mcp_server(
+            settings,
+            server_id=str(body.get("id") or ""),
+            command=str(body.get("command") or ""),
+            args=args,
+            url=str(body.get("url") or ""),
+            enabled=bool(body.get("enabled", True)),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.patch("/api/mcp-servers/{server_id}", dependencies=[Depends(_verify_auth)])
+async def api_toggle_mcp_server(server_id: str, request: Request) -> dict[str, Any]:
+    """Enable or disable a configured MCP server."""
+    body = await request.json()
+    try:
+        return mcp_registry.toggle_mcp_server(
+            settings, server_id, enabled=bool(body.get("enabled", True))
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/mcp-servers/{server_id}/inspect", dependencies=[Depends(_verify_auth)])
+def api_inspect_mcp_server(server_id: str) -> dict[str, Any]:
+    """Inspect tools/list on an MCP server and calculate FinOps schema token overhead."""
+    runner = getattr(app.state, "mcp_stdio_runner", None)
+    kwargs: dict[str, Any] = {"http_transport": app.state.sync_transport}
+    if runner is not None:
+        kwargs["stdio_runner"] = runner
+    try:
+        return mcp_registry.inspect_mcp_server(settings, server_id, **kwargs)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"MCP inspect failed: {exc}") from exc
+
+
+@app.delete("/api/mcp-servers/{server_id}", dependencies=[Depends(_verify_auth)])
+def api_delete_mcp_server(server_id: str) -> dict[str, Any]:
+    """Delete a configured MCP server."""
+    deleted = mcp_registry.delete_mcp_server(settings, server_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="MCP server not found")
+    return mcp_registry.list_mcp_servers(settings)
 
 
 @app.get("/api/analytics/daily", dependencies=[Depends(_verify_auth)])

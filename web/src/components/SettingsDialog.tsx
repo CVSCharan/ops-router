@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { InfoTip } from "@/components/ui/tooltip";
-import { apiFetch, type CurrencyCode, type CustomProviderItem } from "@/lib/api";
+import {
+  apiFetch,
+  type CurrencyCode,
+  type CustomProviderItem,
+  type McpRegistryResponse,
+} from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface SettingsSnapshot {
@@ -73,6 +79,13 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
   const [provUrl, setProvUrl] = useState("");
   const [provModels, setProvModels] = useState("");
   const [provKey, setProvKey] = useState("");
+  const [mcpData, setMcpData] = useState<McpRegistryResponse | null>(null);
+  const [mcpId, setMcpId] = useState("");
+  const [mcpCmd, setMcpCmd] = useState("");
+  const [mcpArgs, setMcpArgs] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
+  const [mcpJson, setMcpJson] = useState("");
+  const [inspectingId, setInspectingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -80,13 +93,15 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
     let active = true;
     void (async () => {
       try {
-        const [res, provRes] = await Promise.all([
+        const [res, provRes, mcpRes] = await Promise.all([
           apiFetch<SettingsSnapshot>("/api/settings", apiKey),
           apiFetch<{ providers: CustomProviderItem[] }>("/api/providers", apiKey),
+          apiFetch<McpRegistryResponse>("/api/mcp-servers", apiKey),
         ]);
         if (!active) return;
         setSnapshot(res);
         setProviders(provRes.providers || []);
+        setMcpData(mcpRes);
         setUsdInr(String(res.usd_inr_rate));
         setSoftUsd(res.soft_alert_usd.toFixed(2));
         setCapUsd(res.monthly_cap_usd.toFixed(2));
@@ -172,6 +187,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
             <TabsTrigger value="budget">Budget &amp; Retention</TabsTrigger>
             <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
             <TabsTrigger value="integrations">Integrations &amp; Keys</TabsTrigger>
+            <TabsTrigger value="mcp">MCP Servers</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-4 pt-2">
@@ -553,6 +569,233 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                     Add
                   </Button>
                 </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="mcp" className="space-y-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+              <div className="flex items-center gap-2 text-xs">
+                <Plug className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="font-medium">Enabled Tool Schema Overhead:</span>
+                <Badge
+                  variant={mcpData?.high_overhead_warning ? "warning" : "success"}
+                  className="font-mono text-[10px]"
+                >
+                  ~{mcpData?.total_enabled_schema_tokens ?? 0} tokens/turn
+                </Badge>
+              </div>
+              {mcpData?.high_overhead_warning && (
+                <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                  High overhead (&gt;2,000 tokens/turn) — disable unused MCPs to save spend.
+                </span>
+              )}
+            </div>
+
+            {(mcpData?.servers ?? []).length > 0 && (
+              <div className="space-y-2">
+                {(mcpData?.servers ?? []).map((srv) => (
+                  <div
+                    key={srv.id}
+                    className="space-y-1.5 rounded-lg border border-border bg-background p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-mono font-medium">
+                          <span>{srv.id}</span>
+                          <Badge variant="outline" className="text-[10px]">
+                            {srv.transport}
+                          </Badge>
+                          <Badge variant="secondary" className="text-[10px]">
+                            {srv.tool_count} tools · ~{srv.est_schema_tokens} tok
+                          </Badge>
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-muted-foreground">
+                          {srv.transport === "http"
+                            ? srv.url
+                            : `${srv.command} ${srv.args.join(" ")}`.trim()}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant={srv.enabled ? "default" : "outline"}
+                          onClick={async () => {
+                            try {
+                              const next = await apiFetch<McpRegistryResponse>(
+                                `/api/mcp-servers/${encodeURIComponent(srv.id)}`,
+                                apiKey,
+                                {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ enabled: !srv.enabled }),
+                                },
+                              );
+                              setMcpData(next);
+                            } catch (err) {
+                              toast.error((err as Error).message);
+                            }
+                          }}
+                        >
+                          {srv.enabled ? "Enabled" : "Disabled"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={inspectingId === srv.id}
+                          onClick={async () => {
+                            setInspectingId(srv.id);
+                            try {
+                              const next = await apiFetch<McpRegistryResponse>(
+                                `/api/mcp-servers/${encodeURIComponent(srv.id)}/inspect`,
+                                apiKey,
+                                { method: "POST" },
+                              );
+                              setMcpData(next);
+                              toast.success(`Inspected tools on ${srv.id}`);
+                            } catch (err) {
+                              toast.error((err as Error).message);
+                            } finally {
+                              setInspectingId(null);
+                            }
+                          }}
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${inspectingId === srv.id ? "animate-spin" : ""}`}
+                          />
+                          Inspect
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Delete MCP server ${srv.id}`}
+                          className="h-7 w-7"
+                          onClick={async () => {
+                            try {
+                              const next = await apiFetch<McpRegistryResponse>(
+                                `/api/mcp-servers/${encodeURIComponent(srv.id)}`,
+                                apiKey,
+                                { method: "DELETE" },
+                              );
+                              setMcpData(next);
+                              toast.success(`Removed MCP server ${srv.id}`);
+                            } catch (err) {
+                              toast.error((err as Error).message);
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                    {srv.tools.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {srv.tools.slice(0, 12).map((t) => (
+                          <Badge key={t} variant="outline" className="font-mono text-[10px]">
+                            {t}
+                          </Badge>
+                        ))}
+                        {srv.tools.length > 12 && (
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            +{srv.tools.length - 12} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+              <div className="text-xs font-semibold">Add MCP Server (stdio or HTTP)</div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Input
+                  value={mcpId}
+                  onChange={(e) => setMcpId(e.target.value)}
+                  placeholder="Server ID (e.g. context7)"
+                  className="h-8 font-mono text-xs"
+                />
+                <Input
+                  value={mcpUrl}
+                  onChange={(e) => setMcpUrl(e.target.value)}
+                  placeholder="HTTP URL (optional, http://...)"
+                  className="h-8 font-mono text-xs"
+                />
+                <Input
+                  value={mcpCmd}
+                  onChange={(e) => setMcpCmd(e.target.value)}
+                  placeholder="Command (e.g. npx)"
+                  className="h-8 font-mono text-xs"
+                />
+                <div className="flex gap-1.5">
+                  <Input
+                    value={mcpArgs}
+                    onChange={(e) => setMcpArgs(e.target.value)}
+                    placeholder="Args (e.g. -y @upstash/context7-mcp)"
+                    className="h-8 font-mono text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!mcpId.trim() || (!mcpCmd.trim() && !mcpUrl.trim())}
+                    onClick={async () => {
+                      try {
+                        const next = await apiFetch<McpRegistryResponse>("/api/mcp-servers", apiKey, {
+                          method: "POST",
+                          body: JSON.stringify({
+                            id: mcpId.trim(),
+                            command: mcpCmd.trim(),
+                            args: mcpArgs.trim(),
+                            url: mcpUrl.trim(),
+                          }),
+                        });
+                        setMcpData(next);
+                        setMcpId("");
+                        setMcpCmd("");
+                        setMcpArgs("");
+                        setMcpUrl("");
+                        toast.success("Added MCP server");
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      }
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-1.5 border-t border-border pt-2">
+                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Or Paste Standard mcpServers JSON
+                </div>
+                <Textarea
+                  value={mcpJson}
+                  onChange={(e) => setMcpJson(e.target.value)}
+                  rows={3}
+                  placeholder='{"mcpServers": {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}}'
+                  className="font-mono text-[11px]"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!mcpJson.trim()}
+                  onClick={async () => {
+                    try {
+                      const next = await apiFetch<McpRegistryResponse>("/api/mcp-servers", apiKey, {
+                        method: "POST",
+                        body: JSON.stringify({ mcp_json: mcpJson }),
+                      });
+                      setMcpData(next);
+                      setMcpJson("");
+                      toast.success("Imported mcpServers JSON");
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    }
+                  }}
+                >
+                  Import JSON
+                </Button>
               </div>
             </div>
           </TabsContent>

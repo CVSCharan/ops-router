@@ -106,6 +106,7 @@
 - [x] **M13f (3-Sub-Page FinOps Spend Split):** Split `FinOpsView.tsx` into `FinOpsOverview.tsx`, `FinOpsLedger.tsx`, and `FinOpsInsights.tsx` with expandable **FinOps Spend** sidebar sub-menu (`Overview`, `Spend Ledger`, `Breakdowns`), synced `Tabs`, `#spend/*` hash routing, and `⌘K` entries.
 - [x] **M13g (First-Class Workspace Registry):** Replaced forced `BASE_DIR` default with `data/workspaces.json` (`No Workspace` default for General Chat), added `POST /api/workspaces`, `POST /api/workspaces/{id}/activate`, `DELETE /api/workspaces/{id}`, and **Create / Switch / Detach Workspace** UI in `ChatView.tsx`.
 - [x] **M13h (Custom AI Providers):** Added `src/custom_providers.py` (`data/providers.json` + write-only `ORP_PROVIDER_*_KEY` in `.env`), `GET/POST/DELETE /api/providers`, `custom:<provider>/<model>` routing through Budget Cap/Loop Guard/Secret Firewall/Ledger, and **Settings** + **Chat Model Selector** UI (`tests/test_custom_providers.py`).
+- [x] **M13i (Custom MCP Servers Registry):** Added `src/mcp_registry.py` (`data/mcp_servers.json`, standard `mcpServers` JSON import, masked env/headers, `initialize` + `tools/list` inspection, and FinOps schema-token overhead warning at `>2,000` tokens/turn), `/api/mcp-servers*` routes, and **Settings → MCP Servers** tab (`tests/test_mcp_registry.py`, **87 passed** in `pytest`).
 
 ---
 

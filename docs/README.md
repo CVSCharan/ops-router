@@ -35,6 +35,6 @@
 ## 3. Current Status
 
 - **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1–M13**, including Anthropic `/v1/messages` adapter for **Claude Code** (`src/anthropic_adapter.py`), Outbound Secret-Redaction Firewall (`src/secret_guard.py`), `GET/PUT /api/settings` (**Settings** `⌘,`), **Model Brain** (`Eye` details + 2–4 model comparison), **Harness Optimization** (`src/harness_opt.py`, `$0` Prompt Optimizer, optional `$0` Ollama fallback, Pre-Flight Cost Hint), built-in **stdio MCP server (`orp-gateway mcp`)**, **3-Sub-Page FinOps Spend** (`#spend/*`), and **First-Class Workspaces** (`No Workspace` default + `data/workspaces.json` + `.code-workspace` Import/Export).
-- **Verification:** **85 hermetic Python tests** (`pytest`) + **6 Vitest frontend tests** passing, `ruff` clean, `oxlint` **0 warnings / 0 errors**, `vite build` (`src/ui/dist/`) + 3-OS CI + `gitleaks` verified.
+- **Verification:** **87 hermetic Python tests** (`pytest`) + **6 Vitest frontend tests** passing, `ruff` clean, `oxlint` **0 warnings / 0 errors**, `vite build` (`src/ui/dist/`) + 3-OS CI + `gitleaks` verified.
 - **Architectural Boundary:** `orp-gateway` remains strictly local-first (SQLite + IDE/Hermes harness + Lane B via GitHub/Jules); any future cloud/RBAC/IP-quota edition belongs in a separate sibling repo (`orp-cloud`).
 - **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
