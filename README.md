@@ -15,7 +15,7 @@ uv run ops-router init
 uv run ops-router serve
 ```
 
-- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env`.
+- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env` (includes Chat Playground, **Free Models (`$0` Chat Only)** selector, FinOps Spend, Doctor, Sync Catalog, Smoke Gate, and UCB1 Bandit rankings).
 - **VS Code Setup:** Point Roo Code / Continue to `http://127.0.0.1:4000/v1` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
 - **Health Check:** Run `uv run ops-router doctor` (add `--network` to test OpenRouter reachability).
 
@@ -77,7 +77,8 @@ ops-router/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (44 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (47 tests, external sockets blocked)
+├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
 ```
 

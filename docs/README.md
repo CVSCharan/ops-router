@@ -29,5 +29,5 @@
 
 ## 3. Current Status
 
-- **Implemented & Released (`v0.1.0`):** **M1a, M1b, M2a, M2b, M2c, M3, M4, M5, M6 (Embedded Web UI), and M7 (UCB1 Bandit + Hermes Agent guide)** — 44 hermetic tests passing, 3-OS CI + `gitleaks` verified, `agent-ok`/`needs-human` labels created.
-- **Pending:** Running `uv run ops-router init` with your OpenRouter key, 1-week live spend test, and optional GitHub branch protection / Jules / M1c containers.
+- **Implemented & Released (`v0.2.0`+):** **M1a–M1c, M2a–M2c, M3–M7**, Web UI action controls (`doctor`, `sync-models`, `smoke-test`, `bandit`), and **Free Models (`$0` Chat Only)** discovery with agentic-tool block — **47 hermetic tests** passing, 3-OS CI + `gitleaks` verified, `agent-ok`/`needs-human` labels created.
+- **Live Status:** Gateway running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
