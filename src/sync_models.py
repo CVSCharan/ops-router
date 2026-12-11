@@ -48,15 +48,19 @@ def _is_text_output_model(model: dict[str, Any]) -> bool:
 
 
 def _is_free_model(model: dict[str, Any]) -> bool:
-    """Return True if model is free-tier ($0 prompt & completion)."""
+    """Return True if model is free-tier ($0 across prompt, completion, audio, and image)."""
     mid = str(model.get("id", ""))
+    if mid.endswith(":free") or mid == "openrouter/free":
+        return True
     pricing = model.get("pricing") or {}
     try:
         p = float(pricing.get("prompt", -1))
         c = float(pricing.get("completion", -1))
+        audio = float(pricing.get("audio", 0) or 0)
+        image = float(pricing.get("image", 0) or 0)
     except (TypeError, ValueError):
-        return mid.endswith(":free")
-    return mid.endswith(":free") or (p == 0.0 and c == 0.0)
+        return False
+    return p == 0.0 and c == 0.0 and audio == 0.0 and image == 0.0
 
 
 def compute_catalog_diff(
