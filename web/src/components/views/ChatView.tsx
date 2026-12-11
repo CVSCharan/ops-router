@@ -208,6 +208,9 @@ export function ChatView({
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
   const [workspace, setWorkspace] = useState<ActiveWorkspace | null>(null);
+  const [useRules, setUseRules] = useState(true);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionFiles, setMentionFiles] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileUploadRef = useRef<HTMLInputElement | null>(null);
   const imageUploadRef = useRef<HTMLInputElement | null>(null);
@@ -275,6 +278,31 @@ export function ChatView({
       // ignore if disconnected
     }
   }, [apiKey]);
+
+  useEffect(() => {
+    if (!apiKey || mentionQuery === null) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const qs = new URLSearchParams({ q: mentionQuery, limit: "8" });
+          if (taskId.startsWith("folder:")) {
+            qs.set("folder", taskId.slice(7));
+          } else if (taskId !== "none") {
+            qs.set("task", taskId);
+          }
+          const res = await apiFetch<{ files: string[] }>(`/api/context/files?${qs.toString()}`, apiKey);
+          if (active) setMentionFiles(res.files || []);
+        } catch {
+          if (active) setMentionFiles([]);
+        }
+      })();
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [apiKey, mentionQuery, taskId]);
 
   useEffect(() => {
     let active = true;
@@ -372,12 +400,28 @@ export function ChatView({
     if (overrideModel) setModel(overrideModel);
     if (!overridePrompt) setPrompt("");
 
+    let rulesPrefix = "";
+    if (useRules && workspace?.rules_file && !overridePrompt) {
+      try {
+        const qs = new URLSearchParams({ kind: "rules" });
+        if (taskId.startsWith("folder:")) qs.set("folder", taskId.slice(7));
+        else if (taskId !== "none") qs.set("task", taskId);
+        const rRes = await apiFetch<{ label: string; content: string }>(
+          `/api/context/snippet?${qs.toString()}`,
+          apiKey,
+        );
+        rulesPrefix = `### Workspace Rules (${rRes.label})\n\`\`\`\n${rRes.content}\n\`\`\`\n\n`;
+      } catch {
+        // ignore if rules unavailable
+      }
+    }
+
     const ctxBlock =
       attachedCtx.length > 0 && !overridePrompt
-        ? `${attachedCtx
+        ? `${rulesPrefix}${attachedCtx
             .map((c) => `### Context: ${c.label}\n\`\`\`\n${c.content}\n\`\`\``)
             .join("\n\n")}\n\n${text || "Analyze the attached context."}`
-        : text || "Analyze the attached image(s).";
+        : `${rulesPrefix}${text || "Analyze the attached image(s)."}`;
     const imgsToSend = !overridePrompt ? attachedImages.map(({ name, dataUrl }) => ({ name, dataUrl })) : [];
     if (!overridePrompt && attachedCtx.length > 0) setAttachedCtx([]);
     if (!overridePrompt && attachedImages.length > 0) setAttachedImages([]);
@@ -751,10 +795,15 @@ export function ChatView({
               onClick={() => setWtOpen(true)}
             >
               <GitBranch className="h-3.5 w-3.5" />
-              Worktrees
+              Workspace
+              {(worktrees.length > 0 || workspace?.imported) && (
+                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
+                  {worktrees.length + (workspace?.folders.length ?? 1)}
+                </Badge>
+              )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Manage isolated .worktrees/&lt;task&gt; branches &amp; pytest merges</TooltipContent>
+          <TooltipContent>Manage .code-workspace Import/Export &amp; isolated .worktrees/</TooltipContent>
         </Tooltip>
 
         <Button
@@ -1062,6 +1111,25 @@ export function ChatView({
             </TooltipTrigger>
             <TooltipContent>Attach open GitHub PRs and issues via gh CLI</TooltipContent>
           </Tooltip>
+          {workspace?.rules_file && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={useRules ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={() => setUseRules((r) => !r)}
+                  className={`h-7 px-2.5 font-mono text-[10px] ${
+                    useRules ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400" : "opacity-65"
+                  }`}
+                >
+                  Rules: {workspace.rules_file} {useRules ? "ON" : "OFF"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Automatically prepend {workspace.rules_file} project rules to prompts
+              </TooltipContent>
+            </Tooltip>
+          )}
           {attachedCtx.map((c) => (
             <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
               <Button
@@ -1106,6 +1174,56 @@ export function ChatView({
             ))}
           </div>
         )}
+        {mentionQuery !== null && (
+          <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md space-y-0.5">
+            {("diff".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                  setMentionQuery(null);
+                  void attachContext("diff");
+                }}
+                className="w-full justify-between px-2.5 text-xs"
+              >
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@Git Diff</span>
+                <span className="text-muted-foreground">Attach uncommitted changes</span>
+              </Button>
+            )}
+            {("github".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                  setMentionQuery(null);
+                  void attachContext("github");
+                }}
+                className="w-full justify-between px-2.5 text-xs"
+              >
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@GitHub</span>
+                <span className="text-muted-foreground">Attach open PRs &amp; issues</span>
+              </Button>
+            )}
+            {mentionFiles.map((f) => (
+              <Button
+                key={f}
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                  setMentionQuery(null);
+                  void attachContext("file", f);
+                }}
+                className="w-full justify-start gap-2 px-2.5 font-mono text-xs font-normal"
+              >
+                <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{f}</span>
+              </Button>
+            ))}
+          </div>
+        )}
         {prompt.startsWith("/") && !prompt.includes(" ") && (
           <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md">
             {SLASH_COMMANDS.filter((s) => s.cmd.startsWith(prompt.toLowerCase())).map((s) => (
@@ -1131,7 +1249,12 @@ export function ChatView({
           <Textarea
             rows={2}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setPrompt(val);
+              const match = val.match(/(?:^|\s)@([^\s]*)$/);
+              setMentionQuery(match ? match[1] : null);
+            }}
             onPaste={(e) => {
               const items = Array.from(e.clipboardData?.files ?? []);
               if (items.length > 0) {

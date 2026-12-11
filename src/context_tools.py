@@ -78,6 +78,13 @@ def _detect_workspace_files(base_dir: Path) -> list[str]:
     return files[:20]
 
 
+def _detect_rules_file(root: Path) -> str | None:
+    for name in ("AGENTS.md", ".roorules", ".cursorrules"):
+        if (root / name).is_file():
+            return name
+    return None
+
+
 def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
     """Return the active workspace folders and auto-detected .code-workspace files."""
     root = (base_dir or BASE_DIR).resolve()
@@ -92,11 +99,13 @@ def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) ->
                 if isinstance(f, dict) and Path(str(f.get("path", ""))).is_dir()
             ]
             if valid_folders:
+                first_dir = Path(valid_folders[0]["path"]).resolve()
                 return {
                     "name": str(saved.get("name") or root.name),
                     "imported": True,
                     "folders": valid_folders,
                     "detected_files": detected,
+                    "rules_file": _detect_rules_file(first_dir),
                 }
         except (OSError, ValueError):
             pass
@@ -105,7 +114,19 @@ def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) ->
         "imported": False,
         "folders": [{"id": "root", "name": root.name, "path": str(root)}],
         "detected_files": detected,
+        "rules_file": _detect_rules_file(root),
     }
+
+
+def get_rules_snippet(root: Path) -> dict[str, Any]:
+    """Return bounded workspace rules file (AGENTS.md / .roorules / .cursorrules)."""
+    rules_name = _detect_rules_file(root.resolve())
+    if not rules_name:
+        raise ValueError("No AGENTS.md, .roorules, or .cursorrules found in workspace")
+    res = read_file_snippet(root, rules_name, max_lines=120)
+    res["kind"] = "rules"
+    res["label"] = f"rules:{rules_name}"
+    return res
 
 
 def import_code_workspace(

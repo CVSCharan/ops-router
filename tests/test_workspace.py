@@ -23,6 +23,9 @@ def test_workspace_import_multi_folder_context_and_export(tmp_path: Path, monkey
     sub_b.mkdir()
     (sub_b / "app.py").write_text("print('hello from backend')\n", encoding="utf-8")
     (sub_b / ".env").write_text("SECRET=should_not_leak\n", encoding="utf-8")
+    (sub_a / "AGENTS.md").write_text(
+        "# Workspace Rules\n- Keep tests hermetic.\n", encoding="utf-8"
+    )
 
     # Reset any previous workspace state in tmp settings
     monkeypatch.setattr(gateway.settings, "data_dir", tmp_path / "data")
@@ -63,6 +66,12 @@ def test_workspace_import_multi_folder_context_and_export(tmp_path: Path, monkey
     assert ws["imported"] is True
     assert ws["name"] == "my-stack"
     assert [f["name"] for f in ws["folders"]] == ["web-ui", "api-svc"]
+    assert ws["rules_file"] == "AGENTS.md"
+
+    r_rules = client.get("/api/context/snippet?kind=rules&folder=f0", headers=_auth_headers())
+    assert r_rules.status_code == 200
+    assert r_rules.json()["label"] == "rules:AGENTS.md"
+    assert "Keep tests hermetic" in r_rules.json()["content"]
 
     # 3. Multi-folder @File listing & snippet read (while blocking .env)
     r_files = client.get("/api/context/files?folder=f1", headers=_auth_headers())

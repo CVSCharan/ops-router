@@ -926,9 +926,11 @@ def api_context_snippet(
             return context_tools.get_git_diff_snippet(root, **_ctx_kwargs())
         if kind == "github":
             return context_tools.get_github_summary(root, **_ctx_kwargs())
+        if kind == "rules":
+            return context_tools.get_rules_snippet(root)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    raise HTTPException(status_code=400, detail="kind must be 'file', 'diff', or 'github'")
+    raise HTTPException(status_code=400, detail="kind must be 'file', 'diff', 'github', or 'rules'")
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])
