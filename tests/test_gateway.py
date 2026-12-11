@@ -192,3 +192,18 @@ def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
     assert entry["prompt_tokens"] == 50
     assert entry["completion_tokens"] == 20
     assert entry["cost_usd"] == 0.0012
+
+
+def test_socket_guard_blocks_external_connection() -> None:
+    import socket
+
+    with pytest.raises(RuntimeError, match="blocked in tests"):
+        socket.getaddrinfo("example.com", 80)
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        with pytest.raises(RuntimeError, match="blocked in tests"):
+            sock.connect(("93.184.216.34", 80))
+    finally:
+        sock.close()
+
