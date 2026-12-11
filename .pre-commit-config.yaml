@@ -10,3 +10,19 @@ repos:
     rev: v8.21.2
     hooks:
       - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: pytest-hermetic
+        name: pytest (hermetic suite)
+        entry: uv run pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: web-typecheck
+        name: web lint & typecheck
+        entry: bash -c 'npm --prefix web run lint && npm --prefix web exec tsc -- -b'
+        language: system
+        files: ^web/
+        pass_filenames: false

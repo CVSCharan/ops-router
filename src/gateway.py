@@ -9,7 +9,9 @@ import json
 import logging
 import time
 import uuid
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, AsyncIterator
 
@@ -30,6 +32,29 @@ settings = Settings()
 profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
 
 
+def _configure_file_logging() -> None:
+    """Attach a 5MB x 3 rotating file handler in the OS log directory."""
+    if any(isinstance(h, RotatingFileHandler) for h in logger.handlers):
+        return
+    try:
+        log_dir = settings.usage_log_path.parent
+        log_dir.mkdir(parents=True, exist_ok=True)
+        handler = RotatingFileHandler(
+            log_dir / "gateway.log",
+            maxBytes=5_000_000,
+            backupCount=3,
+            encoding="utf-8",
+        )
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+        logger.addHandler(handler)
+    except OSError:
+        pass
+
+
+_configure_file_logging()
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Manage shared upstream HTTP connection pool across the gateway lifecycle."""
@@ -46,7 +71,46 @@ app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for h
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
 app.state.context_runner = None  # Injectable subprocess runner for context tests
 app.state.shared_client = None
+app.state.rate_buckets = _rate_buckets
 loop_guard = LoopGuard()
+
+
+@app.middleware("http")
+async def _hardening_middleware(request: Request, call_next: Any) -> Response:
+    """Enforce payload size limit, sliding-window RPM rate limit, and API security headers."""
+    started = time.monotonic()
+    path = request.url.path
+
+    if request.method in {"POST", "PUT", "PATCH"}:
+        cl = request.headers.get("content-length")
+        if cl and cl.isdigit() and int(cl) > settings.max_request_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Request payload exceeds maximum allowed size"},
+            )
+
+    if path == "/v1/chat/completions" and settings.rate_limit_rpm > 0:
+        client_key = request.client.host if request.client else "local"
+        now = time.monotonic()
+        bucket = _rate_buckets[client_key]
+        while bucket and (now - bucket[0]) >= 60.0:
+            bucket.popleft()
+        if len(bucket) >= settings.rate_limit_rpm:
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": "60"},
+                content={"detail": "Rate limit exceeded (RPM). Retry shortly."},
+            )
+        bucket.append(now)
+
+    resp = await call_next(request)
+    if path.startswith("/api/"):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Cache-Control", "no-store")
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    logger.info("%s %s -> %d (%dms)", request.method, path, resp.status_code, elapsed_ms)
+    return resp
+
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}

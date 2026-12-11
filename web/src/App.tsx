@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
+import { HelpDialog } from "@/components/HelpDialog";
 import { OrpLogo } from "@/components/OrpLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -462,45 +463,7 @@ export default function App() {
         </main>
       </div>
 
-      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent aria-label="ORP Gateway help guide" className="max-w-lg p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-border pb-2">
-            <div>
-              <h2 className="text-sm font-semibold">ORP Gateway — Quick Help &amp; Login Guide</h2>
-              <p className="text-[11px] text-muted-foreground">
-                How to connect, pick models, and use every button in the cockpit.
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => setHelpOpen(false)}>
-              Close
-            </Button>
-          </div>
-          <div className="space-y-2.5 text-xs leading-relaxed">
-            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
-              <div className="font-semibold">1. Initial Login (GATEWAY_API_KEY)</div>
-              <p className="text-muted-foreground">
-                Run <code className="rounded bg-muted px-1 font-mono">uv run orp-gateway init</code> once, then copy <code className="rounded bg-muted px-1 font-mono">GATEWAY_API_KEY</code> from <code className="rounded bg-muted px-1 font-mono">.env</code> (e.g. <code className="rounded bg-muted px-1 font-mono">grep GATEWAY_API_KEY .env</code>), paste it in the top-right box, and click <strong>Connect</strong>.
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
-              <div className="font-semibold">2. Models &amp; Chat Playground</div>
-              <p className="text-muted-foreground">
-                Use the profile dropdown (<code className="font-mono">router/auto</code>, <code className="font-mono">router/coding</code>, <code className="font-mono">router/free</code>) or click <strong>Load Free Models</strong> for <code className="font-mono">$0</code> chat models. Start multiple chats in parallel—active streams keep running when you switch tabs and notify you in the top-bar Bell.
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
-              <div className="font-semibold">3. Tabs &amp; Buttons</div>
-              <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
-                <li><strong>Chat Playground:</strong> Run parallel chats, attach <code className="font-mono">@File</code> / <code className="font-mono">@Git Diff</code> / <code className="font-mono">@GitHub</code> context, and manage isolated <code className="font-mono">Worktrees</code>.</li>
-                <li><strong>FinOps Spend:</strong> Toggle <code className="font-mono">$ USD</code> / <code className="font-mono">₹ INR</code>, inspect burn-rate &amp; latency reliability, export CSV/JSON ledger, or sync OpenRouter balance.</li>
-                <li><strong>Model Brain:</strong> Click <strong>Refresh Catalog</strong> to rank live OpenRouter models by category with USD/INR pricing.</li>
-                <li><strong>Profiles &amp; Smoke:</strong> Inspect <code className="font-mono">profiles.yaml</code>, UCB1 rankings, and run 4-case smoke tests.</li>
-                <li><strong>Guard &amp; IDE:</strong> Run <strong>Doctor</strong> and copy Roo Code / Continue / Hermes setup snippets.</li>
-              </ul>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} activeTab={tab} />
 
       <Dialog open={notifOpen} onOpenChange={setNotifOpen}>
         <DialogContent aria-label="Parallel tasks and notifications" className="max-w-lg p-4 space-y-3">

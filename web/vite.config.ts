@@ -7,12 +7,30 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   build: {
     outDir: "../src/ui/dist",
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/react-dom") || id.includes("node_modules/react/")) {
+            return "react-vendor";
+          }
+          if (id.includes("node_modules/react-markdown") || id.includes("node_modules/remark")) {
+            return "markdown-vendor";
+          }
+          if (id.includes("node_modules/@radix-ui") || id.includes("node_modules/cmdk")) {
+            return "ui-vendor";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "icons-vendor";
+          }
+        },
+      },
+    },
   },
   server: {
     proxy: {
