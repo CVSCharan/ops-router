@@ -94,6 +94,7 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
         const headers: Record<string, string> = {
           ...authHeaders(apiKey),
           "X-Orp-Session-Id": sessionId,
+          "X-Orp-Mode": "web-chat",
         };
         if (taskId && taskId !== "none") {
           headers["X-Orp-Task-Id"] = taskId;

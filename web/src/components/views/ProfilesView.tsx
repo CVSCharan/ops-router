@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, type EventsResponse, type ProfileEntry } from "@/lib/api";
 
@@ -31,7 +32,10 @@ export function ProfilesView({
   onRefresh,
 }: ProfilesViewProps) {
   const [smokeModel, setSmokeModel] = useState("");
+  const [smokePage, setSmokePage] = useState(0);
   const [busy, setBusy] = useState(false);
+  const smokeRuns = events?.smoke_runs ?? [];
+  const pagedSmoke = smokeRuns.slice(smokePage * 10, (smokePage + 1) * 10);
 
   async function runSmokeTest() {
     const model = smokeModel.trim();
@@ -146,7 +150,7 @@ export function ProfilesView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(events?.smoke_runs ?? []).map((r, i) => (
+              {pagedSmoke.map((r, i) => (
                 <TableRow key={`${r.model}-${i}`}>
                   <TableCell className="font-mono">{r.model}</TableCell>
                   <TableCell>{r.tool_call_ok ? "PASS" : "FAIL"}</TableCell>
@@ -162,6 +166,14 @@ export function ProfilesView({
               ))}
             </TableBody>
           </Table>
+          {smokeRuns.length > 10 && (
+            <PaginationBar
+              page={smokePage}
+              pageSize={10}
+              total={smokeRuns.length}
+              onPageChange={setSmokePage}
+            />
+          )}
         </CardContent>
       </Card>
 

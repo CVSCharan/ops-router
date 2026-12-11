@@ -217,7 +217,7 @@ def refresh_master_brain(
         by_category[cat] = {
             "available_count": len(matches),
             "top": matches[:top_n],
-            "catalog": matches[:50],
+            "catalog": matches,
         }
 
     result = {

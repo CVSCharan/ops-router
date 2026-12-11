@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Select,
   SelectContent,
@@ -35,6 +36,8 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   const [category, setCategory] = useState("code");
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
 
   const loadSnapshot = useCallback(async () => {
@@ -72,6 +75,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   const filteredCatalog = catBlock.catalog.filter(
     (m) => !query || m.id.toLowerCase().includes(query) || m.name.toLowerCase().includes(query),
   );
+  const pagedCatalog = filteredCatalog.slice(page * pageSize, (page + 1) * pageSize);
 
   function fmtPrice(usd: number, inr: number): string {
     if (usd === 0) return "$0 / ₹0";
@@ -92,7 +96,13 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={category} onValueChange={setCategory}>
+            <Select
+              value={category}
+              onValueChange={(v) => {
+                setCategory(v);
+                setPage(0);
+              }}
+            >
               <SelectTrigger className="h-8 w-52">
                 <SelectValue />
               </SelectTrigger>
@@ -115,7 +125,10 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
             </Select>
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
               placeholder="Filter models..."
               className="h-8 w-40 text-xs"
             />
@@ -237,7 +250,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredCatalog.map((m) => (
+                {pagedCatalog.map((m) => (
                   <TableRow key={m.id}>
                     <TableCell className="font-mono text-xs">{m.id}</TableCell>
                     <TableCell>
@@ -257,6 +270,17 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                 ))}
               </TableBody>
             </Table>
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              total={filteredCatalog.length}
+              onPageChange={setPage}
+              onPageSizeChange={(sz) => {
+                setPageSize(sz);
+                setPage(0);
+              }}
+              pageSizeOptions={[25, 50, 100]}
+            />
           </CardContent>
         </Card>
       )}

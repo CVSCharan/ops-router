@@ -112,3 +112,45 @@ def test_bounded_multi_chat_persistence_export_and_delete(
     deleted = client.delete("/api/chats/s-2", headers=_auth())
     assert deleted.status_code == 200
     assert client.get("/api/chats/s-2", headers=_auth()).status_code == 404
+
+
+def test_ledger_pagination_and_finops_insights(tmp_path: Path, monkeypatch) -> None:
+    """Ledger supports limit/offset paging and /api/analytics/insights computes reliability."""
+    db_path = tmp_path / "gateway.db"
+    monkeypatch.setattr(gateway.settings, "db_path", db_path)
+
+    for idx in range(5):
+        db.record_request(
+            db_path,
+            role="router/coding",
+            model="anthropic/claude-sonnet-4",
+            prompt_tokens=35000 if idx == 0 else 100,
+            completion_tokens=50,
+            cost_usd=0.01,
+            latency_ms=100 * (idx + 1),
+            status=500 if idx == 4 else 200,
+            fallback_used=(idx == 3),
+            session_id="sess-alpha",
+            mode="web-chat",
+        )
+
+    client = TestClient(gateway.app)
+    p1 = client.get("/api/ledger?limit=2&offset=0", headers=_auth())
+    p2 = client.get("/api/ledger?limit=2&offset=2", headers=_auth())
+    assert p1.status_code == 200 and p2.status_code == 200
+    assert p1.json()["total"] == 5
+    assert len(p1.json()["items"]) == 2
+    assert len(p2.json()["items"]) == 2
+    assert p1.json()["items"][0]["id"] != p2.json()["items"][0]["id"]
+
+    ins = client.get("/api/analytics/insights?days=30", headers=_auth())
+    assert ins.status_code == 200
+    body = ins.json()
+    assert body["burn_rate"]["high_context_count"] == 1
+    assert body["burn_rate"]["active_days"] == 1
+    assert body["by_mode"][0]["mode"] == "web-chat"
+    assert body["top_sessions"][0]["session_id"] == "sess-alpha"
+    rel = body["model_reliability"][0]
+    assert rel["requests"] == 5
+    assert rel["error_rate_pct"] == 20.0
+    assert rel["fallback_rate_pct"] == 20.0

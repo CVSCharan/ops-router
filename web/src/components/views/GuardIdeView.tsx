@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, type EventsResponse } from "@/lib/api";
 
@@ -28,7 +29,14 @@ Continue Autocomplete -> router/autocomplete`;
 
 export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   const [checks, setChecks] = useState<DoctorCheck[]>([]);
+  const [loopPage, setLoopPage] = useState(0);
+  const [reqPage, setReqPage] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  const loopList = events?.loop_events ?? [];
+  const pagedLoops = loopList.slice(loopPage * 10, (loopPage + 1) * 10);
+  const reqList = events?.requests ?? [];
+  const pagedReqs = reqList.slice(reqPage * 10, (reqPage + 1) * 10);
 
   async function runDoctor() {
     setBusy(true);
@@ -132,7 +140,7 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(events?.loop_events ?? []).map((l, idx) => (
+              {pagedLoops.map((l, idx) => (
                 <TableRow key={`${l.timestamp}-${idx}`}>
                   <TableCell className="font-mono">{l.timestamp}</TableCell>
                   <TableCell className="font-mono">{l.session_id}</TableCell>
@@ -147,6 +155,14 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               ))}
             </TableBody>
           </Table>
+          {loopList.length > 10 && (
+            <PaginationBar
+              page={loopPage}
+              pageSize={10}
+              total={loopList.length}
+              onPageChange={setLoopPage}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -168,7 +184,7 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(events?.requests ?? []).map((r, idx) => (
+              {pagedReqs.map((r, idx) => (
                 <TableRow key={`${r.timestamp}-${idx}`}>
                   <TableCell className="font-mono">{r.timestamp}</TableCell>
                   <TableCell className="font-mono">{r.role}</TableCell>
@@ -189,6 +205,14 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               ))}
             </TableBody>
           </Table>
+          {reqList.length > 10 && (
+            <PaginationBar
+              page={reqPage}
+              pageSize={10}
+              total={reqList.length}
+              onPageChange={setReqPage}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

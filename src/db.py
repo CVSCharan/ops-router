@@ -401,7 +401,7 @@ def has_passed_smoke_run(db_path: Path, model: str) -> bool:
     return bool(row and row["passed"] == 1)
 
 
-def get_recent_events(db_path: Path, limit: int = 25) -> dict[str, Any]:
+def get_recent_events(db_path: Path, limit: int = 50) -> dict[str, Any]:
     """Return recent metadata-only requests, loop_events, smoke_runs, and catalog_snapshots."""
     init_db(db_path)
     with get_connection(db_path) as conn:
@@ -843,3 +843,113 @@ def delete_chat_session(db_path: Path, session_id: str) -> bool:
     with get_connection(db_path) as conn:
         cur = conn.execute("DELETE FROM chat_sessions WHERE id = ?", (session_id,))
         return cur.rowcount > 0
+
+
+def get_finops_insights(
+    db_path: Path,
+    *,
+    hard_cap_usd: float = 15.0,
+    days: int = 30,
+) -> dict[str, Any]:
+    """Compute burn-rate projection, model latency/error reliability, and mode split."""
+    init_db(db_path)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, days))).isoformat()
+    month_spent = get_month_spend(db_path, hard_cap_usd=hard_cap_usd)
+
+    with get_connection(db_path) as conn:
+        daily_rows = conn.execute(
+            """
+            SELECT substr(timestamp, 1, 10) AS day, COALESCE(SUM(cost_usd), 0.0) AS cost_usd
+            FROM requests
+            WHERE timestamp >= ?
+            GROUP BY day
+            """,
+            (cutoff,),
+        ).fetchall()
+        raw_reqs = conn.execute(
+            """
+            SELECT model, latency_ms, status, fallback_used, prompt_tokens
+            FROM requests
+            WHERE timestamp >= ?
+            """,
+            (cutoff,),
+        ).fetchall()
+        mode_rows = conn.execute(
+            """
+            SELECT COALESCE(NULLIF(mode, ''), 'ide/direct') AS mode,
+                   COUNT(*) AS requests,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS cost_usd
+            FROM requests
+            WHERE timestamp >= ?
+            GROUP BY COALESCE(NULLIF(mode, ''), 'ide/direct')
+            ORDER BY cost_usd DESC
+            """,
+            (cutoff,),
+        ).fetchall()
+        session_rows = conn.execute(
+            """
+            SELECT session_id,
+                   COUNT(*) AS requests,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS cost_usd
+            FROM requests
+            WHERE timestamp >= ? AND session_id IS NOT NULL AND session_id != ''
+            GROUP BY session_id
+            ORDER BY cost_usd DESC
+            LIMIT 5
+            """,
+            (cutoff,),
+        ).fetchall()
+
+    active_days = len(daily_rows)
+    total_window_cost = sum(float(r["cost_usd"]) for r in daily_rows)
+    avg_daily = round(total_window_cost / active_days, 6) if active_days > 0 else 0.0
+    projected_month = round(avg_daily * 30.0, 4)
+    remaining = max(0.0, hard_cap_usd - month_spent)
+    days_to_cap = round(remaining / avg_daily, 1) if avg_daily > 0 else None
+
+    by_model_acc: dict[str, dict[str, Any]] = {}
+    high_ctx = 0
+    for r in raw_reqs:
+        if int(r["prompt_tokens"]) > 32000:
+            high_ctx += 1
+        m = str(r["model"])
+        entry = by_model_acc.setdefault(
+            m, {"latencies": [], "errors": 0, "fallbacks": 0, "requests": 0}
+        )
+        entry["requests"] += 1
+        entry["latencies"].append(int(r["latency_ms"]))
+        if int(r["status"]) >= 400:
+            entry["errors"] += 1
+        if int(r["fallback_used"]) == 1:
+            entry["fallbacks"] += 1
+
+    model_reliability: list[dict[str, Any]] = []
+    for model_name, st in by_model_acc.items():
+        lats = sorted(st["latencies"])
+        n = len(lats)
+        p95_idx = min(n - 1, max(0, int(0.95 * (n - 1))))
+        model_reliability.append(
+            {
+                "model": model_name,
+                "requests": n,
+                "avg_latency_ms": round(sum(lats) / n) if n else 0,
+                "p95_latency_ms": lats[p95_idx] if n else 0,
+                "error_rate_pct": round((st["errors"] / n) * 100.0, 1) if n else 0.0,
+                "fallback_rate_pct": round((st["fallbacks"] / n) * 100.0, 1) if n else 0.0,
+            }
+        )
+    model_reliability.sort(key=lambda item: item["requests"], reverse=True)
+
+    return {
+        "window_days": days,
+        "burn_rate": {
+            "active_days": active_days,
+            "avg_daily_usd": avg_daily,
+            "projected_month_usd": projected_month,
+            "days_to_cap": days_to_cap,
+            "high_context_count": high_ctx,
+        },
+        "model_reliability": model_reliability,
+        "by_mode": [dict(r) for r in mode_rows],
+        "top_sessions": [dict(r) for r in session_rows],
+    }

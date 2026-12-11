@@ -183,6 +183,35 @@ export interface AppNotification {
   read: boolean;
 }
 
+export interface FinOpsInsightsResponse {
+  window_days: number;
+  burn_rate: {
+    active_days: number;
+    avg_daily_usd: number;
+    projected_month_usd: number;
+    days_to_cap: number | null;
+    high_context_count: number;
+  };
+  model_reliability: Array<{
+    model: string;
+    requests: number;
+    avg_latency_ms: number;
+    p95_latency_ms: number;
+    error_rate_pct: number;
+    fallback_rate_pct: number;
+  }>;
+  by_mode: Array<{
+    mode: string;
+    requests: number;
+    cost_usd: number;
+  }>;
+  top_sessions: Array<{
+    session_id: string;
+    requests: number;
+    cost_usd: number;
+  }>;
+}
+
 export type CurrencyCode = "USD" | "INR";
 
 export interface MasterBrainModel {

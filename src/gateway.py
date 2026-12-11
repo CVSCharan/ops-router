@@ -376,9 +376,9 @@ def api_test_telegram() -> dict[str, Any]:
 
 
 @app.get("/api/events", dependencies=[Depends(_verify_auth)])
-def api_events(limit: int = 25) -> dict[str, Any]:
+def api_events(limit: int = 50) -> dict[str, Any]:
     """Return recent metadata-only requests, loop_events, smoke_runs, and snapshots."""
-    return db.get_recent_events(settings.db_path, limit=max(1, min(limit, 100)))
+    return db.get_recent_events(settings.db_path, limit=max(1, min(limit, 200)))
 
 
 @app.get("/api/profiles", dependencies=[Depends(_verify_auth)])
@@ -487,6 +487,17 @@ def api_daily_analytics(days: int = 14) -> dict[str, Any]:
     """Return daily spend, token, cache, and reliability rollups."""
     clamped = max(1, min(days, 90))
     return {"days": db.get_daily_analytics(settings.db_path, days=clamped)}
+
+
+@app.get("/api/analytics/insights", dependencies=[Depends(_verify_auth)])
+def api_analytics_insights(days: int = 30) -> dict[str, Any]:
+    """Return burn-rate projection, model latency/error reliability, and mode breakdown."""
+    clamped = max(1, min(days, 90))
+    return db.get_finops_insights(
+        settings.db_path,
+        hard_cap_usd=settings.monthly_cap_usd,
+        days=clamped,
+    )
 
 
 @app.get("/api/ledger", dependencies=[Depends(_verify_auth)])
