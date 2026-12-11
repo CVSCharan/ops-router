@@ -1,6 +1,6 @@
 # Implementation Roadmap & Progress Tracker
 
-> **Status:** `ACTIVE / M1–M8 IMPLEMENTED (v0.2.0+ ON main; 1-WEEK LIVE TEST PENDING)`  
+> **Status:** `ACTIVE / v0.3.0 RELEASED ON main (1-WEEK LIVE TEST PENDING)`  
 > **Rule:** Update checklists and the decision log as each milestone or operational change lands.
 
 ---
@@ -15,7 +15,7 @@
 | **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
 | **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
 | **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `ops-router update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
-| **Phase 6** | Embedded Local Web UI | Single-file local Web UI (`http://127.0.0.1:4000/`) + `/api/spend`, `/api/events`, `/api/profiles` (`DONE`). | `DONE` |
+| **Phase 6** | Embedded Local Web UI | `shadcn/ui` + React + Tailwind v4 cockpit (`web/` → `src/ui/dist/`) served at `http://127.0.0.1:4000/` (`DONE`). | `DONE` |
 | **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
 | **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`ops-router digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
 
@@ -91,3 +91,4 @@
 | 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
 | 2026-12-11 | Completed M1a & M1b (PR #1 green across Ubuntu, macOS, Windows + gitleaks); deferred M1c containers until after M2. | Core gateway, CLI, packaging, and 3-OS portability verified before starting M2 SQLite telemetry. |
 | 2026-12-11 | Completed **M8** (PR #11 green across 3 OSes + gitleaks): 14-day Daily Analytics, Telegram Digest, and ParaDev-style `.worktrees/` orchestrator with test-gated merge. | Enables daily FinOps visibility and safe parallel agent/task isolation without leaving the single-process Python stack. |
+| 2026-12-11 | Released **`v0.3.0`** (PRs #12–#15): added [docs/user-guide.md](./user-guide.md), enabled `main` branch protection, and rebuilt the Web UI with `Vite + React + Tailwind v4 + shadcn/ui` (`web/` → `src/ui/dist/`) + `web-build` CI job. | Delivers a production-grade UI cockpit while preserving the single-process Python runtime (`uv run ops-router serve`). |
