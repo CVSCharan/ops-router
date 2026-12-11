@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 
 import httpx
 
@@ -26,10 +27,16 @@ def test_web_ui_serves_html() -> None:
     resp = _request("GET", "/")
     assert resp.status_code == 200
     assert "OPS Router" in resp.text
-    assert "127.0.0.1:4000/v1" in resp.text
     assert resp.headers.get("x-content-type-options") == "nosniff"
     assert resp.headers.get("x-frame-options") == "DENY"
     assert "default-src 'self'" in resp.headers.get("content-security-policy", "")
+    match = re.search(r'src="(/assets/[^"]+\.js)"', resp.text)
+    if match:
+        js_resp = _request("GET", match.group(1))
+        assert js_resp.status_code == 200
+        assert "127.0.0.1:4000/v1" in js_resp.text
+    else:
+        assert "127.0.0.1:4000/v1" in resp.text
 
 
 def test_api_endpoints_require_auth() -> None:

@@ -48,3 +48,22 @@ jobs:
 
       - name: Run hermetic unit tests
         run: uv run pytest -v --tb=short
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install and build shadcn/ui frontend
+        working-directory: web
+        run: |
+          npm ci
+          npm run build

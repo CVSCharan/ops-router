@@ -14,6 +14,7 @@ from typing import Any, AsyncIterator
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from src import alerts, bandit, db, smoke_test, sync_models, worktrees
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
@@ -47,7 +48,12 @@ loop_guard = LoopGuard()
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}
 _TRANSIENT_STATUS_CODES = {502, 503, 504}
-_UI_HTML_PATH = Path(__file__).resolve().parent / "ui" / "index.html"
+_UI_DIR = Path(__file__).resolve().parent / "ui"
+_UI_DIST_HTML = _UI_DIR / "dist" / "index.html"
+_UI_FALLBACK_HTML = _UI_DIR / "index.html"
+_UI_ASSETS_DIR = _UI_DIR / "dist" / "assets"
+if _UI_ASSETS_DIR.is_dir():
+    app.mount("/assets", StaticFiles(directory=_UI_ASSETS_DIR), name="ui-assets")
 
 
 def _verify_auth(authorization: str | None = Header(default=None)) -> None:
@@ -276,7 +282,8 @@ def _record_usage(
 @app.get("/", response_class=HTMLResponse)
 def web_ui() -> HTMLResponse:
     """Serve the embedded local Web UI dashboard and chat playground."""
-    if not _UI_HTML_PATH.exists():
+    ui_file = _UI_DIST_HTML if _UI_DIST_HTML.exists() else _UI_FALLBACK_HTML
+    if not ui_file.exists():
         raise HTTPException(status_code=404, detail="UI bundle not found")
     security_headers = {
         "X-Content-Type-Options": "nosniff",
@@ -290,7 +297,7 @@ def web_ui() -> HTMLResponse:
         ),
     }
     return HTMLResponse(
-        content=_UI_HTML_PATH.read_text(encoding="utf-8"),
+        content=ui_file.read_text(encoding="utf-8"),
         headers=security_headers,
     )
 
