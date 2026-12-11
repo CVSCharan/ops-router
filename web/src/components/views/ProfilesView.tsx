@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { InfoTip } from "@/components/ui/tooltip";
+import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse, type ProfileEntry } from "@/lib/api";
 
 interface BanditItem {
@@ -141,7 +141,7 @@ export function ProfilesView({
             />
             <Button size="sm" disabled={busy} onClick={runSmokeTest}>
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {busy ? "Testing..." : "Run Smoke Test"}
+              {busy ? "Testing..." : "Smoke Test"}
             </Button>
           </div>
         </CardHeader>
@@ -246,9 +246,21 @@ export function ProfilesView({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Recent Catalog Snapshots</CardTitle>
-            <Button variant="outline" size="sm" disabled={busy} onClick={syncCatalog}>
-              Sync Catalog
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={busy}
+                  aria-label="Sync OpenRouter catalog"
+                  className="h-8 w-8"
+                  onClick={syncCatalog}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Check OpenRouter for new models &amp; price changes</TooltipContent>
+            </Tooltip>
           </CardHeader>
           <CardContent>
             <Table>

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse } from "@/lib/api";
 
 interface DoctorCheck {
@@ -52,10 +53,15 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
         badge="127.0.0.1:4000"
         description="Step-by-step client setup, local environment diagnostics, Loop Guard events, and metadata-only telemetry."
         actions={
-          <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {busy ? "Checking..." : "Run Doctor"}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {busy ? "Checking..." : "Doctor"}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Verify Python, .env keys, port 4000, and SQLite dirs</TooltipContent>
+          </Tooltip>
         }
       />
 

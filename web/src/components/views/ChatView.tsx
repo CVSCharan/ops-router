@@ -13,6 +13,7 @@ import {
   MessageSquare,
   Paperclip,
   Plus,
+  RefreshCw,
   Send,
   Square,
   Trash2,
@@ -669,12 +670,18 @@ export function ChatView({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
-              {loadingFree && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {loadingFree ? "Syncing..." : "Sync Models"}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleRefreshFree}
+              disabled={loadingFree}
+              aria-label="Sync OpenRouter models"
+              className="h-9 w-9 shrink-0"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingFree ? "animate-spin" : ""}`} />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Fetch live OpenRouter models and update USD/INR pricing</TooltipContent>
+          <TooltipContent>Sync live OpenRouter models &amp; USD/INR pricing</TooltipContent>
         </Tooltip>
 
         <div className="flex flex-1 min-w-44 flex-col gap-1">

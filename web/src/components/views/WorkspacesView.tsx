@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { GitBranch, Loader2 } from "lucide-react";
+import { GitBranch, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, formatCost, type TabId, type WorktreeItem } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
@@ -151,9 +152,20 @@ export function WorkspacesView({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Active Worktrees</CardTitle>
-          <Button variant="outline" size="sm" onClick={onRefresh}>
-            Refresh
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Refresh worktrees"
+                className="h-8 w-8"
+                onClick={onRefresh}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Refresh active worktrees</TooltipContent>
+          </Tooltip>
         </CardHeader>
         <CardContent>
           <Table>

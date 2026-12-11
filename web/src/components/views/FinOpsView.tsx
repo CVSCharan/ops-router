@@ -211,23 +211,28 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
         description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!apiKey}
-              onClick={() => {
-                setSoftInput(soft.toFixed(2));
-                setCapInput(cap.toFixed(2));
-                setBudgetOpen(true);
-              }}
-            >
-              Adjust Budget
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!apiKey}
+                  onClick={() => {
+                    setSoftInput(soft.toFixed(2));
+                    setCapInput(cap.toFixed(2));
+                    setBudgetOpen(true);
+                  }}
+                >
+                  Budget
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Adjust monthly soft &amp; hard USD budget caps</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
-                  {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-                  Sync OpenRouter Balance
+                  <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                  Sync Balance
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
@@ -316,21 +321,26 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
             <CardDescription className="font-mono">{liveStatus}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => sendTelegram("/api/actions/test-telegram", "Test Alert")}
-            >
-              Test Telegram Alert
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => sendTelegram("/api/actions/test-telegram", "Test Alert")}
+                >
+                  Test Alert
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Send a test alert to your configured Telegram chat</TooltipContent>
+            </Tooltip>
             <Button
               size="sm"
               disabled={busy}
               onClick={() => sendTelegram("/api/actions/daily-digest", "Daily Digest")}
             >
               <Send className="h-3.5 w-3.5" />
-              Send Daily Digest
+              Daily Digest
             </Button>
           </div>
         </CardHeader>

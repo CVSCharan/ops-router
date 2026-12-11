@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
@@ -76,10 +77,15 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
         badge="WEIGHTED RANKER"
         description="Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
         actions={
-          <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
-            {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-            {busy ? "Refreshing..." : "Refresh Catalog"}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
+                <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                {busy ? "Syncing..." : "Sync Catalog"}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Fetch live OpenRouter models &amp; recalculate Top-5 picks</TooltipContent>
+          </Tooltip>
         }
       />
       <Card>
