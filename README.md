@@ -90,6 +90,7 @@ ops-router/
 ---
 
 ## Documentation
+- [docs/user-guide.md](./docs/user-guide.md) — **Start here:** visual end-to-end user guide (diagrams, Web UI, VS Code, guardrails, daily routine)
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
 - [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M8) & decision log
