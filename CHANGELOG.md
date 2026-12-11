@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Maintenance Chores
+- **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.
+
+## [0.1.0] - 2026-12-11
+
 ### Added
 - **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
 - **M7:** Pure-Python UCB1 outcome-feedback scorer (`src/bandit.py`), `ops-router rank` CLI, `GET /api/bandit`, and `ide/hermes-agent-setup.md`.
