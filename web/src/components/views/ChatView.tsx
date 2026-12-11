@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Select,
   SelectContent,
@@ -524,27 +525,39 @@ export function ChatView({
           </SelectContent>
         </Select>
 
-        <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
-          {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          {loadingFree ? "Syncing..." : "Sync Models"}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
+              {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {loadingFree ? "Syncing..." : "Sync Models"}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Fetch live OpenRouter models and update USD/INR pricing</TooltipContent>
+        </Tooltip>
 
         <Input
           value={customModel}
           onChange={(e) => setCustomModel(e.target.value)}
           placeholder="Custom model ID (optional)"
+          aria-label="Custom OpenRouter model ID"
           className="h-9 flex-1 min-w-44 text-xs"
         />
 
-        <Input
-          value={sessionId}
-          onChange={(e) => onSessionIdChange(e.target.value)}
-          placeholder="Session ID"
-          className="h-9 w-28 font-mono text-xs"
-        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Input
+              value={sessionId}
+              onChange={(e) => onSessionIdChange(e.target.value)}
+              placeholder="Session ID"
+              aria-label="Chat session ID"
+              className="h-9 w-28 font-mono text-xs"
+            />
+          </TooltipTrigger>
+          <TooltipContent>Isolates Loop Guard &amp; chat history per thread</TooltipContent>
+        </Tooltip>
 
         <Select value={taskId} onValueChange={setTaskId}>
-          <SelectTrigger className="w-full sm:w-40">
+          <SelectTrigger className="w-full sm:w-40" aria-label="Bind chat to git worktree">
             <SelectValue placeholder="Worktree" />
           </SelectTrigger>
           <SelectContent>
@@ -557,15 +570,19 @@ export function ChatView({
           </SelectContent>
         </Select>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setWtOpen(true)}
-          title="Manage isolated git worktrees"
-        >
-          <GitBranch className="h-3.5 w-3.5" />
-          Worktrees
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setWtOpen(true)}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              Worktrees
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Manage isolated .worktrees/&lt;task&gt; branches &amp; pytest merges</TooltipContent>
+        </Tooltip>
 
         <Button
           variant="secondary"
@@ -708,36 +725,51 @@ export function ChatView({
 
       <Card className="shrink-0 p-2.5 sm:p-3 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!apiKey || loadingCtx}
-            onClick={() => void openFilePicker(fileQuery)}
-            className="h-7 gap-1 px-2 text-[11px]"
-          >
-            <FileCode2 className="h-3 w-3" />
-            @File
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!apiKey || loadingCtx}
-            onClick={() => void attachContext("diff")}
-            className="h-7 gap-1 px-2 text-[11px]"
-          >
-            <GitCompare className="h-3 w-3" />
-            @Git Diff
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!apiKey || loadingCtx}
-            onClick={() => void attachContext("github")}
-            className="h-7 gap-1 px-2 text-[11px]"
-          >
-            <GitPullRequest className="h-3 w-3" />
-            @GitHub
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!apiKey || loadingCtx}
+                onClick={() => void openFilePicker(fileQuery)}
+                className="h-7 gap-1 px-2 text-[11px]"
+              >
+                <FileCode2 className="h-3 w-3" />
+                @File
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Attach a git-tracked file (blocks .env/secrets, max 16 KB)</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!apiKey || loadingCtx}
+                onClick={() => void attachContext("diff")}
+                className="h-7 gap-1 px-2 text-[11px]"
+              >
+                <GitCompare className="h-3 w-3" />
+                @Git Diff
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Attach uncommitted git diff from active repo or worktree</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!apiKey || loadingCtx}
+                onClick={() => void attachContext("github")}
+                className="h-7 gap-1 px-2 text-[11px]"
+              >
+                <GitPullRequest className="h-3 w-3" />
+                @GitHub
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Attach open GitHub PRs and issues via gh CLI</TooltipContent>
+          </Tooltip>
           {attachedCtx.map((c) => (
             <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
               {c.label}

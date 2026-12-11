@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CatalogBrainView } from "@/components/views/CatalogBrainView";
 import { ChatView } from "@/components/views/ChatView";
 import { FinOpsView } from "@/components/views/FinOpsView";
@@ -209,6 +210,7 @@ export default function App() {
   const unreadCount = parallel.notifications.filter((n) => !n.read).length;
 
   return (
+    <TooltipProvider delayDuration={200}>
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       <Toaster richColors position="bottom-right" />
 
@@ -315,23 +317,28 @@ export default function App() {
                 {parallel.runningJobs.length} running
               </Button>
             )}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                setNotifOpen(true);
-                parallel.markAllRead();
-              }}
-              aria-label="Notifications"
-              className="relative h-8 w-8"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                  {unreadCount}
-                </span>
-              )}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    setNotifOpen(true);
+                    parallel.markAllRead();
+                  }}
+                  aria-label="Notifications"
+                  className="relative h-8 w-8"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Parallel tasks &amp; background check alerts</TooltipContent>
+            </Tooltip>
             {!connected || showKeyEdit ? (
               <>
                 <div className="relative flex items-center">
@@ -363,35 +370,50 @@ export default function App() {
               </Button>
             )}
             {connected && (
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={connecting}
-                onClick={() => void refreshAll()}
-                aria-label="Refresh telemetry"
-                className="h-8 w-8"
-              >
-                <RefreshCw className={`h-4 w-4 ${connecting ? "animate-spin" : ""}`} />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={connecting}
+                    onClick={() => void refreshAll()}
+                    aria-label="Refresh telemetry"
+                    className="h-8 w-8"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${connecting ? "animate-spin" : ""}`} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Refresh spend, profiles, and telemetry</TooltipContent>
+              </Tooltip>
             )}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setHelpOpen(true)}
-              aria-label="Help guide"
-              className="h-8 w-8"
-            >
-              <HelpCircle className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setDark((d) => !d)}
-              aria-label="Toggle theme"
-              className="h-8 w-8"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setHelpOpen(true)}
+                  aria-label="Help guide"
+                  className="h-8 w-8"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Open Help Guide</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setDark((d) => !d)}
+                  aria-label="Toggle theme"
+                  className="h-8 w-8"
+                >
+                  {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{dark ? "Switch to Light theme" : "Switch to Dark theme"}</TooltipContent>
+            </Tooltip>
           </div>
         </header>
 
@@ -600,5 +622,6 @@ export default function App() {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 }

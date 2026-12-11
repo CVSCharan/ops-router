@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { InfoTip } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse, type ProfileEntry } from "@/lib/api";
 
 interface BanditItem {
@@ -134,6 +135,7 @@ export function ProfilesView({
               value={smokeModel}
               onChange={(e) => setSmokeModel(e.target.value)}
               placeholder="e.g. anthropic/claude-sonnet-4"
+              aria-label="Candidate model ID"
               className="h-8 w-64 font-mono text-xs"
             />
             <Button size="sm" disabled={busy} onClick={runSmokeTest}>
@@ -185,7 +187,16 @@ export function ProfilesView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>UCB1 Bandit Rankings (Telemetry Feedback)</CardTitle>
+            <CardTitle className="flex items-center gap-1.5">
+              UCB1 Bandit Rankings (Telemetry Feedback)
+              <InfoTip
+                label="UCB1 bandit explanation"
+                text="Upper Confidence Bound score balancing historical success rate, latency, and cost per role."
+              />
+            </CardTitle>
+            <CardDescription>
+              Higher UCB score means stronger observed reliability and cost-efficiency for that role.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Table>

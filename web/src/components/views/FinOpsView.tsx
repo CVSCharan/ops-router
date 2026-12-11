@@ -15,6 +15,7 @@ import {
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   apiFetch,
   downloadWithAuth,
@@ -133,7 +134,13 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Month Spend</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              Month Spend
+              <InfoTip
+                label="Budget cap details"
+                text="$10 Soft Alert sends a Telegram warning; $15 Hard Cap blocks new upstream calls."
+              />
+            </CardTitle>
             <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -165,7 +172,13 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Cached Share</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              Cached Share
+              <InfoTip
+                label="Prompt cache details"
+                text="Percentage of prompt tokens served from provider prompt cache, reducing input cost."
+              />
+            </CardTitle>
             <Database className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -199,10 +212,15 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
             <CardDescription className="mt-1 font-mono">{liveStatus}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              Sync OpenRouter Balance
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Sync OpenRouter Balance
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
+            </Tooltip>
             <Button
               variant="outline"
               size="sm"
@@ -426,29 +444,34 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               <Download className="h-3.5 w-3.5" />
               JSON
             </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={!apiKey || busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  const res = await apiFetch<{ deleted: number }>("/api/ledger?older_than_days=60", apiKey, {
-                    method: "DELETE",
-                  });
-                  toast.success(`Pruned ${res.deleted} rows older than 60 days`);
-                  await loadLedger();
-                  if (onRefresh) await onRefresh();
-                } catch (err) {
-                  toast.error((err as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Prune &gt;60d
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={!apiKey || busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const res = await apiFetch<{ deleted: number }>("/api/ledger?older_than_days=60", apiKey, {
+                        method: "DELETE",
+                      });
+                      toast.success(`Pruned ${res.deleted} rows older than 60 days`);
+                      await loadLedger();
+                      if (onRefresh) await onRefresh();
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Prune &gt;60d
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Deletes ledger rows older than 60 days without resetting monthly budget totals</TooltipContent>
+            </Tooltip>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -467,7 +490,15 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
             <TableHeader>
               <TableRow>
                 <TableHead>Time (UTC)</TableHead>
-                <TableHead>Gen ID</TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Gen ID
+                    <InfoTip
+                      label="OpenRouter generation ID"
+                      text="OpenRouter generation_id for cross-verifying exact spend on openrouter.ai/activity."
+                    />
+                  </span>
+                </TableHead>
                 <TableHead>Role / Model</TableHead>
                 <TableHead>Tokens (In / Out / Cache)</TableHead>
                 <TableHead>Cost ({currency})</TableHead>
