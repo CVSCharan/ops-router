@@ -1,0 +1,21 @@
+# Keep coding agents from reading build artifacts, caches, and secrets
+node_modules/
+dist/
+build/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+logs/
+data/
+*.db
+*.sqlite3
+.env
+.env.*
+!.env.example
+uv.lock
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

@@ -31,8 +31,9 @@ uv run ops-router doctor
 | `ops-router serve` | Ready | Starts the local gateway strictly on loopback (`127.0.0.1` or `::1` only). |
 | `ops-router doctor` | Ready | Checks Python `>=3.11`, `.env`, port availability, and writable dirs (`--network` for OpenRouter check). |
 | `ops-router spend` | Planned (M2) | Summarizes SQLite token, cache-hit, and cost telemetry. |
-| `ops-router sync-models` | Planned (M3) | Checks `GET /api/v1/models` for new releases, price drops, and deprecations. |
-| `ops-router smoke-test` | Planned (M3) | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
+| `ops-router sync-models` | Ready | Checks `GET /api/v1/models` for new releases, price drops, and deprecations. |
+| `ops-router smoke-test` | Ready | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
+| `ops-router service` | Ready | Installs/uninstalls native OS autostart (`install [--dry-run]`, `uninstall`). |
 
 ---
 
@@ -61,4 +62,6 @@ uv run ops-router doctor
 - [docs/README.md](./docs/README.md) — Project overview & context index
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
 - [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M5) & decision log
+- [docs/troubleshooting.md](./docs/troubleshooting.md) — `ops-router doctor` & runtime troubleshooting guide
+- [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [CHANGELOG.md](./CHANGELOG.md) — Release & change history

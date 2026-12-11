@@ -14,7 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import db, smoke_test, sync_models
+from src import db, service, smoke_test, sync_models
 from src.config import BASE_DIR, Settings
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -238,6 +238,23 @@ def cmd_smoke_test(
     return 0 if result["passed"] else 1
 
 
+def cmd_service(action: str, dry_run: bool = False) -> int:
+    """Install or uninstall the OS-native autostart service."""
+    if action == "install":
+        dest, content = service.install_service(dry_run=dry_run)
+        print(f"Service file: {dest}")
+        if dry_run:
+            print(content)
+        else:
+            print("Installed and enabled autostart service.")
+        return 0
+    if action == "uninstall":
+        dest = service.uninstall_service()
+        print(f"Removed autostart service: {dest}")
+        return 0
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -272,6 +289,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     smoke_p = sub.add_parser("smoke-test", help="Run 4-case smoke test before promoting a model")
     smoke_p.add_argument("--model", required=True, help="OpenRouter model ID to validate")
+
+    svc_p = sub.add_parser("service", help="Manage OS-native autostart service")
+    svc_p.add_argument("action", choices=["install", "uninstall"], help="Service action")
+    svc_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print generated service definition without registering it",
+    )
     return parser
 
 
@@ -290,6 +315,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_sync_models(apply=args.apply)
     if args.command == "smoke-test":
         return cmd_smoke_test(model_id=args.model)
+    if args.command == "service":
+        return cmd_service(action=args.action, dry_run=args.dry_run)
     return 1
 
 

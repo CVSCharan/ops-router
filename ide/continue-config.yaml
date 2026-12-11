@@ -1,0 +1,21 @@
+name: OPS Router Continue Config
+version: 1.0.0
+schema: v1
+
+models:
+  - name: OPS Autocomplete
+    provider: openai
+    model: router/autocomplete
+    apiBase: http://127.0.0.1:4000/v1
+    apiKey: <YOUR_GATEWAY_API_KEY>
+    roles:
+      - autocomplete
+
+  - name: OPS Fast Chat
+    provider: openai
+    model: router/fast
+    apiBase: http://127.0.0.1:4000/v1
+    apiKey: <YOUR_GATEWAY_API_KEY>
+    roles:
+      - chat
+      - edit

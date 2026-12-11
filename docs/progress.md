@@ -13,7 +13,7 @@
 | **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps (`DONE`). **M2b:** Loop guard & `router/auto` (`DONE`). **M2c:** Prompt caching & fallback chains (`DONE`). | `DONE` |
 | **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
-| **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `NEXT` |
+| **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
 | **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `ops-router` (`serve`/`update`). | `PENDING` |
 
 ---
@@ -42,11 +42,9 @@
 - [x] Generate `docs/model-updates.md` report + `--apply` flag to safely update `router/free` fallbacks without unvetted `coding`/`plan` swaps.
 - [x] Add 4-case `src/smoke_test.py` (`ops-router smoke-test`: `tool_call`, `diff_edit`, `json_mode`, `reasoning`) recording pass/fail to SQLite `smoke_runs`.
 
-### Phase 4: IDE + MCP Integration
-- [ ] Point Roo Code / Cline **Plan** mode to `router/plan` and **Act/Code** mode to `router/coding`.
-- [ ] Point Continue tab-autocomplete to `router/autocomplete` (Ollama or fast cloud model).
-- [ ] Configure lean MCP stack (e.g., Context7 + Git, disabling unused MCPs to save tokens).
-- [ ] Add `.clineignore` / `.rooignore`, concise `AGENTS.md` template, and `ops-router service install` (Task Scheduler / `launchd` / `systemd`).
+### Phase 4: IDE + MCP Integration (Config & Service Done; 1-Week Live Test Remaining)
+- [x] Add VS Code config kit in `ide/` (`roo-code-setup.md`, `continue-config.yaml`, lean `mcp-servers.json` with Context7 + Git, `.rooignore`, `AGENTS.template.md`).
+- [x] Implement `ops-router service install|uninstall` (Windows Task Scheduler XML, macOS `launchd` plist, Linux `systemd` user unit) and `docs/troubleshooting.md`.
 - [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run ops-router init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
 - [ ] Run a 1-week real-world coding test and review `ops-router spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
 

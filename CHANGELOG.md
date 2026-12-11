@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
+- **M4:** VS Code IDE + lean MCP config kit (`ide/`), cross-platform `ops-router service install|uninstall` (`src/service.py`), and `docs/troubleshooting.md`.
 - **M3:** Model discovery & diff pipeline (`src/sync_models.py`, `ops-router sync-models`) with `supported_parameters` filtering, `docs/model-updates.md` report, safe `--apply`, and 4-case `ops-router smoke-test` promotion gate (`src/smoke_test.py`, SQLite `smoke_runs`).
 - **M2c:** Ephemeral `cache_control` prompt-caching injection for `plan`/`coding`/`reasoning` system messages, OpenRouter `route: "fallback"` + transient `502`/`503`/`504` gateway retry, and non-free fallback invariants.
 - **M2b:** Zero-cost `router/auto` heuristic (`src/router.py`) and hash-based loop guard (`src/loop_guard.py`) with `loop_events` SQLite logging, one-time `router/reasoning` escalation, and budget-aware halt.
