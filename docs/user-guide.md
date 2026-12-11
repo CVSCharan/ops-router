@@ -72,7 +72,7 @@ Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configur
 
 | Tab | What You Can Do |
 | :--- | :--- |
-| **Chat Playground** | Pick categorized models/profiles, view live per-1M USD/INR pricing and capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), upload local files or images (drag/drop & paste for Vision models), attach **`@File`**, **`@Git Diff`**, or **`@GitHub`** context, retry replies, manage isolated **Worktrees** (`.worktrees/<task>` + `pytest`-gated merge), and run parallel **Saved Chats** (Markdown/JSON export). |
+| **Chat Playground** | Pick categorized models/profiles, view live per-1M USD/INR pricing and capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), upload files or images (drag/drop, paste images, or auto-fold long `.md` pastes), use `/` quick prompts, copy individual code blocks, attach **`@File`**, **`@Git Diff`**, or **`@GitHub`** context, import/export **`.code-workspace`** for VS Code/Antigravity, manage **Worktrees**, and run parallel **Saved Chats**. |
 | **FinOps Spend** | Track monthly spend vs. \$10 soft alert and \$15 cap in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate & model reliability insights, search/export/prune the **Request Spend Ledger**, or sync OpenRouter balance. |
 | **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and click **Refresh Catalog** for weighted **Top-5** picks. |
 | **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |

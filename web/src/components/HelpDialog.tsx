@@ -46,12 +46,12 @@ const HELP_SECTIONS: Record<
         desc: "Displays exact input/output price per 1M tokens in USD/INR, context size, level, and capability pills (Vision/Text-only, Tools, Reasoning).",
       },
       {
-        name: "Uploads & @Context",
-        desc: "Upload local text/code files or images (drag/drop & paste enabled for Vision models), or attach git-tracked @File, @Git Diff, and @GitHub PRs/issues.",
+        name: "Uploads, .md Paste & / Commands",
+        desc: "Upload files/images (drag/drop & paste for Vision), auto-fold long .md pastes into previewable chips, or type / for quick prompts.",
       },
       {
-        name: "Worktrees & Saved Chats",
-        desc: "Bind chats to isolated .worktrees/<task> branches, run pytest-gated merges, and export chats as Markdown/JSON.",
+        name: ".code-workspace & Worktrees",
+        desc: "Import/export VS Code & Antigravity .code-workspace files, bind chats to .worktrees/<task>, and run pytest-gated merges.",
       },
     ],
   },

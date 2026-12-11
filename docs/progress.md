@@ -20,6 +20,7 @@
 | **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`orp-gateway digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `orp-gateway worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
 | **Phase 9** | Spend Ledger, Multi-Chat, Master Brain & Parallel UX | Penny-accurate Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d prune), bounded Multi-Chat, **Master Brain** Top-5 ranker (`src/master_brain.py`), `shadcn/ui` refactor, and Parallel Multi-Stream + In-App Notification Center (`DONE`). | `DONE` |
 | **Phase 10** | Product Design System, Connect & Guard, Hardening & Multimodal Chat | Unified `<PageHeader />` & polished `<Table />`, visual **Connect & Guard** SVG guide (`ConnectGuide.tsx`), rotating logger + `RATE_LIMIT_RPM` + 2 MB guard + Vite chunk splitting, Radix `<Tooltip>`/`<InfoTip>` audit, and model-aware File/Image uploads + capability pills + Retry (`DONE`). | `DONE` |
+| **Phase 11** | Global UI State, Theme Polish, Chat Ergonomics & `.code-workspace` | `GatewayContext` + `USD`/`INR` persistence, hash tab routing, per-view `ErrorBoundary`, 0-warning `oxlint`, Light/Dark Emerald palette + adaptive logo/favicon, `.md` long-paste folding, `/` slash prompts, code-block copy, and bidirectional VS Code / Antigravity `.code-workspace` Import/Export (`DONE`). | `DONE` |
 
 ---
 
@@ -84,6 +85,11 @@
 - [x] **M10b (Unified UI & Connect & Guard):** Added `<PageHeader />`, polished `<Table />`, and `ConnectGuide.tsx` (custom SVG architecture + per-tab mini flows for Roo Code, Continue, Hermes, cURL/Python SDK).
 - [x] **M10c (Tooltips & Model-Aware Uploads):** Added Radix `<Tooltip>`/`<InfoTip>`, exposed `input_modalities`/`output_modalities` in `src/master_brain.py`, added capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), default-shown clickable `Upload File` + Vision-gated `Upload Image` (drag/drop + paste), and assistant `Retry` (**64 passed** in `pytest`).
 
+### Phase 11: Global UI State, Theme Polish, Chat Ergonomics & `.code-workspace` (M11 Done)
+- [x] **M11a (Theme & Spacing Polish):** Upgraded Light/Dark Emerald + Slate/Zinc palette in `index.css`, adaptive `OrpLogo.tsx` & `favicon.svg`, `badge.tsx` contrast, and `CardTitle`/`CardDescription` spacing (`card.tsx`).
+- [x] **M11b (Global State & Resilience):** Added `GatewayContext` (`useGateway()`), `localStorage` `USD`/`INR` currency sync, URL hash tab routing (`#chat`..`#ide`), per-view `ErrorBoundary`, debounced/abortable ledger fetches, and **0-warning** `oxlint`.
+- [x] **M11c (Chat Ergonomics & `.code-workspace`):** Added smart `.md` long-paste folding + preview modal, per-code-block copy, compact `10px` toolbar micro-labels, `/` quick prompts, est. token counter + `↑` recall + `Esc` stop, and bidirectional VS Code / Antigravity `.code-workspace` Import/Export (`/api/workspace*`, `tests/test_workspace.py`, **65 passed** in `pytest`).
+
 ---
 
 ## Decision Log
@@ -111,3 +117,4 @@
 | 2026-12-11 | Upgraded Web UI to parallel multi-stream chats (`useParallelTasks.ts`), `Parallel Tasks` (`X-Orp-Task-Id` binding), `shadcn/ui` `Select`/`Dialog`, and In-App Notification Center (`78581d1`). | Enables concurrent chats & `pytest`-gated merges without losing stream state across tabs, with clear completion alerts. |
 | 2026-12-11 | Decided to keep **`orp-gateway`** strictly local-first (SQLite, IDE/Hermes harness, Lane B via GitHub Issues/Jules) and defer any cloud/RBAC/IP-quota edition to a separate future sibling repo (`orp-cloud`). | Preserves `< 5 min` zero-cloud open-source adoption while leaving a clean path for a hosted multi-user demo later. |
 | 2026-12-11 | Added loopback `.env` auto-connect (`/api/local-session`), `@File`/`@Git Diff`/`@GitHub` context attachments (`src/context_tools.py`), Master Brain modality/prior fixes, custom **ORP Gateway** SVG logo/favicon, and `h-dvh` layout polish (`60 passed`). | Removes manual key copy-paste on localhost, brings safe repo/GitHub context into Web Chat, and delivers a cohesive developer-first UI. |
+| 2026-12-12 | Shipped `GatewayContext`, per-view `ErrorBoundary`, adaptive Light/Dark Emerald palette, Chat `.md` long-paste folding, and bidirectional `.code-workspace` Import/Export (`65 passed`). | Eliminates prop drilling & stale fetches (0-warning `oxlint`), ensures Light/Dark visual parity, and enables seamless multi-root workspace handoff with VS Code & Antigravity without leaking secrets. |
