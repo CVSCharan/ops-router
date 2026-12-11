@@ -11,10 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **v0.4.0-b & v0.5.0:** Master Brain Model Intelligence (`src/master_brain.py`, `orp-gateway brain`, `/api/master-brain*`) and **Model Brain** Web UI tab with categorized catalog (`code`, `chat`, `image`, `audio`, `video`, `free`), coding levels, USD/INR per-1M pricing, Best Free Models (`$0`) ranking, and urgent live OpenRouter refresh.
 - **Parallel UX & Governance:** App-level parallel multi-stream chat manager (`useParallelTasks.ts`), `X-Orp-Task-Id` chat-to-worktree binding, **In-App Notification Center** + running-jobs pill, and open-source governance (`LICENSE` MIT, `CONTRIBUTING.md`, `SECURITY.md`).
 - **Workspace Context, Auto-Connect & Brand Polish:** Same-origin loopback `.env` auto-connect (`GET /api/local-session`), read-only `@File` / `@Git Diff` / `@GitHub` Web Chat context chips (`src/context_tools.py`), Active Model USD/INR price strip, **Use in Chat** from Model Brain, custom **ORP Gateway** routing-prism SVG logo & `/favicon.svg`, collapsible `Key Set` header control, and `h-dvh` responsive layout.
+- **Claude Code & Secret Firewall:** Native Anthropic `/v1/messages` adapter (`src/anthropic_adapter.py`, streaming + `tool_use` + `x-api-key`) for **Claude Code**, plus default-on **Outbound Secret-Redaction Firewall** (`src/secret_guard.py`, `REDACT_OUTBOUND_SECRETS=True`) blocking accidental `sk-`, `ghp_`, `AKIA`, and PEM private key leaks.
+- **Live Budget Caps & IDE Workspace Interop:** Live `GET/PUT /api/budget` + FinOps **Budget** dialog (`Starter`/`Solo`/`Pro`/`Team` presets, OpenRouter key limit check) + `orp-gateway budget` CLI; bidirectional VS Code & Antigravity `.code-workspace` Import/Export (`/api/workspace*`), inline `@` mention autocomplete, and auto-detected `Rules: AGENTS.md` toggle.
+- **UI/UX & Core Performance Pack:** `GatewayContext` + `ErrorBoundary` + hash tab routing, offline `Inter Variable` + `JetBrains Mono Variable` fonts, adaptive Light/Dark Emerald palette, model-aware File & Vision Image uploads, smart `.md` long-paste folding, `GZipMiddleware`, immutable `/assets/` cache, SQLite request indexes, `React.lazy` tab splitting, and `React.memo` chat bubbles (`70 passed`).
 
 ### Changed
 - Renamed project, package, CLI (`orp-gateway`), `X-Orp-*` headers, `orpkey-` key prefix, OS service identifiers, Web UI titles (`ORP Gateway`), and repository references from `ops-router` to `orp-gateway`.
-- Replaced remaining native HTML UI controls with `shadcn/ui` `Select` and `Dialog` primitives, and renamed the `Workspaces` tab to **Parallel Tasks**.
+- Consolidated `Parallel Tasks` into **Chat Playground** (`Workspace` modal) and renamed `Guard & IDE` → **Connect & Guard** (visual SVG flow + 5-client tabs including **Claude Code**).
 
 ## [0.3.0] - 2026-12-11
 

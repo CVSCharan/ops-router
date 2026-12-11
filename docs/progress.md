@@ -21,6 +21,7 @@
 | **Phase 9** | Spend Ledger, Multi-Chat, Master Brain & Parallel UX | Penny-accurate Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d prune), bounded Multi-Chat, **Master Brain** Top-5 ranker (`src/master_brain.py`), `shadcn/ui` refactor, and Parallel Multi-Stream + In-App Notification Center (`DONE`). | `DONE` |
 | **Phase 10** | Product Design System, Connect & Guard, Hardening & Multimodal Chat | Unified `<PageHeader />` & polished `<Table />`, visual **Connect & Guard** SVG guide (`ConnectGuide.tsx`), rotating logger + `RATE_LIMIT_RPM` + 2 MB guard + Vite chunk splitting, Radix `<Tooltip>`/`<InfoTip>` audit, and model-aware File/Image uploads + capability pills + Retry (`DONE`). | `DONE` |
 | **Phase 11** | Global UI State, Theme Polish, Chat Ergonomics & `.code-workspace` | `GatewayContext` + `USD`/`INR` persistence, hash tab routing, per-view `ErrorBoundary`, 0-warning `oxlint`, Light/Dark Emerald palette + adaptive logo/favicon, `.md` long-paste folding, `/` slash prompts, code-block copy, and bidirectional VS Code / Antigravity `.code-workspace` Import/Export (`DONE`). | `DONE` |
+| **Phase 12** | Claude Code Adapter, Secret Firewall & Core Perf Pack | Native Anthropic `/v1/messages` adapter (`src/anthropic_adapter.py`), Outbound Secret-Redaction Firewall (`src/secret_guard.py`), inline `@` autocomplete + `Rules: AGENTS.md`, Model Slug `<InfoTip>`s + Full Catalog Copy/Use, `GZipMiddleware` + `/assets/` cache + SQLite indexes, and `React.lazy` + `React.memo` (`DONE`). | `DONE` |
 
 ---
 
@@ -91,6 +92,11 @@
 - [x] **M11c (Chat Ergonomics & `.code-workspace`):** Added smart `.md` long-paste folding + preview modal, per-code-block copy, compact `10px` toolbar micro-labels, `/` quick prompts, est. token counter + `↑` recall + `Esc` stop, and bidirectional VS Code / Antigravity `.code-workspace` Import/Export (`/api/workspace*`, `tests/test_workspace.py`, **65 passed** in `pytest`).
 - [x] **M11d (Live Budget Caps, Typography & UI/UX Unification):** Added live `GET/PUT /api/budget`, FinOps **Budget** dialog with presets + OpenRouter limit check, `orp-gateway budget` CLI, raised-button vs. recessed-input design system, offline `Inter Variable` + `JetBrains Mono Variable` fonts, unified compact icon/tooltip actions, and hermetic CI fix (**67 passed** in `pytest`).
 
+### Phase 12: Claude Code Adapter, Secret Firewall & Core Perf Pack (M12 Done)
+- [x] **M12a (IDE Workspace Polish & Slug UX):** Added inline `@` file/diff/GitHub autocomplete, auto-detected `Rules: AGENTS.md` toggle (`kind=rules`), `Workspace` badge count, and Model Slug `<InfoTip>`s + `openrouter.ai/models ↗` anchors + Full Catalog Copy/Use actions.
+- [x] **M12b (Claude Code + Secret Firewall):** Added Anthropic `/v1/messages` adapter (`src/anthropic_adapter.py`, streaming + `tool_use` + `x-api-key` + **Claude Code** tab in `ConnectGuide.tsx`) and Outbound Secret-Redaction Firewall (`src/secret_guard.py`, `REDACT_OUTBOUND_SECRETS=True`, **70 passed** in `pytest`).
+- [x] **M12c (Performance & Hardening Pack):** Added `GZipMiddleware(minimum_size=1024)`, `Cache-Control: public, max-age=31536000, immutable` on `/assets/`, SQLite `requests(timestamp|session_id|task_id)` indexes, `React.lazy` tab splitting (`index` down to `142.87 kB`), `React.memo` chat bubbles, and visibility-aware 30s `/health` heartbeat.
+
 ---
 
 ## Decision Log
@@ -120,3 +126,4 @@
 | 2026-12-11 | Added loopback `.env` auto-connect (`/api/local-session`), `@File`/`@Git Diff`/`@GitHub` context attachments (`src/context_tools.py`), Master Brain modality/prior fixes, custom **ORP Gateway** SVG logo/favicon, and `h-dvh` layout polish (`60 passed`). | Removes manual key copy-paste on localhost, brings safe repo/GitHub context into Web Chat, and delivers a cohesive developer-first UI. |
 | 2026-12-12 | Shipped `GatewayContext`, per-view `ErrorBoundary`, adaptive Light/Dark Emerald palette, Chat `.md` long-paste folding, and bidirectional `.code-workspace` Import/Export (`65 passed`). | Eliminates prop drilling & stale fetches (0-warning `oxlint`), ensures Light/Dark visual parity, and enables seamless multi-root workspace handoff with VS Code & Antigravity without leaking secrets. |
 | 2026-12-12 | Added live `PUT /api/budget` + `orp-gateway budget` CLI, bundled offline `Inter` + `JetBrains Mono` variable fonts, and unified compact icon/tooltip controls (`67 passed`). | Lets OSS users adjust caps without restarts, removes hardcoded `$15` UI strings, and standardizes typography and button/input hierarchy across every view. |
+| 2026-12-12 | Added Anthropic `/v1/messages` adapter, Outbound Secret-Redaction Firewall, and Core Performance Pack (`GZipMiddleware`, SQLite indexes, `React.lazy`, `React.memo`; `70 passed`). | Unlocks native **Claude Code** support alongside VS Code/Hermes, blocks accidental credential leaks before leaving localhost, and optimizes both API latency and initial bundle boot. |

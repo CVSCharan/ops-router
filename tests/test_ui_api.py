@@ -34,7 +34,8 @@ def test_web_ui_serves_html() -> None:
     if match:
         js_resp = _request("GET", match.group(1))
         assert js_resp.status_code == 200
-        assert "127.0.0.1:4000/v1" in js_resp.text
+        assert "127.0.0.1:4000" in js_resp.text
+        assert "immutable" in js_resp.headers.get("cache-control", "")
     else:
         assert "127.0.0.1:4000/v1" in resp.text
 

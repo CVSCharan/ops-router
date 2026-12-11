@@ -85,7 +85,7 @@ uv run orp-gateway serve
 
 ## Security & Budget Guardrails
 
-- **Loopback only:** Binds strictly to `127.0.0.1:4000` (refuses `0.0.0.0`) and requires `GATEWAY_API_KEY` Bearer auth on `/v1/*` and `/api/*`.
+- **Loopback only & secret firewall:** Binds strictly to `127.0.0.1:4000` (refuses `0.0.0.0`), requires `GATEWAY_API_KEY` auth on `/v1/*` and `/api/*`, and redacts accidental `sk-`/`ghp_`/`AKIA`/PEM secrets from outbound prompts (`REDACT_OUTBOUND_SECRETS=True`).
 - **Budget caps:** `$15/month` hard cap (`$10` soft alert / `$5` buffer halts `reasoning` & `plan` escalations) + per-profile `max_tokens` ceilings.
 - **No secrets in git:** `.env`, `logs/`, `data/`, and `*.db` are git-ignored and guarded by `gitleaks` in pre-commit and CI.
 
@@ -96,7 +96,9 @@ uv run orp-gateway serve
 ```text
 orp-gateway/
 ├── src/
-│   ├── gateway.py          # FastAPI proxy (/v1/*), SSE streaming, /api/*, and Web UI (/)
+│   ├── gateway.py          # FastAPI proxy (/v1/chat/completions, /v1/messages), /api/*, & Web UI
+│   ├── anthropic_adapter.py # Anthropic Messages API <-> OpenAI translator for Claude Code
+│   ├── secret_guard.py     # Outbound credential/secret-redaction firewall
 │   ├── cli.py              # Cross-platform orp-gateway CLI
 │   ├── config.py           # Settings, platformdirs paths, profiles.yaml loader
 │   ├── db.py               # Embedded SQLite (WAL) FinOps ledger, chats & telemetry store
@@ -116,7 +118,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (65 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (70 tests, external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```
@@ -128,7 +130,7 @@ orp-gateway/
 - [docs/user-guide.md](./docs/user-guide.md) — **Start here:** visual end-to-end user guide (diagrams, Web UI, VS Code, guardrails, daily routine)
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M10) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M12) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `orp-gateway doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration

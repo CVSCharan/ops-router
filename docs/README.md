@@ -6,7 +6,7 @@
 
 ## 1. System Summary
 
-- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage` + `generation_id`) alongside the local Web UI (`/`, `/favicon.svg`, `/api/local-session`, `/api/spend`, `/api/ledger*`, `/api/chats*`, `/api/context/*`, `/api/analytics/daily`, `/api/master-brain*`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
+- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` & `/v1/chat/completions` and Anthropic-compatible `/v1/messages` (for **Claude Code**, SSE `tool_use` + `include_usage` + `generation_id`) alongside the local Web UI (`/`, `/favicon.svg`, `/api/local-session`, `/api/spend`, `/api/budget`, `/api/ledger*`, `/api/chats*`, `/api/workspace*`, `/api/context/*`, `/api/analytics/*`, `/api/master-brain*`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
 - **VS Code + MCP + Harness Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), lean **MCPs** (Context7 + Git), and `NousResearch/hermes-agent`.
 - **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only FinOps) tracking 9 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`, `chat_sessions`, `chat_messages`), \$15/month cap (\$10 buffer), `$ USD` / `₹ INR` conversion, 1–2 month Request Spend Ledger (CSV/JSON export + prune), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
 - **Master Brain, Context, Worktrees & Model Lifecycle (`src/master_brain.py`, `src/context_tools.py`, `src/worktrees.py`, `src/sync_models.py`, `src/smoke_test.py`, `src/bandit.py`):** Categorized catalog (`code`, `chat`, `image`, `audio`, `video`, `free`) with weighted Top-5 picks, read-only `@File` / `@Git Diff` / `@GitHub` chat context attachments, ParaDev-style `.worktrees/<task>` isolation with test-gated merge, OpenRouter catalog diffing, 4-case smoke-test promotion gate, and UCB1 outcome ranking.
@@ -20,7 +20,7 @@
 | [../README.md](../README.md) | Quickstart (<5 min), CLI reference, Web UI, profiles, and repo layout. |
 | [user-guide.md](./user-guide.md) | Visual end-to-end user guide (architecture diagrams, Web UI, VS Code, guardrails, daily routine). |
 | [architecture.md](./architecture.md) | System diagram, role-based routing, `router/auto` rules, guardrails, and SQLite schema. |
-| [progress.md](./progress.md) | Milestone tracker (M0–M8), checklists, and decision log. |
+| [progress.md](./progress.md) | Milestone tracker (M0–M12), checklists, and decision log. |
 | [troubleshooting.md](./troubleshooting.md) | `orp-gateway doctor`-driven diagnostics and runtime fixes. |
 | [../ide/roo-code-setup.md](../ide/roo-code-setup.md) | VS Code (Roo Code + Continue + lean MCP) configuration guide. |
 | [../ide/hermes-agent-setup.md](../ide/hermes-agent-setup.md) | Hermes Agent external harness integration guide. |
@@ -34,7 +34,7 @@
 
 ## 3. Current Status
 
-- **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M9**, including `.env` loopback auto-connect, Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d retention), bounded Multi-Chat with `@File`/`@Git Diff`/`@GitHub` context attachments, **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`), **Parallel Tasks** (`X-Orp-Task-Id` binding, concurrent multi-stream chats), **In-App Notification Center**, and custom **ORP Gateway** logo & favicon.
-- **Verification:** **60 hermetic tests** passing (`pytest`), `ruff` clean, `oxlint` 0 errors, `vite build` (`src/ui/dist/`) + 3-OS CI + `gitleaks` verified.
+- **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1–M12**, including Anthropic `/v1/messages` adapter for **Claude Code** (`src/anthropic_adapter.py`), Outbound Secret-Redaction Firewall (`src/secret_guard.py`), live `PUT /api/budget` + `orp-gateway budget`, bidirectional `.code-workspace` Import/Export, inline `@` autocomplete, `Rules: AGENTS.md` toggle, `GZipMiddleware` + immutable `/assets/` cache + SQLite indexes, `React.lazy` tabs + `React.memo` chat bubbles, offline `Inter` + `JetBrains Mono` fonts, and `.env` loopback auto-connect.
+- **Verification:** **70 hermetic tests** passing (`pytest`), `ruff` clean, `oxlint` **0 warnings / 0 errors**, `vite build` (`src/ui/dist/`) + 3-OS CI + `gitleaks` verified.
 - **Architectural Boundary:** `orp-gateway` remains strictly local-first (SQLite + IDE/Hermes harness + Lane B via GitHub/Jules); any future cloud/RBAC/IP-quota edition belongs in a separate sibling repo (`orp-cloud`).
 - **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).

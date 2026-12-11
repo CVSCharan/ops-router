@@ -46,8 +46,8 @@ const HELP_SECTIONS: Record<
         desc: "Displays exact input/output price per 1M tokens in USD/INR, context size, level, and capability pills (Vision/Text-only, Tools, Reasoning).",
       },
       {
-        name: "Uploads, .md Paste & / Commands",
-        desc: "Upload files/images (drag/drop & paste for Vision), auto-fold long .md pastes into previewable chips, or type / for quick prompts.",
+        name: "Uploads, @ Mentions & Rules",
+        desc: "Upload files/images, auto-fold long .md pastes, type @ for inline file/diff autocomplete, / for prompts, and toggle Rules: AGENTS.md.",
       },
       {
         name: ".code-workspace & Worktrees",
@@ -126,8 +126,8 @@ const HELP_SECTIONS: Record<
         desc: "Checks Python >= 3.11, .env keys, port 4000, and writable SQLite/log directories.",
       },
       {
-        name: "Connect VS Code & Harnesses",
-        desc: "Copy base URL (http://127.0.0.1:4000/v1) and profile mappings for Roo Code, Continue, and Hermes Agent.",
+        name: "Connect VS Code, Claude Code & Hermes",
+        desc: "Copy endpoints for Roo Code, Continue, Claude Code (/v1/messages), and Hermes Agent—with outbound secret redaction active.",
       },
       {
         name: "Loop Guard & Request Logs",
