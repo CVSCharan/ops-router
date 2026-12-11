@@ -303,7 +303,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               {spent >= cap ? "HARD CAP" : spent >= soft ? "BUFFER ACTIVE" : "HEALTHY"}
             </Badge>
             <p className="mt-2 text-[11px] text-muted-foreground font-mono">
-              ${Math.max(0, cap - spent).toFixed(4)} remaining
+              {formatCost(Math.max(0, cap - spent), currency, rate)} remaining
             </p>
           </CardContent>
         </Card>

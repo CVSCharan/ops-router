@@ -201,6 +201,7 @@ export function ChatView({
   >([]);
   const [dragOver, setDragOver] = useState(false);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
@@ -748,6 +749,15 @@ export function ChatView({
           </TooltipTrigger>
           <TooltipContent>Manage isolated .worktrees/&lt;task&gt; branches &amp; pytest merges</TooltipContent>
         </Tooltip>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="lg:hidden"
+          onClick={() => setChatsOpen(true)}
+        >
+          Chats ({chats.length})
+        </Button>
 
         <Button
           variant="secondary"
@@ -1375,6 +1385,63 @@ export function ChatView({
           <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
             {previewCtx?.content}
           </pre>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={chatsOpen} onOpenChange={setChatsOpen}>
+        <DialogContent aria-label="Saved chats" className="max-w-md p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <h3 className="text-sm font-semibold">Saved Chats ({chats.length}/{maxSessions})</h3>
+            <Button variant="ghost" size="sm" onClick={() => setChatsOpen(false)}>
+              Close
+            </Button>
+          </div>
+          <div className="max-h-80 space-y-1 overflow-y-auto">
+            {chats.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                Send a message to save bounded chat history here.
+              </p>
+            ) : (
+              chats.map((c) => (
+                <div
+                  key={c.id}
+                  className={`flex items-center gap-1 rounded-md px-1.5 py-1 ${
+                    sessionId === c.id ? "bg-accent" : "hover:bg-accent/50"
+                  }`}
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void selectChat(c.id);
+                      setChatsOpen(false);
+                    }}
+                    className="h-8 flex-1 justify-start truncate text-xs font-normal"
+                  >
+                    {c.title}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    aria-label={`Delete ${c.title}`}
+                    onClick={async () => {
+                      try {
+                        await apiFetch(`/api/chats/${encodeURIComponent(c.id)}`, apiKey, {
+                          method: "DELETE",
+                        });
+                        await loadChats();
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

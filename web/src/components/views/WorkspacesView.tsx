@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Eye, GitBranch, GitMerge, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { GitBranch, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { apiFetch, type TabId, type WorktreeItem } from "@/lib/api";
+import { apiFetch, formatCost, type TabId, type WorktreeItem } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
 
 interface WorkspacesViewProps {
   apiKey: string;
@@ -26,6 +27,7 @@ export function WorkspacesView({
   onRefresh,
   onRunTrackedJob,
 }: WorkspacesViewProps) {
+  const { currency } = useGateway();
   const [task, setTask] = useState("");
   const [base, setBase] = useState("main");
   const [diffTitle, setDiffTitle] = useState("Diff Preview");
@@ -130,16 +132,17 @@ export function WorkspacesView({
             value={task}
             onChange={(e) => setTask(e.target.value)}
             placeholder="Task slug (e.g. feat-auth)"
+            aria-label="Worktree task slug"
             className="w-60 font-mono text-xs"
           />
           <Input
             value={base}
             onChange={(e) => setBase(e.target.value)}
             placeholder="Base branch"
+            aria-label="Worktree base branch"
             className="w-32 font-mono text-xs"
           />
           <Button size="sm" disabled={busy} onClick={createWorktree}>
-            <Plus className="h-3.5 w-3.5" />
             Create Worktree
           </Button>
         </CardContent>
@@ -149,7 +152,6 @@ export function WorkspacesView({
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Active Worktrees</CardTitle>
           <Button variant="outline" size="sm" onClick={onRefresh}>
-            <RefreshCw className="h-3.5 w-3.5" />
             Refresh
           </Button>
         </CardHeader>
@@ -160,7 +162,7 @@ export function WorkspacesView({
                 <TableHead>Task</TableHead>
                 <TableHead>Branch</TableHead>
                 <TableHead>Requests</TableHead>
-                <TableHead>Cost</TableHead>
+                <TableHead>Cost ({currency})</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -182,16 +184,15 @@ export function WorkspacesView({
                       </Badge>
                     </TableCell>
                     <TableCell>{w.requests}</TableCell>
-                    <TableCell className="font-mono">${w.cost_usd.toFixed(4)}</TableCell>
+                    <TableCell className="font-mono">{formatCost(w.cost_usd, currency, 84.5)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1.5">
                         <Button variant="outline" size="sm" onClick={() => previewDiff(w.task)}>
-                          <Eye className="h-3 w-3" />
                           Diff
                         </Button>
                         <Button size="sm" disabled={busy} onClick={() => mergeWorktree(w.task)}>
-                          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <GitMerge className="h-3 w-3" />}
-                          Test & Merge
+                          {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Test &amp; Merge
                         </Button>
                         <Button
                           variant="destructive"
@@ -199,7 +200,6 @@ export function WorkspacesView({
                           disabled={busy}
                           onClick={() => removeWorktree(w.task)}
                         >
-                          <Trash2 className="h-3 w-3" />
                           Remove
                         </Button>
                       </div>
