@@ -33,16 +33,49 @@ const HERMES_SNIPPET = `export OPENAI_BASE_URL="http://127.0.0.1:4000/v1"
 export OPENAI_API_KEY="<GATEWAY_API_KEY from .env>"
 
 # Run Hermes against ORP Gateway (shares $15 cap & Loop Guard)
-hermes --model router/coding`;
+hermes --model router/coding
+# Optional: tag requests with X-Orp-Task-Id for worktree spend tracking`;
 
-const SDK_SNIPPET = `curl http://127.0.0.1:4000/v1/chat/completions \\
+const SDK_SNIPPET = `# cURL quick test
+curl http://127.0.0.1:4000/v1/chat/completions \\
   -H "Authorization: Bearer <GATEWAY_API_KEY>" \\
   -H "Content-Type: application/json" \\
-  -d '{"model":"router/auto","messages":[{"role":"user","content":"Hello"}]}'`;
+  -d '{"model":"router/auto","messages":[{"role":"user","content":"Hello"}]}'
+
+# Python OpenAI SDK
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:4000/v1", api_key="<GATEWAY_API_KEY>")
+resp = client.chat.completions.create(model="router/coding", messages=[{"role": "user", "content": "Hi"}])`;
 
 function copyText(text: string, label: string) {
   navigator.clipboard.writeText(text);
   toast.success(`Copied ${label}`);
+}
+
+function MiniFlowSvg({ source, route }: { source: string; route: string }) {
+  return (
+    <svg
+      viewBox="0 0 360 40"
+      className="h-10 w-full rounded-md border border-border/60 bg-background/60"
+      role="img"
+      aria-label={`${source} to ${route} flow`}
+    >
+      <rect x="6" y="7" width="108" height="26" rx="6" className="fill-card stroke-border" />
+      <text x="60" y="23" textAnchor="middle" className="fill-foreground text-[10px] font-mono">
+        {source}
+      </text>
+      <path d="M118 20 H148" stroke="#10b981" strokeWidth="1.5" strokeDasharray="3 2" />
+      <rect x="150" y="7" width="76" height="26" rx="6" className="fill-card" stroke="#10b981" strokeOpacity="0.6" />
+      <text x="188" y="23" textAnchor="middle" className="fill-emerald-500 text-[10px] font-mono font-semibold">
+        :4000/v1
+      </text>
+      <path d="M230 20 H258" stroke="#10b981" strokeWidth="1.5" />
+      <rect x="260" y="7" width="94" height="26" rx="6" className="fill-card stroke-border" />
+      <text x="307" y="23" textAnchor="middle" className="fill-muted-foreground text-[10px] font-mono">
+        {route}
+      </text>
+    </svg>
+  );
 }
 
 function StepRow({ num, title, body }: { num: string; title: string; body: string }) {
@@ -177,6 +210,7 @@ export function ConnectGuide() {
 
           <TabsContent value="roo" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="Roo Code" route="router/coding" />
               <StepRow
                 num="01"
                 title="Open Roo Code / Cline API Settings"
@@ -216,6 +250,7 @@ export function ConnectGuide() {
 
           <TabsContent value="continue" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="Continue FIM" route="autocomplete" />
               <StepRow
                 num="01"
                 title="Open Continue Config"
@@ -254,6 +289,7 @@ export function ConnectGuide() {
 
           <TabsContent value="hermes" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="Hermes CLI" route="worktree + cap" />
               <StepRow
                 num="01"
                 title="Export Local Gateway Env"
@@ -292,6 +328,7 @@ export function ConnectGuide() {
 
           <TabsContent value="sdk" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="SDK / cURL" route="router/auto" />
               <StepRow
                 num="01"
                 title="Use Any OpenAI-Compatible Client"

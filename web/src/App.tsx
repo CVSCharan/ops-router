@@ -401,10 +401,15 @@ export default function App() {
               <span>
                 <strong>Initial Login:</strong> Paste your <code className="rounded bg-muted px-1 py-0.5 font-mono">GATEWAY_API_KEY</code> from <code className="rounded bg-muted px-1 py-0.5 font-mono">.env</code> into the top bar and click <strong>Connect</strong>.
               </span>
-              <Button variant="outline" size="sm" onClick={() => setHelpOpen(true)}>
-                <HelpCircle className="h-3.5 w-3.5" />
-                Open Help Guide
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setTab("ide")}>
+                  Connect &amp; Guard
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setHelpOpen(true)}>
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  Open Help Guide
+                </Button>
+              </div>
             </div>
           )}
           {tab === "chat" && (
