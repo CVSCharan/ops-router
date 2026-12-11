@@ -582,7 +582,7 @@ function GatewayShell() {
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setTab("ide")}>
-                  Connect &amp; Guard
+                  IDE Setup
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setHelpOpen(true)}>
                   <HelpCircle className="h-3.5 w-3.5" />
@@ -602,7 +602,6 @@ function GatewayShell() {
               selectedModel={selectedChatModel}
               onSelectedModelChange={setSelectedChatModel}
               sessionId={activeChatId}
-              onSessionIdChange={setActiveChatId}
               chatBuffers={parallel.chatBuffers}
               streamingSessions={parallel.streamingSessions}
               onStartStream={parallel.startParallelChatStream}

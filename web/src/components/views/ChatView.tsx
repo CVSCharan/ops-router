@@ -62,7 +62,6 @@ interface ChatViewProps {
   selectedModel?: string;
   onSelectedModelChange?: (model: string) => void;
   sessionId: string;
-  onSessionIdChange: (id: string) => void;
   chatBuffers: Record<string, ChatMsg[]>;
   streamingSessions: Record<string, boolean>;
   onStartStream: (opts: {
@@ -113,7 +112,6 @@ export function ChatView({
   selectedModel,
   onSelectedModelChange,
   sessionId,
-  onSessionIdChange,
   chatBuffers,
   streamingSessions,
   onStartStream,
@@ -748,24 +746,6 @@ export function ChatView({
               )}
             </div>
           )}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Session
-          </span>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Input
-                value={sessionId}
-                onChange={(e) => onSessionIdChange(e.target.value)}
-                placeholder="Session ID"
-                aria-label="Chat session ID"
-                className="h-9 w-28 font-mono text-xs"
-              />
-            </TooltipTrigger>
-            <TooltipContent>Isolates Loop Guard &amp; chat history per thread</TooltipContent>
-          </Tooltip>
         </div>
 
         <div className="flex flex-col gap-1">
