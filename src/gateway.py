@@ -640,6 +640,114 @@ async def api_update_budget(request: Request) -> dict[str, Any]:
     return {**updated, "warning": warning}
 
 
+def _masked_key_hint(val: str) -> str:
+    clean = val.strip()
+    if not clean or clean.startswith("sk-or-v1-replace"):
+        return ""
+    if len(clean) <= 10:
+        return "••••"
+    return f"{clean[:8]}••••{clean[-4:]}"
+
+
+def _settings_snapshot() -> dict[str, Any]:
+    or_hint = _masked_key_hint(settings.openrouter_api_key)
+    tg_set = bool(settings.telegram_bot_token.strip() and settings.telegram_chat_id.strip())
+    return {
+        "usd_inr_rate": settings.usd_inr_rate,
+        "soft_alert_usd": settings.soft_alert_usd,
+        "monthly_cap_usd": settings.monthly_cap_usd,
+        "ledger_retention_days": settings.ledger_retention_days,
+        "max_chat_sessions": settings.max_chat_sessions,
+        "max_messages_per_chat": settings.max_messages_per_chat,
+        "rate_limit_rpm": settings.rate_limit_rpm,
+        "redact_outbound_secrets": settings.redact_outbound_secrets,
+        "openrouter_key_set": bool(or_hint),
+        "openrouter_key_hint": or_hint,
+        "telegram_configured": tg_set,
+        "telegram_chat_id": settings.telegram_chat_id,
+    }
+
+
+@app.get("/api/settings", dependencies=[Depends(_verify_auth)])
+def api_get_settings() -> dict[str, Any]:
+    """Return non-secret gateway defaults and masked integration status."""
+    return _settings_snapshot()
+
+
+@app.put("/api/settings", dependencies=[Depends(_verify_auth)])
+async def api_update_settings(request: Request) -> dict[str, Any]:
+    """Validate and apply gateway defaults and write-only keys without restart."""
+    body = await request.json()
+    try:
+        usd_inr = round(float(body.get("usd_inr_rate", settings.usd_inr_rate)), 4)
+        soft = round(float(body.get("soft_alert_usd", settings.soft_alert_usd)), 2)
+        cap = round(float(body.get("monthly_cap_usd", settings.monthly_cap_usd)), 2)
+        retention = int(body.get("ledger_retention_days", settings.ledger_retention_days))
+        max_chats = int(body.get("max_chat_sessions", settings.max_chat_sessions))
+        max_msgs = int(body.get("max_messages_per_chat", settings.max_messages_per_chat))
+        rpm = int(body.get("rate_limit_rpm", settings.rate_limit_rpm))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid numeric setting value") from exc
+
+    if usd_inr <= 0 or usd_inr > 10000:
+        raise HTTPException(status_code=400, detail="usd_inr_rate must be in (0, 10000]")
+    if soft <= 0 or cap <= 0 or soft > cap or cap > 10000.0:
+        raise HTTPException(
+            status_code=400, detail="Require 0 < soft_alert_usd <= monthly_cap_usd <= 10000"
+        )
+    if not (1 <= retention <= 365):
+        raise HTTPException(status_code=400, detail="ledger_retention_days must be 1..365")
+    if not (1 <= max_chats <= 200):
+        raise HTTPException(status_code=400, detail="max_chat_sessions must be 1..200")
+    if not (10 <= max_msgs <= 500):
+        raise HTTPException(status_code=400, detail="max_messages_per_chat must be 10..500")
+    if not (0 <= rpm <= 6000):
+        raise HTTPException(status_code=400, detail="rate_limit_rpm must be 0..6000")
+
+    redact = bool(body.get("redact_outbound_secrets", settings.redact_outbound_secrets))
+    env_updates: dict[str, str] = {
+        "USD_INR_RATE": str(usd_inr),
+        "SOFT_ALERT_USD": f"{soft:.2f}",
+        "MONTHLY_CAP_USD": f"{cap:.2f}",
+        "LEDGER_RETENTION_DAYS": str(retention),
+        "MAX_CHAT_SESSIONS": str(max_chats),
+        "MAX_MESSAGES_PER_CHAT": str(max_msgs),
+        "RATE_LIMIT_RPM": str(rpm),
+        "REDACT_OUTBOUND_SECRETS": "true" if redact else "false",
+    }
+
+    settings.usd_inr_rate = usd_inr
+    settings.soft_alert_usd = soft
+    settings.monthly_cap_usd = cap
+    settings.ledger_retention_days = retention
+    settings.max_chat_sessions = max_chats
+    settings.max_messages_per_chat = max_msgs
+    settings.rate_limit_rpm = rpm
+    settings.redact_outbound_secrets = redact
+
+    new_or_key = str(body.get("openrouter_api_key") or "").strip()
+    if new_or_key:
+        settings.openrouter_api_key = new_or_key
+        env_updates["OPENROUTER_API_KEY"] = new_or_key
+
+    new_tg_token = str(body.get("telegram_bot_token") or "").strip()
+    if new_tg_token:
+        settings.telegram_bot_token = new_tg_token
+        env_updates["TELEGRAM_BOT_TOKEN"] = new_tg_token
+
+    if "telegram_chat_id" in body:
+        chat_id = str(body.get("telegram_chat_id") or "").strip()
+        settings.telegram_chat_id = chat_id
+        env_updates["TELEGRAM_CHAT_ID"] = chat_id
+
+    env_target = getattr(app.state, "env_path", None)
+    if env_target is not False:
+        persist_env_updates(env_updates, env_path=env_target)
+
+    db.update_budget_limits(settings.db_path, soft_alert_usd=soft, hard_cap_usd=cap)
+    return _settings_snapshot()
+
+
 @app.get("/api/analytics/daily", dependencies=[Depends(_verify_auth)])
 def api_daily_analytics(days: int = 14) -> dict[str, Any]:
     """Return daily spend, token, cache, and reliability rollups."""

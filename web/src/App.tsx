@@ -14,6 +14,7 @@ import {
   Moon,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Sun,
   XCircle,
@@ -22,6 +23,7 @@ import { Toaster } from "sonner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { HelpDialog } from "@/components/HelpDialog";
 import { OrpLogo } from "@/components/OrpLogo";
+import { SettingsDialog } from "@/components/SettingsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -96,6 +98,7 @@ function GatewayShell() {
   const [dark, setDark] = useState(() => localStorage.getItem("orp_theme") !== "light");
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [showKeyEdit, setShowKeyEdit] = useState(false);
 
   useEffect(() => {
@@ -108,6 +111,9 @@ function GatewayShell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((o) => !o);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen((o) => !o);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -302,6 +308,20 @@ function GatewayShell() {
                 <TooltipContent>Refresh spend, profiles, and telemetry</TooltipContent>
               </Tooltip>
             )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Open settings"
+                  className="h-8 w-8"
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Settings & Defaults (⌘,)</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -534,6 +554,17 @@ function GatewayShell() {
                 </Command.Item>
               ))}
               <Command.Item
+                value="Open Settings"
+                onSelect={() => {
+                  setCmdOpen(false);
+                  setSettingsOpen(true);
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+              >
+                <Settings className="h-4 w-4" />
+                Open Settings & Defaults
+              </Command.Item>
+              <Command.Item
                 value="Toggle Theme"
                 onSelect={() => {
                   setDark((d) => !d);
@@ -548,6 +579,13 @@ function GatewayShell() {
           </Command>
         </DialogContent>
       </Dialog>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        dark={dark}
+        onDarkChange={setDark}
+      />
     </div>
     </TooltipProvider>
   );

@@ -1,0 +1,399 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { InfoTip } from "@/components/ui/tooltip";
+import { apiFetch, type CurrencyCode } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
+
+interface SettingsSnapshot {
+  usd_inr_rate: number;
+  soft_alert_usd: number;
+  monthly_cap_usd: number;
+  ledger_retention_days: number;
+  max_chat_sessions: number;
+  max_messages_per_chat: number;
+  rate_limit_rpm: number;
+  redact_outbound_secrets: boolean;
+  openrouter_key_set: boolean;
+  openrouter_key_hint: string;
+  telegram_configured: boolean;
+  telegram_chat_id: string;
+}
+
+interface SettingsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  dark: boolean;
+  onDarkChange: (next: boolean) => void;
+}
+
+export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: SettingsDialogProps) {
+  const {
+    apiKey,
+    currency,
+    setCurrency,
+    selectedChatModel,
+    setSelectedChatModel,
+    profiles,
+    refreshAll,
+  } = useGateway();
+
+  const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
+  const [usdInr, setUsdInr] = useState("84.5");
+  const [softUsd, setSoftUsd] = useState("10.00");
+  const [capUsd, setCapUsd] = useState("15.00");
+  const [retentionDays, setRetentionDays] = useState("60");
+  const [maxChats, setMaxChats] = useState("25");
+  const [maxMsgs, setMaxMsgs] = useState("100");
+  const [rpm, setRpm] = useState("60");
+  const [redactSecrets, setRedactSecrets] = useState(true);
+  const [orKeyInput, setOrKeyInput] = useState("");
+  const [tgTokenInput, setTgTokenInput] = useState("");
+  const [tgChatId, setTgChatId] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !apiKey) return;
+    let active = true;
+    void (async () => {
+      try {
+        const res = await apiFetch<SettingsSnapshot>("/api/settings", apiKey);
+        if (!active) return;
+        setSnapshot(res);
+        setUsdInr(String(res.usd_inr_rate));
+        setSoftUsd(res.soft_alert_usd.toFixed(2));
+        setCapUsd(res.monthly_cap_usd.toFixed(2));
+        setRetentionDays(String(res.ledger_retention_days));
+        setMaxChats(String(res.max_chat_sessions));
+        setMaxMsgs(String(res.max_messages_per_chat));
+        setRpm(String(res.rate_limit_rpm));
+        setRedactSecrets(res.redact_outbound_secrets);
+        setTgChatId(res.telegram_chat_id || "");
+        setOrKeyInput("");
+        setTgTokenInput("");
+      } catch (err) {
+        if (active) toast.error((err as Error).message);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [open, apiKey]);
+
+  async function saveSettings() {
+    if (!apiKey) {
+      toast.error("Connect your GATEWAY_API_KEY first.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        usd_inr_rate: Number.parseFloat(usdInr),
+        soft_alert_usd: Number.parseFloat(softUsd),
+        monthly_cap_usd: Number.parseFloat(capUsd),
+        ledger_retention_days: Number.parseInt(retentionDays, 10),
+        max_chat_sessions: Number.parseInt(maxChats, 10),
+        max_messages_per_chat: Number.parseInt(maxMsgs, 10),
+        rate_limit_rpm: Number.parseInt(rpm, 10),
+        redact_outbound_secrets: redactSecrets,
+        telegram_chat_id: tgChatId.trim(),
+      };
+      if (orKeyInput.trim()) payload.openrouter_api_key = orKeyInput.trim();
+      if (tgTokenInput.trim()) payload.telegram_bot_token = tgTokenInput.trim();
+
+      const updated = await apiFetch<SettingsSnapshot>("/api/settings", apiKey, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      setSnapshot(updated);
+      setOrKeyInput("");
+      setTgTokenInput("");
+      toast.success("Settings saved to .env and applied live");
+      await refreshAll();
+      onOpenChange(false);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent aria-label="Gateway settings" className="max-w-2xl max-h-[85vh] overflow-y-auto p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <div>
+            <h2 className="text-sm font-semibold">ORP Gateway Settings</h2>
+            <p className="text-xs text-muted-foreground">
+              Manage UI defaults, budget caps, guardrails, and integrations live without restarting.
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+            Close
+          </Button>
+        </div>
+
+        <Tabs defaultValue="general">
+          <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="general">General</TabsTrigger>
+            <TabsTrigger value="budget">Budget &amp; Retention</TabsTrigger>
+            <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
+            <TabsTrigger value="integrations">Integrations &amp; Keys</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="general" className="space-y-4 pt-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Default Display Currency
+                </span>
+                <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+                  <SelectTrigger className="w-full" aria-label="Default currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">$ USD (US Dollar)</SelectItem>
+                    <SelectItem value="INR">₹ INR (Indian Rupee)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  USD → INR Exchange Rate
+                  <InfoTip
+                    label="USD INR rate"
+                    text="Conversion multiplier used across FinOps Spend, Model Brain, and Chat Pricing Strip."
+                  />
+                </span>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min="1"
+                  value={usdInr}
+                  onChange={(e) => setUsdInr(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Default Chat Profile
+                </span>
+                <Select value={selectedChatModel} onValueChange={setSelectedChatModel}>
+                  <SelectTrigger className="w-full" aria-label="Default chat model">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(profiles).length > 0
+                      ? Object.keys(profiles)
+                      : ["router/auto", "router/coding", "router/plan", "router/fast", "router/free"]
+                    ).map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Appearance Theme
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant={dark ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => onDarkChange(true)}
+                  >
+                    Dark
+                  </Button>
+                  <Button
+                    variant={!dark ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => onDarkChange(false)}
+                  >
+                    Light
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="budget" className="space-y-4 pt-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Soft Alert (USD)
+                </span>
+                <Input
+                  type="number"
+                  step="0.5"
+                  value={softUsd}
+                  onChange={(e) => setSoftUsd(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Monthly Hard Cap (USD)
+                </span>
+                <Input
+                  type="number"
+                  step="1"
+                  value={capUsd}
+                  onChange={(e) => setCapUsd(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Ledger Retention (Days)
+                </span>
+                <Input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={retentionDays}
+                  onChange={(e) => setRetentionDays(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Max Chats
+                  </span>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="200"
+                    value={maxChats}
+                    onChange={(e) => setMaxChats(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Msgs / Chat
+                  </span>
+                  <Input
+                    type="number"
+                    min="10"
+                    max="500"
+                    value={maxMsgs}
+                    onChange={(e) => setMaxMsgs(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="guardrails" className="space-y-4 pt-2">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Outbound Secret-Redaction Firewall</div>
+                <p className="text-[11px] text-muted-foreground">
+                  Automatically redacts sk-, ghp_, AKIA, and PEM private keys before forwarding to OpenRouter.
+                </p>
+              </div>
+              <Button
+                variant={redactSecrets ? "default" : "outline"}
+                size="sm"
+                onClick={() => setRedactSecrets((v) => !v)}
+              >
+                {redactSecrets ? "Enabled" : "Disabled"}
+              </Button>
+            </div>
+            <div className="space-y-1.5 max-w-xs">
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Rate Limit (RPM)
+                <InfoTip
+                  label="Rate limit RPM"
+                  text="Sliding-window requests per minute on /v1/chat/completions (0 disables rate limiting)."
+                />
+              </span>
+              <Input
+                type="number"
+                min="0"
+                max="6000"
+                value={rpm}
+                onChange={(e) => setRpm(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="integrations" className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  OpenRouter API Key (Write-Only)
+                </span>
+                <Badge variant={snapshot?.openrouter_key_set ? "success" : "warning"} className="font-mono text-[10px]">
+                  {snapshot?.openrouter_key_set ? `Set (${snapshot.openrouter_key_hint})` : "Missing"}
+                </Badge>
+              </div>
+              <Input
+                type="password"
+                value={orKeyInput}
+                onChange={(e) => setOrKeyInput(e.target.value)}
+                placeholder="Leave blank to keep existing sk-or-v1-... key"
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Telegram Bot Token (Write-Only)
+                  </span>
+                  <Badge variant={snapshot?.telegram_configured ? "success" : "outline"} className="text-[10px]">
+                    {snapshot?.telegram_configured ? "Configured" : "Optional"}
+                  </Badge>
+                </div>
+                <Input
+                  type="password"
+                  value={tgTokenInput}
+                  onChange={(e) => setTgTokenInput(e.target.value)}
+                  placeholder="Leave blank to keep existing token"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Telegram Chat ID
+                </span>
+                <Input
+                  value={tgChatId}
+                  onChange={(e) => setTgChatId(e.target.value)}
+                  placeholder="e.g. 123456789"
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button size="sm" disabled={!apiKey || saving} onClick={() => void saveSettings()}>
+            {saving ? "Saving..." : "Save Settings"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
