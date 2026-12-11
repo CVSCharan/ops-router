@@ -6,12 +6,14 @@ import {
   Brain,
   CheckCircle2,
   GitBranch,
+  HelpCircle,
   KeyRound,
   Layers,
   Loader2,
   Menu,
   MessageSquare,
   Moon,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sun,
@@ -71,6 +73,8 @@ export default function App() {
   const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
   const [activeChatId, setActiveChatId] = useState("web-ui-1");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -105,6 +109,7 @@ export default function App() {
         setConnected(false);
         return;
       }
+      setConnecting(true);
       try {
         const [sp, prof, ev, ban, fm, dy, wt] = await Promise.all([
           apiFetch<SpendResponse>("/api/spend", k),
@@ -126,6 +131,8 @@ export default function App() {
       } catch (err) {
         setConnected(false);
         toast.error(`Auth/API error: ${(err as Error).message}`);
+      } finally {
+        setConnecting(false);
       }
     },
     [apiKey, refreshHealth],
@@ -273,8 +280,30 @@ export default function App() {
                 className="h-8 w-52 pl-8 font-mono text-xs"
               />
             </div>
-            <Button size="sm" onClick={handleConnect}>
-              Connect
+            <Button size="sm" disabled={connecting} onClick={handleConnect}>
+              {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {connecting ? "Connecting..." : "Connect"}
+            </Button>
+            {connected && (
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={connecting}
+                onClick={() => void refreshAll()}
+                aria-label="Refresh telemetry"
+                className="h-8 w-8"
+              >
+                <RefreshCw className={`h-4 w-4 ${connecting ? "animate-spin" : ""}`} />
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Help guide"
+              className="h-8 w-8"
+            >
+              <HelpCircle className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
@@ -289,6 +318,17 @@ export default function App() {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
+          {!connected && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs">
+              <span>
+                <strong>Initial Login:</strong> Paste your <code className="rounded bg-muted px-1 py-0.5 font-mono">GATEWAY_API_KEY</code> from <code className="rounded bg-muted px-1 py-0.5 font-mono">.env</code> into the top bar and click <strong>Connect</strong>.
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setHelpOpen(true)}>
+                <HelpCircle className="h-3.5 w-3.5" />
+                Open Help Guide
+              </Button>
+            </div>
+          )}
           {tab === "chat" && (
             <ChatView
               apiKey={apiKey}
@@ -330,6 +370,46 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent aria-label="ORP Gateway help guide" className="max-w-lg p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div>
+              <h2 className="text-sm font-semibold">ORP Gateway — Quick Help &amp; Login Guide</h2>
+              <p className="text-[11px] text-muted-foreground">
+                How to connect, pick models, and use every button in the cockpit.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setHelpOpen(false)}>
+              Close
+            </Button>
+          </div>
+          <div className="space-y-2.5 text-xs leading-relaxed">
+            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
+              <div className="font-semibold">1. Initial Login (GATEWAY_API_KEY)</div>
+              <p className="text-muted-foreground">
+                Run <code className="rounded bg-muted px-1 font-mono">uv run orp-gateway init</code> once, then copy <code className="rounded bg-muted px-1 font-mono">GATEWAY_API_KEY</code> from <code className="rounded bg-muted px-1 font-mono">.env</code> (e.g. <code className="rounded bg-muted px-1 font-mono">grep GATEWAY_API_KEY .env</code>), paste it in the top-right box, and click <strong>Connect</strong>.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
+              <div className="font-semibold">2. Models &amp; Chat Playground</div>
+              <p className="text-muted-foreground">
+                Use the profile dropdown (<code className="font-mono">router/auto</code>, <code className="font-mono">router/coding</code>, <code className="font-mono">router/free</code>) or click <strong>Load Free Models</strong> for <code className="font-mono">$0</code> chat models. Start multiple chats in parallel—active streams keep running when you switch tabs and notify you in the top-bar Bell.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
+              <div className="font-semibold">3. Tabs &amp; Buttons</div>
+              <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                <li><strong>FinOps Spend:</strong> Toggle <code className="font-mono">$ USD</code> / <code className="font-mono">₹ INR</code>, export CSV/JSON ledger, prune &gt;60d rows, or sync live OpenRouter balance.</li>
+                <li><strong>Model Brain:</strong> Click <strong>Urgent Refresh</strong> to rank all live OpenRouter models by category with USD/INR pricing.</li>
+                <li><strong>Profiles &amp; Smoke:</strong> Inspect <code className="font-mono">profiles.yaml</code>, UCB1 rankings, and run 4-case smoke tests.</li>
+                <li><strong>Guard &amp; IDE:</strong> Run <strong>Doctor</strong> and copy Roo Code / Continue / Hermes setup snippets.</li>
+                <li><strong>Parallel Tasks:</strong> Create isolated <code className="font-mono">.worktrees/&lt;task&gt;</code> branches, bind chats via <strong>Bind Task</strong>, and run <code className="font-mono">pytest</code>-gated merges.</li>
+              </ul>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={notifOpen} onOpenChange={setNotifOpen}>
         <DialogContent aria-label="Parallel tasks and notifications" className="max-w-lg p-4 space-y-3">

@@ -128,8 +128,8 @@ export function ProfilesView({
               className="h-8 w-64 font-mono text-xs"
             />
             <Button size="sm" disabled={busy} onClick={runSmokeTest}>
-              <FlaskConical className="h-3.5 w-3.5" />
-              Run Smoke Test
+              <FlaskConical className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} />
+              {busy ? "Testing..." : "Run Smoke Test"}
             </Button>
           </div>
         </CardHeader>

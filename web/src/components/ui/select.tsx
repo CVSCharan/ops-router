@@ -35,9 +35,9 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       position={position}
+      sideOffset={4}
       className={cn(
-        "relative z-50 max-h-80 min-w-44 overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md",
-        position === "popper" && "translate-y-1",
+        "relative z-[100] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-lg",
         className,
       )}
       {...props}
@@ -45,7 +45,9 @@ export const SelectContent = React.forwardRef<
       <SelectPrimitive.ScrollUpButton className="flex items-center justify-center py-1 text-muted-foreground">
         <ChevronUp className="h-3.5 w-3.5" />
       </SelectPrimitive.ScrollUpButton>
-      <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+      <SelectPrimitive.Viewport className="max-h-72 overflow-y-auto p-1">
+        {children}
+      </SelectPrimitive.Viewport>
       <SelectPrimitive.ScrollDownButton className="flex items-center justify-center py-1 text-muted-foreground">
         <ChevronDown className="h-3.5 w-3.5" />
       </SelectPrimitive.ScrollDownButton>

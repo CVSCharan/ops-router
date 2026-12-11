@@ -53,8 +53,8 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               <CardDescription>Verify Python, .env key, and SQLite directories.</CardDescription>
             </div>
             <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
-              <Stethoscope className="h-3.5 w-3.5" />
-              Run Doctor
+              <Stethoscope className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} />
+              {busy ? "Checking..." : "Run Doctor"}
             </Button>
           </CardHeader>
           <CardContent>
