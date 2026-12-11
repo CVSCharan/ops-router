@@ -39,7 +39,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         _app.state.shared_client = None
 
 
-app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0", lifespan=_lifespan)
+app = FastAPI(title="OPS Router Local AI Gateway", version="0.3.0", lifespan=_lifespan)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
 app.state.shared_client = None

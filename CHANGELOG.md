@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 - **Pro `shadcn/ui` Web Cockpit (`web/` → `src/ui/dist/`):** Rebuilt the Web UI with `Vite + React + TypeScript + Tailwind CSS v4 + shadcn/ui` primitives (collapsible sidebar, `Ctrl+K` command palette, Dark/Light Zinc theme toggle, Markdown chat with starter cards, 14-day FinOps chart, Smoke Gate, Guard & IDE, and Parallel Workspaces) served directly by FastAPI on `127.0.0.1:4000`.
+- **Visual User Guide ([docs/user-guide.md](./docs/user-guide.md)):** End-to-end guide with Mermaid architecture, profile-selection, and guardrail diagrams.
 - **M8:** 14-day Daily FinOps Analytics (`db.get_daily_analytics`, `GET /api/analytics/daily`, SVG bar chart in Web UI), Daily Telegram Digest (`ops-router digest [--send]`, `POST /api/actions/daily-digest`), and ParaDev-style Parallel Git Worktree Orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees*`, Web UI **Parallel Workspaces** tab with test-gated merge).
 - `GET /api/free-models` endpoint + Web UI **Free Models (\$0 Chat Only)** selector & table, with strict HTTP `400` block on agentic `tools` workflows using `:free` models.
 - Live OpenRouter `/api/v1/key` billing reconciliation (`ops-router spend --live`, `GET /api/spend?live=true`, Web UI **Sync OpenRouter Balance** button).
