@@ -6,6 +6,8 @@ import {
   Bell,
   Brain,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   HelpCircle,
   KeyRound,
   Layers,
@@ -120,6 +122,10 @@ function GatewayShell() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showKeyEdit, setShowKeyEdit] = useState(false);
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(() => ({
+    spend: tab === "spend",
+    ide: tab === "ide",
+  }));
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -182,14 +188,35 @@ function GatewayShell() {
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const subItems =
+                item.id === "spend"
+                  ? SPEND_SUB_ITEMS
+                  : item.id === "ide"
+                    ? IDE_SUB_ITEMS
+                    : null;
+              const isExpanded = Boolean(subItems && expandedMenus[item.id]);
               return (
                 <div key={item.id} className="space-y-1">
                   <Button
                     variant={active ? "secondary" : "ghost"}
                     size="sm"
+                    aria-expanded={subItems ? isExpanded : undefined}
                     onClick={() => {
-                      setTab(item.id);
-                      if (window.innerWidth < 768) setSidebarOpen(false);
+                      if (subItems) {
+                        if (active) {
+                          setExpandedMenus((prev) => ({
+                            ...prev,
+                            [item.id]: !prev[item.id],
+                          }));
+                        } else {
+                          setTab(item.id);
+                          setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                          if (window.innerWidth < 768) setSidebarOpen(false);
+                        }
+                      } else {
+                        setTab(item.id);
+                        if (window.innerWidth < 768) setSidebarOpen(false);
+                      }
                     }}
                     className={
                       active
@@ -197,48 +224,37 @@ function GatewayShell() {
                         : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                     }
                   >
-                    <Icon className={`h-4 w-4 ${active ? "text-emerald-500" : ""}`} />
-                    {item.label}
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-500" : ""}`} />
+                    <span className="flex-1 truncate text-left">{item.label}</span>
+                    {subItems &&
+                      (isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      ))}
                   </Button>
-                  {item.id === "spend" && active && (
+                  {subItems && isExpanded && (
                     <div className="ml-4 space-y-0.5 border-l border-border pl-2">
-                      {SPEND_SUB_ITEMS.map((sub) => {
+                      {subItems.map((sub) => {
                         const SubIcon = sub.icon;
-                        const subActive = spendSubTab === sub.id;
+                        const subActive =
+                          active &&
+                          (item.id === "spend"
+                            ? spendSubTab === sub.id
+                            : ideSubTab === sub.id);
                         return (
                           <Button
                             key={sub.id}
                             variant={subActive ? "secondary" : "ghost"}
                             size="sm"
                             onClick={() => {
-                              setSpendSubTab(sub.id);
-                              if (window.innerWidth < 768) setSidebarOpen(false);
-                            }}
-                            className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
-                              subActive
-                                ? "font-medium text-emerald-700 dark:text-emerald-400"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            <SubIcon className="h-3.5 w-3.5" />
-                            {sub.label}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {item.id === "ide" && active && (
-                    <div className="ml-4 space-y-0.5 border-l border-border pl-2">
-                      {IDE_SUB_ITEMS.map((sub) => {
-                        const SubIcon = sub.icon;
-                        const subActive = ideSubTab === sub.id;
-                        return (
-                          <Button
-                            key={sub.id}
-                            variant={subActive ? "secondary" : "ghost"}
-                            size="sm"
-                            onClick={() => {
-                              setIdeSubTab(sub.id);
+                              setTab(item.id);
+                              setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                              if (item.id === "spend") {
+                                setSpendSubTab(sub.id as typeof spendSubTab);
+                              } else {
+                                setIdeSubTab(sub.id as typeof ideSubTab);
+                              }
                               if (window.innerWidth < 768) setSidebarOpen(false);
                             }}
                             className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
