@@ -3,7 +3,7 @@ name = "ops-router"
 version = "0.1.0"
 description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
 readme = "docs/README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "httpx>=0.27.0",
@@ -20,7 +20,7 @@ ops-router = "src.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
-    "ruff>=0.8.0",
+    "ruff==0.17.7",
 ]
 
 [build-system]
@@ -31,7 +31,7 @@ build-backend = "hatchling.build"
 packages = ["src"]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]

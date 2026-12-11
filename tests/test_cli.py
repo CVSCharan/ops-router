@@ -33,11 +33,11 @@ def test_init_creates_env_without_printing_secrets(
     assert rc == 0
     env_text = (tmp_path / ".env").read_text(encoding="utf-8")
     assert "local-dev-key-change-me" not in env_text
-    assert "9x-" in env_text
+    assert "ops-" in env_text
 
     out = capsys.readouterr().out
     assert "sk-or-v1-" not in out
-    assert "9x-" not in out
+    assert "ops-" not in out
 
 
 def test_doctor_runs_offline_and_reports_checks(
@@ -52,7 +52,7 @@ def test_doctor_runs_offline_and_reports_checks(
     rc = cli.cmd_doctor(repo_root=tmp_path, check_network=False, port=4000)
     assert rc == 0
     out = capsys.readouterr().out
-    assert "[PASS] python>=3.13" in out
+    assert "[PASS] python>=3.11" in out
     assert "[PASS] env_file_present" in out
     assert "[PASS] port_4000_free" in out
     assert "openrouter_reachable" not in out

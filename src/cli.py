@@ -49,7 +49,7 @@ def cmd_init(
         print(f".env already exists at {env_file} (kept unchanged).")
     else:
         content = env_example.read_text(encoding="utf-8")
-        generated_gw_key = f"9x-{secrets.token_urlsafe(24)}"
+        generated_gw_key = f"ops-{secrets.token_urlsafe(24)}"
         content = content.replace("local-dev-key-change-me", generated_gw_key)
 
         if not non_interactive:
@@ -114,7 +114,7 @@ def cmd_doctor(
     env_file = root / ".env"
     settings = Settings(_env_file=env_file)
 
-    py_ok = sys.version_info >= (3, 13)
+    py_ok = sys.version_info >= (3, 11)
     env_exists = env_file.exists()
     key_set = bool(
         settings.openrouter_api_key
@@ -126,7 +126,7 @@ def cmd_doctor(
 
     checks = [
         (
-            "python>=3.13",
+            "python>=3.11",
             py_ok,
             f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
         ),
