@@ -17,6 +17,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -78,6 +79,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ORP Gateway Local AI Gateway", version="0.3.0", lifespan=_lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
 app.state.context_runner = None  # Injectable subprocess runner for context tests
@@ -118,6 +120,8 @@ async def _hardening_middleware(request: Request, call_next: Any) -> Response:
     if path.startswith("/api/"):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Cache-Control", "no-store")
+    elif path.startswith("/assets/"):
+        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elapsed_ms = int((time.monotonic() - started) * 1000)
     logger.info("%s %s -> %d (%dms)", request.method, path, resp.status_code, elapsed_ms)
     return resp

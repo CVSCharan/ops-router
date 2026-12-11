@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -150,6 +150,100 @@ function CodeBlockPre({ children, ...props }: HTMLAttributes<HTMLPreElement>) {
     </div>
   );
 }
+
+const MARKDOWN_COMPONENTS = { pre: CodeBlockPre };
+
+const ChatMessageBubble = memo(function ChatMessageBubble({
+  msg,
+  activeModel,
+  isLast,
+  streaming,
+  copied,
+  onCopy,
+  onRetry,
+}: {
+  msg: ChatMsg;
+  activeModel: string;
+  isLast: boolean;
+  streaming: boolean;
+  copied: boolean;
+  onCopy: (m: ChatMsg) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+      {msg.role === "assistant" && (
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+          <Bot className="h-4 w-4" />
+        </div>
+      )}
+      <div
+        className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm ${
+          msg.role === "user"
+            ? "bg-primary text-primary-foreground"
+            : "border border-border bg-muted/40 text-foreground"
+        }`}
+      >
+        {msg.role === "user" ? (
+          <div className="space-y-2">
+            {msg.images && msg.images.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {msg.images.map((img, i) => (
+                  <img
+                    key={`${msg.id}-img-${i}`}
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="max-h-36 rounded-md border border-border/40 object-cover"
+                  />
+                ))}
+              </div>
+            )}
+            <p className="whitespace-pre-wrap">{msg.content}</p>
+          </div>
+        ) : (
+          <div className="prose-chat">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+              {msg.content || "..."}
+            </ReactMarkdown>
+          </div>
+        )}
+        {(msg.meta || msg.role === "assistant") && (
+          <div className="mt-2 flex items-center justify-between gap-3 border-t border-border/50 pt-1.5 text-[11px] text-muted-foreground">
+            <span className="font-mono">{msg.meta || activeModel}</span>
+            {msg.role === "assistant" && msg.content && (
+              <div className="flex items-center gap-1">
+                {isLast && !streaming && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onRetry}
+                    className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    Retry
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onCopy(msg)}
+                  className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  {copied && <Check className="h-3 w-3 text-emerald-500" />}
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {msg.role === "user" && (
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
+          <User className="h-4 w-4" />
+        </div>
+      )}
+    </div>
+  );
+});
 
 const PROFILE_LABELS: Record<string, string> = {
   "router/auto": "Auto Smart Router",
@@ -923,84 +1017,17 @@ export function ChatView({
           </div>
         ) : (
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
-            {messages.map((m) => (
-              <div
+            {messages.map((m, idx) => (
+              <ChatMessageBubble
                 key={m.id}
-                className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                {m.role === "assistant" && (
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm ${
-                    m.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-muted/40 text-foreground"
-                  }`}
-                >
-                  {m.role === "user" ? (
-                    <div className="space-y-2">
-                      {m.images && m.images.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {m.images.map((img, i) => (
-                            <img
-                              key={`${m.id}-img-${i}`}
-                              src={img.dataUrl}
-                              alt={img.name}
-                              className="max-h-36 rounded-md border border-border/40 object-cover"
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <p className="whitespace-pre-wrap">{m.content}</p>
-                    </div>
-                  ) : (
-                    <div className="prose-chat">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{ pre: CodeBlockPre }}
-                      >
-                        {m.content || "..."}
-                      </ReactMarkdown>
-                    </div>
-                  )}
-                  {(m.meta || m.role === "assistant") && (
-                    <div className="mt-2 flex items-center justify-between gap-3 border-t border-border/50 pt-1.5 text-[11px] text-muted-foreground">
-                      <span className="font-mono">{m.meta || activeModel}</span>
-                      {m.role === "assistant" && m.content && (
-                        <div className="flex items-center gap-1">
-                          {m.id === messages[messages.length - 1]?.id && !streaming && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={regenerateLast}
-                              className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                            >
-                              Retry
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => copyReply(m)}
-                            className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                          >
-                            {copiedId === m.id && <Check className="h-3 w-3 text-emerald-500" />}
-                            {copiedId === m.id ? "Copied" : "Copy"}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {m.role === "user" && (
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
-                    <User className="h-4 w-4" />
-                  </div>
-                )}
-              </div>
+                msg={m}
+                activeModel={activeModel}
+                isLast={idx === messages.length - 1}
+                streaming={streaming}
+                copied={copiedId === m.id}
+                onCopy={copyReply}
+                onRetry={regenerateLast}
+              />
             ))}
           </div>
         )}

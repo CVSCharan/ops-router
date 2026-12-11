@@ -167,6 +167,24 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshAll]);
 
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        void refreshHealth();
+      }
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshHealth();
+      }
+    }, 30_000);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [refreshHealth]);
+
   const parallel = useParallelTasks(() => refreshAll());
 
   const refreshFreeModels = useCallback(async () => {

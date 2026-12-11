@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
@@ -27,11 +27,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { CatalogBrainView } from "@/components/views/CatalogBrainView";
 import { ChatView } from "@/components/views/ChatView";
-import { FinOpsView } from "@/components/views/FinOpsView";
-import { GuardIdeView } from "@/components/views/GuardIdeView";
-import { ProfilesView } from "@/components/views/ProfilesView";
+
+const FinOpsView = lazy(() =>
+  import("@/components/views/FinOpsView").then((m) => ({ default: m.FinOpsView })),
+);
+const CatalogBrainView = lazy(() =>
+  import("@/components/views/CatalogBrainView").then((m) => ({ default: m.CatalogBrainView })),
+);
+const ProfilesView = lazy(() =>
+  import("@/components/views/ProfilesView").then((m) => ({ default: m.ProfilesView })),
+);
+const GuardIdeView = lazy(() =>
+  import("@/components/views/GuardIdeView").then((m) => ({ default: m.GuardIdeView })),
+);
 import { setStoredKey, type TabId } from "@/lib/api";
 import { GatewayProvider } from "@/lib/GatewayContext";
 import { useGateway } from "@/lib/useGateway";
@@ -365,34 +374,43 @@ function GatewayShell() {
           )}
           {tab !== "chat" && (
             <div className="mx-auto w-full max-w-7xl space-y-5">
-              {tab === "spend" && (
-                <FinOpsView
-                  apiKey={apiKey}
-                  spend={spend}
-                  daily={daily}
-                  onRefresh={() => refreshAll()}
-                />
-              )}
-              {tab === "brain" && (
-                <CatalogBrainView
-                  apiKey={apiKey}
-                  onUpdated={(mb) => setMasterBrain(mb)}
-                  onUseInChat={(id) => {
-                    setSelectedChatModel(id);
-                    setTab("chat");
-                  }}
-                />
-              )}
-              {tab === "profiles" && (
-                <ProfilesView
-                  apiKey={apiKey}
-                  profiles={profiles}
-                  events={events}
-                  rankings={rankings}
-                  onRefresh={() => refreshAll()}
-                />
-              )}
-              {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
+              <Suspense
+                fallback={
+                  <div className="flex items-center gap-2 py-12 text-xs text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading view...
+                  </div>
+                }
+              >
+                {tab === "spend" && (
+                  <FinOpsView
+                    apiKey={apiKey}
+                    spend={spend}
+                    daily={daily}
+                    onRefresh={() => refreshAll()}
+                  />
+                )}
+                {tab === "brain" && (
+                  <CatalogBrainView
+                    apiKey={apiKey}
+                    onUpdated={(mb) => setMasterBrain(mb)}
+                    onUseInChat={(id) => {
+                      setSelectedChatModel(id);
+                      setTab("chat");
+                    }}
+                  />
+                )}
+                {tab === "profiles" && (
+                  <ProfilesView
+                    apiKey={apiKey}
+                    profiles={profiles}
+                    events={events}
+                    rankings={rankings}
+                    onRefresh={() => refreshAll()}
+                  />
+                )}
+                {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
+              </Suspense>
             </div>
           )}
           </ErrorBoundary>
