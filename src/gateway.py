@@ -179,6 +179,15 @@ def _upstream_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=120.0, transport=app.state.upstream_transport)
 
 
+def _safe_json_error(resp: httpx.Response) -> dict[str, Any]:
+    """Parse upstream error JSON safely without crashing on HTML/text error pages."""
+    try:
+        parsed = resp.json()
+        return parsed if isinstance(parsed, dict) else {"error": {"message": str(parsed)}}
+    except ValueError:
+        return {"error": {"message": resp.text[:500] or f"Upstream HTTP {resp.status_code}"}}
+
+
 def _extract_cached_tokens(usage: dict[str, Any]) -> int:
     """Extract cached_tokens separately for cache-aware FinOps accounting."""
     details = usage.get("prompt_tokens_details")
@@ -422,7 +431,7 @@ async def chat_completions(request: Request) -> Any:
                 status=resp.status_code,
                 tags=tags,
             )
-            return JSONResponse(status_code=resp.status_code, content=resp.json())
+            return JSONResponse(status_code=resp.status_code, content=_safe_json_error(resp))
         data = resp.json()
         _record_usage(
             requested_model=requested_model,
@@ -443,35 +452,70 @@ async def chat_completions(request: Request) -> Any:
         final_usage: dict[str, Any] | None = None
         status_code = 200
         async with _upstream_client() as client:
-            async with client.stream("POST", url, headers=headers, json=payload) as resp:
-                status_code = resp.status_code
-                if resp.status_code >= 400:
-                    err_bytes = await resp.aread()
-                    yield err_bytes
-                    latency_ms = int((time.monotonic() - started) * 1000)
-                    _record_usage(
-                        requested_model=requested_model,
-                        primary_model=payload["model"],
-                        actual_model=actual_model,
-                        provider=None,
-                        usage=None,
-                        latency_ms=latency_ms,
-                        status=status_code,
-                        tags=tags,
-                    )
-                    return
-                async for line in resp.aiter_lines():
-                    if line.startswith("data: ") and line != "data: [DONE]":
-                        try:
-                            chunk = json.loads(line[6:])
-                            actual_model = chunk.get("model", actual_model)
-                            if chunk.get("provider"):
-                                actual_provider = str(chunk["provider"])
-                            if chunk.get("usage"):
-                                final_usage = chunk["usage"]
-                        except json.JSONDecodeError:
-                            pass
-                    yield (line + "\n").encode("utf-8")
+            target_payload = payload
+            async with client.stream("POST", url, headers=headers, json=target_payload) as resp:
+                if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
+                    await resp.aread()
+                    target_payload = {**payload, "model": fallbacks[0]}
+                    actual_model = fallbacks[0]
+                    async with client.stream(
+                        "POST", url, headers=headers, json=target_payload
+                    ) as fb_resp:
+                        status_code = fb_resp.status_code
+                        if fb_resp.status_code >= 400:
+                            err_bytes = await fb_resp.aread()
+                            yield err_bytes
+                            _record_usage(
+                                requested_model=requested_model,
+                                primary_model=payload["model"],
+                                actual_model=actual_model,
+                                provider=None,
+                                usage=None,
+                                latency_ms=int((time.monotonic() - started) * 1000),
+                                status=status_code,
+                                tags=tags,
+                            )
+                            return
+                        async for line in fb_resp.aiter_lines():
+                            if line.startswith("data: ") and line != "data: [DONE]":
+                                try:
+                                    chunk = json.loads(line[6:])
+                                    actual_model = chunk.get("model", actual_model)
+                                    if chunk.get("provider"):
+                                        actual_provider = str(chunk["provider"])
+                                    if chunk.get("usage"):
+                                        final_usage = chunk["usage"]
+                                except json.JSONDecodeError:
+                                    pass
+                            yield (line + "\n").encode("utf-8")
+                else:
+                    status_code = resp.status_code
+                    if resp.status_code >= 400:
+                        err_bytes = await resp.aread()
+                        yield err_bytes
+                        _record_usage(
+                            requested_model=requested_model,
+                            primary_model=payload["model"],
+                            actual_model=actual_model,
+                            provider=None,
+                            usage=None,
+                            latency_ms=int((time.monotonic() - started) * 1000),
+                            status=status_code,
+                            tags=tags,
+                        )
+                        return
+                    async for line in resp.aiter_lines():
+                        if line.startswith("data: ") and line != "data: [DONE]":
+                            try:
+                                chunk = json.loads(line[6:])
+                                actual_model = chunk.get("model", actual_model)
+                                if chunk.get("provider"):
+                                    actual_provider = str(chunk["provider"])
+                                if chunk.get("usage"):
+                                    final_usage = chunk["usage"]
+                            except json.JSONDecodeError:
+                                pass
+                        yield (line + "\n").encode("utf-8")
         latency_ms = int((time.monotonic() - started) * 1000)
         _record_usage(
             requested_model=requested_model,

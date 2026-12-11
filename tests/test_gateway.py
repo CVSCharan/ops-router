@@ -476,3 +476,58 @@ def test_coding_and_plan_never_fallback_to_free_models() -> None:
         for fb in cfg.fallbacks:
             assert not fb.endswith(":free")
             assert fb != "openrouter/free"
+
+
+def test_streaming_transient_503_triggers_fallback_retry() -> None:
+    attempts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        attempts.append(body["model"])
+        if len(attempts) == 1:
+            return httpx.Response(503, text="upstream 503")
+        sse = (
+            'data: {"id":"1","model":"google/gemini-2.5-pro","choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
+            'data: {"id":"1","model":"google/gemini-2.5-pro","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"cost":0.0001}}\n\n'
+            "data: [DONE]\n\n"
+        ).encode("utf-8")
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse)
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={
+            "model": "router/plan",
+            "stream": True,
+            "messages": [{"role": "user", "content": "hi"}],
+        },
+    )
+    assert resp.status_code == 200
+    assert attempts == ["anthropic/claude-sonnet-4", "google/gemini-2.5-pro"]
+    assert '"content":"hi"' in resp.text
+
+    with db.get_connection(gateway.settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT model, fallback_used FROM requests ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    assert row["model"] == "google/gemini-2.5-pro"
+    assert row["fallback_used"] == 1
+
+
+def test_non_json_upstream_error_returns_clean_json() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, text="<html>Bad Gateway</html>")
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/fast", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert resp.status_code == 502
+    assert "Bad Gateway" in resp.json()["error"]["message"]
