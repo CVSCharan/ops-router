@@ -154,11 +154,14 @@ export function ChatView({
   const [slugOpen, setSlugOpen] = useState(false);
   const [newFolderPath, setNewFolderPath] = useState("");
   const [addingFolder, setAddingFolder] = useState(false);
+  const [newWsName, setNewWsName] = useState("");
+  const [newWsPath, setNewWsPath] = useState("");
   const attachedLabels = useMemo(() => attachedCtx.map((c) => c.label), [attachedCtx]);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
   const [workspace, setWorkspace] = useState<ActiveWorkspace | null>(null);
+  const hasWorkspace = Boolean(workspace?.active);
   const [useRules, setUseRules] = useState(true);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionFiles, setMentionFiles] = useState<string[]>([]);
@@ -877,31 +880,74 @@ export function ChatView({
           </Tooltip>
         </div>
 
-        <div className="flex w-full flex-col gap-1 sm:w-48">
+        <div className="flex w-full flex-col gap-1 sm:w-52">
           <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             Workspace
           </span>
-          <Select value={taskId} onValueChange={setTaskId}>
-            <SelectTrigger className="w-full" aria-label="Bind chat to repository or worktree">
-              <SelectValue placeholder="Select repo / worktree" />
+          <Select
+            value={taskId}
+            onValueChange={async (val) => {
+              if (val === "ws:__create__") {
+                setWtOpen(true);
+                return;
+              }
+              if (val.startsWith("ws:")) {
+                const targetId = val.slice(3);
+                try {
+                  const ws = await apiFetch<ActiveWorkspace>(
+                    `/api/workspaces/${encodeURIComponent(targetId)}/activate`,
+                    apiKey,
+                    { method: "POST" },
+                  );
+                  setWorkspace(ws);
+                  setTaskId("none");
+                  toast.success(
+                    ws.active ? `Switched to workspace: ${ws.name}` : "Detached to General Chat",
+                  );
+                } catch (err) {
+                  toast.error((err as Error).message);
+                }
+                return;
+              }
+              setTaskId(val);
+            }}
+          >
+            <SelectTrigger className="w-full" aria-label="Select workspace, repo, or worktree">
+              <SelectValue placeholder="No Workspace (General Chat)" />
             </SelectTrigger>
             <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Repositories &amp; Folders</SelectLabel>
-                <SelectItem value="none">
-                  {workspace?.folders?.[0]
-                    ? `${workspace.folders[0].name}${workspace.folders[0].branch ? ` (${workspace.folders[0].branch})` : ""}`
-                    : "Active Repo"}
-                </SelectItem>
-                {(workspace?.folders ?? [])
-                  .slice(1)
-                  .map((f) => (
+              {hasWorkspace && workspace ? (
+                <SelectGroup>
+                  <SelectLabel>Active: {workspace.name}</SelectLabel>
+                  <SelectItem value="none">
+                    {workspace.folders[0]
+                      ? `${workspace.folders[0].name}${workspace.folders[0].branch ? ` (${workspace.folders[0].branch})` : ""}`
+                      : workspace.name}
+                  </SelectItem>
+                  {workspace.folders.slice(1).map((f) => (
                     <SelectItem key={f.id} value={`folder:${f.id}`}>
                       {f.name}
                       {f.branch ? ` (${f.branch})` : ""}
                     </SelectItem>
                   ))}
-              </SelectGroup>
+                  <SelectItem value="ws:none">Detach (No Workspace)</SelectItem>
+                </SelectGroup>
+              ) : (
+                <SelectItem value="none">No Workspace (General Chat)</SelectItem>
+              )}
+              {(workspace?.workspaces ?? []).length > 0 && (
+                <>
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectLabel>Saved Workspaces</SelectLabel>
+                    {(workspace?.workspaces ?? []).map((w) => (
+                      <SelectItem key={w.id} value={`ws:${w.id}`}>
+                        {w.name} ({w.folder_count}) {w.active ? "· Active" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </>
+              )}
               {worktrees.length > 0 && (
                 <>
                   <SelectSeparator />
@@ -915,6 +961,8 @@ export function ChatView({
                   </SelectGroup>
                 </>
               )}
+              <SelectSeparator />
+              <SelectItem value="ws:__create__">+ Create / Open Workspace...</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -927,15 +975,15 @@ export function ChatView({
               onClick={() => setWtOpen(true)}
             >
               <GitBranch className="h-3.5 w-3.5" />
-              Workspace
-              {(worktrees.length > 0 || workspace?.imported) && (
+              Workspaces
+              {((workspace?.workspaces?.length ?? 0) > 0 || worktrees.length > 0) && (
                 <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
-                  {worktrees.length + (workspace?.folders.length ?? 1)}
+                  {(workspace?.workspaces?.length ?? 0) + worktrees.length}
                 </Badge>
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Manage .code-workspace Import/Export &amp; isolated .worktrees/</TooltipContent>
+          <TooltipContent>Create, switch, import/export workspaces &amp; manage .worktrees/</TooltipContent>
         </Tooltip>
 
         <Button
@@ -1097,45 +1145,63 @@ export function ChatView({
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!apiKey || loadingCtx}
-                onClick={() => void openFilePicker(fileQuery)}
-                className="h-7 px-2.5 text-[11px]"
-              >
-                @File
-              </Button>
+              <span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!apiKey || loadingCtx || !hasWorkspace}
+                  onClick={() => void openFilePicker(fileQuery)}
+                  className="h-7 px-2.5 text-[11px]"
+                >
+                  @File
+                </Button>
+              </span>
             </TooltipTrigger>
-            <TooltipContent>Attach a git-tracked file (blocks .env/secrets, max 16 KB)</TooltipContent>
+            <TooltipContent>
+              {hasWorkspace
+                ? "Attach a git-tracked file (blocks .env/secrets, max 16 KB)"
+                : "Create or select a Workspace first to attach repository files"}
+            </TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!apiKey || loadingCtx}
-                onClick={() => void attachContext("diff")}
-                className="h-7 px-2.5 text-[11px]"
-              >
-                @Git Diff
-              </Button>
+              <span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!apiKey || loadingCtx || !hasWorkspace}
+                  onClick={() => void attachContext("diff")}
+                  className="h-7 px-2.5 text-[11px]"
+                >
+                  @Git Diff
+                </Button>
+              </span>
             </TooltipTrigger>
-            <TooltipContent>Attach uncommitted git diff from active repo or worktree</TooltipContent>
+            <TooltipContent>
+              {hasWorkspace
+                ? "Attach uncommitted git diff from active workspace or worktree"
+                : "Create or select a Workspace first to attach git diff"}
+            </TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!apiKey || loadingCtx}
-                onClick={() => void attachContext("github")}
-                className="h-7 px-2.5 text-[11px]"
-              >
-                @GitHub
-              </Button>
+              <span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!apiKey || loadingCtx || !hasWorkspace}
+                  onClick={() => void attachContext("github")}
+                  className="h-7 px-2.5 text-[11px]"
+                >
+                  @GitHub
+                </Button>
+              </span>
             </TooltipTrigger>
-            <TooltipContent>Attach open GitHub PRs and issues via gh CLI</TooltipContent>
+            <TooltipContent>
+              {hasWorkspace
+                ? "Attach open GitHub PRs and issues via gh CLI"
+                : "Create or select a Workspace first to inspect GitHub PRs"}
+            </TooltipContent>
           </Tooltip>
           {workspace?.rules_file && (
             <Tooltip>
@@ -1549,38 +1615,141 @@ export function ChatView({
               )}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
-            <FolderPlus className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-            <Input
-              value={newFolderPath}
-              onChange={(e) => setNewFolderPath(e.target.value)}
-              placeholder="Add local repo/folder path (e.g. ../other-repo)..."
-              className="h-8 flex-1 min-w-48 font-mono text-xs"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!newFolderPath.trim() || addingFolder}
-              onClick={async () => {
-                setAddingFolder(true);
-                try {
-                  const ws = await apiFetch<ActiveWorkspace>("/api/workspace/folders", apiKey, {
-                    method: "POST",
-                    body: JSON.stringify({ path: newFolderPath.trim() }),
-                  });
-                  setWorkspace(ws);
-                  setNewFolderPath("");
-                  toast.success(`Added folder to workspace (${ws.folders.length} roots)`);
-                } catch (err) {
-                  toast.error((err as Error).message);
-                } finally {
-                  setAddingFolder(false);
-                }
-              }}
-            >
-              Add Folder
-            </Button>
+          <div className="space-y-3 rounded-lg border border-border bg-background p-3">
+            <div className="text-xs font-semibold">Create New Workspace</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={newWsName}
+                onChange={(e) => setNewWsName(e.target.value)}
+                placeholder="Workspace name (e.g. my-app)"
+                className="h-8 w-44 text-xs"
+              />
+              <Input
+                value={newWsPath}
+                onChange={(e) => setNewWsPath(e.target.value)}
+                placeholder="Local repo / folder path (e.g. /Users/.../my-app)"
+                className="h-8 flex-1 min-w-52 font-mono text-xs"
+              />
+              <Button
+                size="sm"
+                disabled={!newWsPath.trim() || addingFolder}
+                onClick={async () => {
+                  setAddingFolder(true);
+                  try {
+                    const ws = await apiFetch<ActiveWorkspace>("/api/workspaces", apiKey, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: newWsName.trim(),
+                        path: newWsPath.trim(),
+                      }),
+                    });
+                    setWorkspace(ws);
+                    setTaskId("none");
+                    setNewWsName("");
+                    setNewWsPath("");
+                    toast.success(`Created & activated workspace: ${ws.name}`);
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  } finally {
+                    setAddingFolder(false);
+                  }
+                }}
+              >
+                Create Workspace
+              </Button>
+            </div>
+            {(workspace?.workspaces ?? []).length > 0 && (
+              <div className="space-y-1.5 border-t border-border pt-2.5">
+                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Saved Workspaces
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(workspace?.workspaces ?? []).map((w) => (
+                    <div
+                      key={w.id}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+                        w.active ? "border-emerald-500/50 bg-emerald-500/10" : "border-border"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const ws = await apiFetch<ActiveWorkspace>(
+                              `/api/workspaces/${encodeURIComponent(w.id)}/activate`,
+                              apiKey,
+                              { method: "POST" },
+                            );
+                            setWorkspace(ws);
+                            setTaskId("none");
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          }
+                        }}
+                        className="font-medium hover:underline"
+                      >
+                        {w.name} ({w.folder_count})
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove workspace ${w.name}`}
+                        onClick={async () => {
+                          try {
+                            const ws = await apiFetch<ActiveWorkspace>(
+                              `/api/workspaces/${encodeURIComponent(w.id)}`,
+                              apiKey,
+                              { method: "DELETE" },
+                            );
+                            setWorkspace(ws);
+                            setTaskId("none");
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          }
+                        }}
+                        className="text-muted-foreground hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+          {hasWorkspace && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
+              <FolderPlus className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <Input
+                value={newFolderPath}
+                onChange={(e) => setNewFolderPath(e.target.value)}
+                placeholder="Add another repo/folder to active workspace..."
+                className="h-8 flex-1 min-w-48 font-mono text-xs"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!newFolderPath.trim() || addingFolder}
+                onClick={async () => {
+                  setAddingFolder(true);
+                  try {
+                    const ws = await apiFetch<ActiveWorkspace>("/api/workspace/folders", apiKey, {
+                      method: "POST",
+                      body: JSON.stringify({ path: newFolderPath.trim() }),
+                    });
+                    setWorkspace(ws);
+                    setNewFolderPath("");
+                    toast.success(`Added folder to ${ws.name} (${ws.folders.length} roots)`);
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  } finally {
+                    setAddingFolder(false);
+                  }
+                }}
+              >
+                Add Folder
+              </Button>
+            </div>
+          )}
           <WorkspacesView
             apiKey={apiKey}
             worktrees={worktrees}

@@ -58,12 +58,23 @@ export interface WorktreeItem {
   cost_usd: number;
 }
 
+export interface SavedWorkspaceSummary {
+  id: string;
+  name: string;
+  imported: boolean;
+  folder_count: number;
+  active: boolean;
+}
+
 export interface ActiveWorkspace {
+  id?: string | null;
+  active?: boolean;
   name: string;
   imported: boolean;
   folders: Array<{ id: string; name: string; path: string; branch?: string | null }>;
   detected_files: string[];
   rules_file?: string | null;
+  workspaces?: SavedWorkspaceSummary[];
 }
 
 export interface EventsResponse {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -38,18 +39,26 @@ def resolve_context_root(
     folder_id: str | None = None,
     settings: Settings | None = None,
 ) -> Path:
-    """Return workspace root, imported .code-workspace folder, or .worktrees/<task>."""
+    """Return active workspace folder, or .worktrees/<task> inside it."""
     root = (base_dir or BASE_DIR).resolve()
-    if folder_id and folder_id.strip() and settings is not None:
+    if settings is not None:
         ws = get_active_workspace(settings, base_dir=root)
-        for folder in ws["folders"]:
-            if folder["id"] == folder_id.strip():
-                candidate = Path(folder["path"]).resolve()
-                if candidate.is_dir():
-                    root = candidate
-                    break
-        else:
-            raise ValueError(f"Workspace folder '{folder_id}' not found")
+        if ws["active"] and ws["folders"]:
+            if folder_id and folder_id.strip():
+                for folder in ws["folders"]:
+                    if folder["id"] == folder_id.strip():
+                        candidate = Path(folder["path"]).resolve()
+                        if candidate.is_dir():
+                            root = candidate
+                            break
+                else:
+                    raise ValueError(f"Workspace folder '{folder_id}' not found")
+            else:
+                first_candidate = Path(ws["folders"][0]["path"]).resolve()
+                if first_candidate.is_dir():
+                    root = first_candidate
+        elif folder_id and folder_id.strip():
+            raise ValueError("No workspace selected — create or open a workspace first")
     if task and task.strip() and task.strip() != "none":
         safe_task = worktrees.validate_task_name(task)
         wt = (root / ".worktrees" / safe_task).resolve()
@@ -66,8 +75,29 @@ def _strip_jsonc(raw: str) -> str:
     return no_trailing_commas.strip()
 
 
-def _workspace_state_path(settings: Settings) -> Path:
-    return settings.data_dir / "active_workspace.json"
+def _workspaces_registry_path(settings: Settings) -> Path:
+    return settings.data_dir / "workspaces.json"
+
+
+def _load_registry(settings: Settings) -> dict[str, Any]:
+    reg_file = _workspaces_registry_path(settings)
+    if reg_file.exists():
+        try:
+            data = json.loads(reg_file.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("workspaces"), list):
+                return {
+                    "active_id": data.get("active_id"),
+                    "workspaces": [w for w in data["workspaces"] if isinstance(w, dict)],
+                }
+        except (OSError, ValueError):
+            pass
+    return {"active_id": None, "workspaces": []}
+
+
+def _save_registry(settings: Settings, registry: dict[str, Any]) -> None:
+    reg_file = _workspaces_registry_path(settings)
+    reg_file.parent.mkdir(parents=True, exist_ok=True)
+    reg_file.write_text(json.dumps(registry, indent=2), encoding="utf-8")
 
 
 def _detect_workspace_files(base_dir: Path) -> list[str]:
@@ -102,51 +132,137 @@ def _detect_git_branch(root: Path) -> str | None:
 
 
 def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
-    """Return the active workspace folders and auto-detected .code-workspace files."""
+    """Return the active workspace (or empty No Workspace state) plus all saved workspaces."""
     root = (base_dir or BASE_DIR).resolve()
     detected = _detect_workspace_files(root)
-    state_file = _workspace_state_path(settings)
-    if state_file.exists():
-        try:
-            saved = json.loads(state_file.read_text(encoding="utf-8"))
-            valid_folders = []
-            for f in saved.get("folders", []):
-                if not isinstance(f, dict):
-                    continue
-                fp = Path(str(f.get("path", "")))
-                if not fp.is_dir():
-                    continue
-                valid_folders.append(
-                    {
-                        **f,
-                        "branch": _detect_git_branch(fp.resolve()),
-                    }
-                )
-            if valid_folders:
-                first_dir = Path(valid_folders[0]["path"]).resolve()
-                return {
-                    "name": str(saved.get("name") or root.name),
-                    "imported": True,
-                    "folders": valid_folders,
-                    "detected_files": detected,
-                    "rules_file": _detect_rules_file(first_dir),
-                }
-        except (OSError, ValueError):
-            pass
-    return {
-        "name": root.name,
-        "imported": False,
-        "folders": [
+    reg = _load_registry(settings)
+    active_id = reg.get("active_id")
+    saved_list: list[dict[str, Any]] = []
+    active_ws: dict[str, Any] | None = None
+
+    for ws in reg["workspaces"]:
+        ws_id = str(ws.get("id") or "")
+        ws_name = str(ws.get("name") or "Workspace")
+        valid_folders = []
+        for f in ws.get("folders", []):
+            if not isinstance(f, dict):
+                continue
+            fp = Path(str(f.get("path", "")))
+            if not fp.is_dir():
+                continue
+            valid_folders.append({**f, "branch": _detect_git_branch(fp.resolve())})
+        if not ws_id or not valid_folders:
+            continue
+        is_active = ws_id == active_id
+        saved_list.append(
             {
-                "id": "root",
-                "name": root.name,
-                "path": str(root),
-                "branch": _detect_git_branch(root),
+                "id": ws_id,
+                "name": ws_name,
+                "imported": bool(ws.get("imported", False)),
+                "folder_count": len(valid_folders),
+                "active": is_active,
             }
-        ],
+        )
+        if is_active:
+            first_dir = Path(valid_folders[0]["path"]).resolve()
+            active_ws = {
+                "id": ws_id,
+                "name": ws_name,
+                "active": True,
+                "imported": bool(ws.get("imported", False)),
+                "folders": valid_folders,
+                "detected_files": detected,
+                "rules_file": _detect_rules_file(first_dir),
+                "workspaces": saved_list,
+            }
+
+    if active_ws is not None:
+        return active_ws
+
+    return {
+        "id": None,
+        "name": "No Workspace",
+        "active": False,
+        "imported": False,
+        "folders": [],
         "detected_files": detected,
-        "rules_file": _detect_rules_file(root),
+        "rules_file": None,
+        "workspaces": saved_list,
     }
+
+
+def create_workspace(
+    settings: Settings,
+    *,
+    name: str,
+    paths: list[str],
+    imported: bool = False,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Create and activate a named workspace from one or more existing local directories."""
+    root = (base_dir or BASE_DIR).resolve()
+    cleaned_paths = [p.strip() for p in paths if str(p).strip()]
+    if not cleaned_paths:
+        raise ValueError("Provide at least one repository or folder path")
+
+    folders: list[dict[str, str]] = []
+    seen: set[Path] = set()
+    for idx, raw_p in enumerate(cleaned_paths[:16]):
+        cand = Path(raw_p)
+        resolved = cand.resolve() if cand.is_absolute() else (root / cand).resolve()
+        if not resolved.is_dir():
+            raise ValueError(f"Directory does not exist: {raw_p}")
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        folders.append({"id": f"f{idx}", "name": resolved.name, "path": str(resolved)})
+
+    ws_name = name.strip() or folders[0]["name"]
+    ws_id = f"ws-{uuid.uuid4().hex[:8]}"
+    reg = _load_registry(settings)
+    reg["workspaces"].append(
+        {"id": ws_id, "name": ws_name, "imported": imported, "folders": folders}
+    )
+    reg["active_id"] = ws_id
+    _save_registry(settings, reg)
+    return get_active_workspace(settings, base_dir=root)
+
+
+def activate_workspace(
+    settings: Settings,
+    workspace_id: str | None,
+    *,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Switch active workspace by ID, or detach to No Workspace ('none')."""
+    reg = _load_registry(settings)
+    if not workspace_id or workspace_id == "none":
+        reg["active_id"] = None
+        _save_registry(settings, reg)
+        return get_active_workspace(settings, base_dir=base_dir)
+    if not any(str(w.get("id")) == workspace_id for w in reg["workspaces"]):
+        raise ValueError(f"Workspace '{workspace_id}' not found")
+    reg["active_id"] = workspace_id
+    _save_registry(settings, reg)
+    return get_active_workspace(settings, base_dir=base_dir)
+
+
+def delete_workspace(
+    settings: Settings,
+    workspace_id: str,
+    *,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Remove a saved workspace from the registry without touching files on disk."""
+    reg = _load_registry(settings)
+    before = len(reg["workspaces"])
+    reg["workspaces"] = [w for w in reg["workspaces"] if str(w.get("id")) != workspace_id]
+    if len(reg["workspaces"]) == before:
+        raise ValueError(f"Workspace '{workspace_id}' not found")
+    if reg.get("active_id") == workspace_id:
+        reg["active_id"] = None
+    _save_registry(settings, reg)
+    return get_active_workspace(settings, base_dir=base_dir)
 
 
 def add_workspace_folder(
@@ -155,7 +271,7 @@ def add_workspace_folder(
     *,
     base_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Add an existing local directory/repo to the active multi-root workspace."""
+    """Add an existing local directory/repo to the active workspace (or create one if none)."""
     root = (base_dir or BASE_DIR).resolve()
     cleaned = folder_path.strip()
     if not cleaned:
@@ -165,25 +281,21 @@ def add_workspace_folder(
     if not resolved.is_dir():
         raise ValueError(f"Directory does not exist: {cleaned}")
 
-    current = get_active_workspace(settings, base_dir=root)
-    existing_paths = {Path(f["path"]).resolve() for f in current["folders"]}
-    if resolved not in existing_paths:
-        folders = [
-            {"id": f["id"], "name": f["name"], "path": f["path"]} for f in current["folders"]
-        ]
-        folders.append(
-            {
-                "id": f"folder-{len(folders)}",
-                "name": resolved.name,
-                "path": str(resolved),
-            }
-        )
-        state_file = _workspace_state_path(settings)
-        state_file.parent.mkdir(parents=True, exist_ok=True)
-        state_file.write_text(
-            json.dumps({"name": current["name"], "folders": folders}, indent=2),
-            encoding="utf-8",
-        )
+    reg = _load_registry(settings)
+    active_id = reg.get("active_id")
+    if not active_id:
+        return create_workspace(settings, name=resolved.name, paths=[str(resolved)], base_dir=root)
+
+    for ws in reg["workspaces"]:
+        if ws.get("id") != active_id:
+            continue
+        existing = {Path(str(f["path"])).resolve() for f in ws.get("folders", [])}
+        if resolved not in existing:
+            folders = list(ws.get("folders", []))
+            folders.append({"id": f"f{len(folders)}", "name": resolved.name, "path": str(resolved)})
+            ws["folders"] = folders
+            _save_registry(settings, reg)
+        break
     return get_active_workspace(settings, base_dir=root)
 
 
@@ -231,18 +343,17 @@ def import_code_workspace(
     ws_name = (name or folders[0]["name"] or root.name).strip()
     if ws_name.endswith(".code-workspace"):
         ws_name = ws_name[: -len(".code-workspace")]
-    payload = {"name": ws_name, "folders": folders}
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    _workspace_state_path(settings).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    ws_id = f"ws-{uuid.uuid4().hex[:8]}"
+    reg = _load_registry(settings)
+    reg["workspaces"].append({"id": ws_id, "name": ws_name, "imported": True, "folders": folders})
+    reg["active_id"] = ws_id
+    _save_registry(settings, reg)
     return get_active_workspace(settings, base_dir=root)
 
 
 def reset_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
-    """Clear any imported .code-workspace and return to the default repo root."""
-    state_file = _workspace_state_path(settings)
-    if state_file.exists():
-        state_file.unlink()
-    return get_active_workspace(settings, base_dir=base_dir)
+    """Detach the active workspace and return to No Workspace (General Chat)."""
+    return activate_workspace(settings, None, base_dir=base_dir)
 
 
 def build_export_code_workspace(

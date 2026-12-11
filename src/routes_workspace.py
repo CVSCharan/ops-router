@@ -66,10 +66,59 @@ def build_workspace_router(verify_auth: Any) -> APIRouter:
 
     @router.delete("/api/workspace")
     def api_reset_workspace() -> dict[str, Any]:
-        """Reset active workspace back to the default repository root."""
+        """Detach active workspace and return to No Workspace (General Chat)."""
         from src import gateway
 
         return context_tools.reset_active_workspace(gateway.settings, base_dir=gateway.BASE_DIR)
+
+    @router.post("/api/workspaces")
+    async def api_create_workspace(request: Request) -> dict[str, Any]:
+        """Create and activate a named workspace from one or more local directories."""
+        from src import gateway
+
+        body = await request.json()
+        name = str(body.get("name") or "").strip()
+        raw_paths = body.get("paths")
+        if isinstance(raw_paths, list):
+            paths = [str(p) for p in raw_paths]
+        else:
+            single = str(body.get("path") or "").strip()
+            paths = [single] if single else []
+        try:
+            return context_tools.create_workspace(
+                gateway.settings,
+                name=name,
+                paths=paths,
+                base_dir=gateway.BASE_DIR,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/api/workspaces/{workspace_id}/activate")
+    def api_activate_workspace(workspace_id: str) -> dict[str, Any]:
+        """Switch active workspace or detach ('none') to No Workspace."""
+        from src import gateway
+
+        try:
+            return context_tools.activate_workspace(
+                gateway.settings,
+                None if workspace_id == "none" else workspace_id,
+                base_dir=gateway.BASE_DIR,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.delete("/api/workspaces/{workspace_id}")
+    def api_delete_workspace(workspace_id: str) -> dict[str, Any]:
+        """Remove a saved workspace from the registry without deleting disk files."""
+        from src import gateway
+
+        try:
+            return context_tools.delete_workspace(
+                gateway.settings, workspace_id, base_dir=gateway.BASE_DIR
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.post("/api/workspace/folders")
     async def api_add_workspace_folder(request: Request) -> dict[str, Any]:
