@@ -1,1 +1,1 @@
-"""ops-router local smart-routing gateway package."""
+"""orp-gateway local smart-routing gateway package."""

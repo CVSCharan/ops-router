@@ -138,7 +138,7 @@ def render_updates_markdown(diff: dict[str, Any]) -> str:
     if diff["coding_candidates"]:
         for mid in diff["coding_candidates"]:
             lines.append(
-                f"- `{mid}` *(run `ops-router smoke-test --model {mid}` before promoting)*"
+                f"- `{mid}` *(run `orp-gateway smoke-test --model {mid}` before promoting)*"
             )
     else:
         lines.append("- None in this diff.")

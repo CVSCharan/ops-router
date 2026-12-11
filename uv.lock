@@ -245,7 +245,7 @@ wheels = [
 ]
 
 [[package]]
-name = "ops-router"
+name = "orp-gateway"
 version = "0.3.0"
 source = { editable = "." }
 dependencies = [

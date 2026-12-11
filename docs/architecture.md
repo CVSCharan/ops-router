@@ -1,7 +1,7 @@
 # System Architecture — Personal Cursor-Style Stack (OpenRouter + MCP)
 
 > **Role Perspective:** Principal AI Developer-Tooling & Platform Architect  
-> **Target:** Cross-platform ("clone, 3 commands, running in <5 minutes" on Windows, macOS, and Linux via `uv` + `ops-router` CLI).  
+> **Target:** Cross-platform ("clone, 3 commands, running in <5 minutes" on Windows, macOS, and Linux via `uv` + `orp-gateway` CLI).  
 > **Principle:** Don't rebuild an IDE from scratch. Combine best-in-class open-source VS Code agents + MCP + a local cost-optimizing OpenRouter gateway.
 
 ---
@@ -86,11 +86,11 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
    - Ignore `node_modules/`, `dist/`, `.venv/`, lockfiles, and build artifacts so the agent never wastes tokens indexing or reading them.
 7. **Security & Cross-Platform Ergonomics:**
    - Bind gateway strictly to `127.0.0.1:4000` (including any optional Docker port mapping), require a local `GATEWAY_API_KEY`, and enforce `.gitignore` for `.env`/`logs/`/`data/`/`*.db`.
-   - Ship as a single Python package (`pyproject.toml`, `uv.lock`) with one cross-platform CLI (`ops-router`: `init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`)—no OS-only `.ps1`/`.sh`/Makefile scripts.
+   - Ship as a single Python package (`pyproject.toml`, `uv.lock`) with one cross-platform CLI (`orp-gateway`: `init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`)—no OS-only `.ps1`/`.sh`/Makefile scripts.
    - Use `pathlib` for all paths, UTF-8 everywhere, `.gitattributes`/`.editorconfig` (LF line endings), and OS-appropriate data/log directories.
    - Provide a `devcontainer.json` (shared by local VS Code, Jules, and CI) and an optional `Dockerfile` / `compose.yaml`.
-   - `ops-router doctor` validates Python version, `.env` key, port 4000 availability, OpenRouter reachability, and SQLite DB writability.
-   - `ops-router service install` generates the native autostart unit per OS (Task Scheduler on Windows, `launchd` on macOS, `systemd` user unit on Linux).
+   - `orp-gateway doctor` validates Python version, `.env` key, port 4000 availability, OpenRouter reachability, and SQLite DB writability.
+   - `orp-gateway service install` generates the native autostart unit per OS (Task Scheduler on Windows, `launchd` on macOS, `systemd` user unit on Linux).
 8. **Smoke-Test Gate for Primary & Fallback Models:**
    - Before promoting *any* new primary or fallback model from `sync_models.py` into `router/coding` or `router/plan`, run a quick 4-case smoke test (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) to verify it won't break tool-call formatting or cause loops.
 9. **Hard Monthly Cap (Below \$20/mo Subscription Benchmark):**
@@ -120,15 +120,15 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 ## 4. Outcome-Feedback Bandit & External Agent Harnesses (M7)
 
 - **Pure-Python UCB1 Scorer (`src/bandit.py`):** Computes a quality-first reward in `[0.0, 1.0]` from SQLite `requests` and `loop_events` (`success_rate - 0.25 * fallback_rate - 0.40 * loop_rate - cost_penalty`), ranking **only** vetted candidates already defined in `config/profiles.yaml`.
-- **Zero Heavy ML Dependencies:** Uses stdlib `math` only (no PyTorch, no weight-training RL). Inspect via `uv run ops-router rank` or `GET /api/bandit`.
+- **Zero Heavy ML Dependencies:** Uses stdlib `math` only (no PyTorch, no weight-training RL). Inspect via `uv run orp-gateway rank` or `GET /api/bandit`.
 - **External Harnesses (`ide/hermes-agent-setup.md`):** Open-source harnesses like `NousResearch/hermes-agent` connect to `http://127.0.0.1:4000/v1` with `GATEWAY_API_KEY`, sharing the \$15/month cap and loop guard.
 
 ---
 
 ## 5. Embedded Web UI & Security Boundary
 
-- **Why Pre-Built `web/` (`Vite + React + Tailwind + shadcn/ui` → `src/ui/dist/`) Served by FastAPI:** Gives genuine `shadcn/ui` components (collapsible sidebar, `Ctrl+K` command palette, Dark/Light Zinc theme, Markdown chat, Recharts/SVG analytics) while keeping `ops-router serve` a single `uv`-managed Python process (`127.0.0.1:4000`) with zero Node.js required at runtime. (`src/ui/index.html` remains as an offline fallback.)
-- **UI-vs-CLI Boundary:** Read/eval operations (`spend`, `events`, `profiles`, `bandit`, and optional `doctor` / `sync-models` / `smoke-test` triggers) belong in the authenticated UI; secret-writing (`ops-router init`) and git-mutating (`ops-router update`) commands remain **CLI-only**.
+- **Why Pre-Built `web/` (`Vite + React + Tailwind + shadcn/ui` → `src/ui/dist/`) Served by FastAPI:** Gives genuine `shadcn/ui` components (collapsible sidebar, `Ctrl+K` command palette, Dark/Light Zinc theme, Markdown chat, Recharts/SVG analytics) while keeping `orp-gateway serve` a single `uv`-managed Python process (`127.0.0.1:4000`) with zero Node.js required at runtime. (`src/ui/index.html` remains as an offline fallback.)
+- **UI-vs-CLI Boundary:** Read/eval operations (`spend`, `events`, `profiles`, `bandit`, and optional `doctor` / `sync-models` / `smoke-test` triggers) belong in the authenticated UI; secret-writing (`orp-gateway init`) and git-mutating (`orp-gateway update`) commands remain **CLI-only**.
 - **Runtime Hardening:** `GET /` enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and XSS-safe DOM rendering (`textContent`); `httpx.AsyncClient` connection pooling and `X-Request-Id` headers are enabled across `/v1/*`.
 - **Free Models (`$0` Chat Only):** `GET /api/free-models` lists text-capable `$0` / `:free` models for testing and low-risk chat, while `POST /v1/chat/completions` rejects `:free` requests carrying `tools` with `HTTP 400` so agentic coding workflows stay on vetted models.
 
@@ -136,5 +136,5 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 
 ## 6. Daily FinOps Analytics & Parallel Worktree Orchestration (M8)
 
-- **Daily Analytics & Telegram Digest (`src/db.py`, `src/alerts.py`):** Aggregates daily UTC spend, request counts, cached token share, fallbacks, and loop events (`GET /api/analytics/daily`, `ops-router digest [--send]`, `POST /api/actions/daily-digest`) and renders a 14-day SVG bar chart in the Web UI.
-- **ParaDev-Style Parallel Worktrees (`src/worktrees.py`):** Isolates concurrent coding tasks in `.worktrees/<task>` on `agent/<task>` branches, correlates per-task FinOps spend via `task_id`, previews diffs (`GET /api/worktrees/{task}/diff`), and runs `pytest` inside the worktree before fast-forward/merging into `main` (`ops-router worktree`, Web UI **Parallel Workspaces** tab).
+- **Daily Analytics & Telegram Digest (`src/db.py`, `src/alerts.py`):** Aggregates daily UTC spend, request counts, cached token share, fallbacks, and loop events (`GET /api/analytics/daily`, `orp-gateway digest [--send]`, `POST /api/actions/daily-digest`) and renders a 14-day SVG bar chart in the Web UI.
+- **ParaDev-Style Parallel Worktrees (`src/worktrees.py`):** Isolates concurrent coding tasks in `.worktrees/<task>` on `agent/<task>` branches, correlates per-task FinOps spend via `task_id`, previews diffs (`GET /api/worktrees/{task}/diff`), and runs `pytest` inside the worktree before fast-forward/merging into `main` (`orp-gateway worktree`, Web UI **Parallel Workspaces** tab).

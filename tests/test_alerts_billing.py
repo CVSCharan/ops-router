@@ -28,7 +28,7 @@ def test_api_spend_live_reconciles_openrouter_key_info() -> None:
             200,
             json={
                 "data": {
-                    "label": "ops-personal",
+                    "label": "orp-personal",
                     "usage": 1.25,
                     "usage_monthly": 1.25,
                     "limit": 15.0,

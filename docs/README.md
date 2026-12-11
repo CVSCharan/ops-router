@@ -1,6 +1,6 @@
-# OPS Router — Context Retrieval Hub
+# ORP Gateway — Context Retrieval Hub
 
-> **Purpose:** Central context-retrieval index for **OPS Router** — a personal, cross-platform OpenRouter smart-routing gateway (`127.0.0.1:4000`) with an embedded local Web UI (`/`) and VS Code agent integration (`/v1`).
+> **Purpose:** Central context-retrieval index for **ORP Gateway** — a personal, cross-platform OpenRouter smart-routing gateway (`127.0.0.1:4000`) with an embedded local Web UI (`/`) and VS Code agent integration (`/v1`).
 
 ---
 
@@ -21,7 +21,7 @@
 | [user-guide.md](./user-guide.md) | Visual end-to-end user guide (architecture diagrams, Web UI, VS Code, guardrails, daily routine). |
 | [architecture.md](./architecture.md) | System diagram, role-based routing, `router/auto` rules, guardrails, and SQLite schema. |
 | [progress.md](./progress.md) | Milestone tracker (M0–M8), checklists, and decision log. |
-| [troubleshooting.md](./troubleshooting.md) | `ops-router doctor`-driven diagnostics and runtime fixes. |
+| [troubleshooting.md](./troubleshooting.md) | `orp-gateway doctor`-driven diagnostics and runtime fixes. |
 | [../ide/roo-code-setup.md](../ide/roo-code-setup.md) | VS Code (Roo Code + Continue + lean MCP) configuration guide. |
 | [../ide/hermes-agent-setup.md](../ide/hermes-agent-setup.md) | Hermes Agent external harness integration guide. |
 | [../AGENTS.md](../AGENTS.md) | Agent rules, non-negotiables, and two-lane GitHub workflow. |

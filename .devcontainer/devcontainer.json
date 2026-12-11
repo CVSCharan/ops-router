@@ -1,11 +1,11 @@
 {
-  "name": "ops-router",
+  "name": "orp-gateway",
   "image": "mcr.microsoft.com/devcontainers/python:3.13-bookworm",
   "postCreateCommand": "pip install --no-cache-dir uv && uv sync --locked",
   "forwardPorts": [4000],
   "portsAttributes": {
     "4000": {
-      "label": "OPS Router Gateway & Web UI",
+      "label": "ORP Gateway Gateway & Web UI",
       "onAutoForward": "notify"
     }
   },

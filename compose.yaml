@@ -1,17 +1,17 @@
 services:
-  ops-router:
+  orp-gateway:
     build: .
-    container_name: ops-router
+    container_name: orp-gateway
     ports:
       # Loopback-only binding per security policy (never expose 0.0.0.0)
       - "127.0.0.1:4000:4000"
     env_file:
       - .env
     volumes:
-      - ops_router_data:/home/ops/.local/share/ops-router
-      - ops_router_logs:/home/ops/.local/state/ops-router
+      - orp_gateway_data:/home/ops/.local/share/orp-gateway
+      - orp_gateway_logs:/home/ops/.local/state/orp-gateway
     restart: unless-stopped
 
 volumes:
-  ops_router_data:
-  ops_router_logs:
+  orp_gateway_data:
+  orp_gateway_logs:

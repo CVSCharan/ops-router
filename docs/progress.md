@@ -10,14 +10,14 @@
 | Phase | Name | Goal | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
-| **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `DONE` |
+| **Phase 1** | Cross-Platform Gateway & Packaging | Package `orp-gateway` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `DONE` |
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps (`DONE`). **M2b:** Loop guard & `router/auto` (`DONE`). **M2c:** Prompt caching & fallback chains (`DONE`). | `DONE` |
-| **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
-| **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
-| **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `ops-router update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
+| **Phase 3** | Model Discovery & Update Pipeline | `orp-gateway sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `orp-gateway smoke-test` gate (`DONE`). | `DONE` |
+| **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `orp-gateway service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
+| **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `orp-gateway update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
 | **Phase 6** | Embedded Local Web UI | `shadcn/ui` + React + Tailwind v4 cockpit (`web/` → `src/ui/dist/`) served at `http://127.0.0.1:4000/` (`DONE`). | `DONE` |
-| **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
-| **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`ops-router digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
+| **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `orp-gateway rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
+| **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`orp-gateway digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `orp-gateway worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
 
 ---
 
@@ -27,34 +27,34 @@
 - [x] Confirm VS Code agent setup: **Roo Code** (Architect → `router/plan`, Code → `router/coding`, Cline as fallback) + **Continue** (tab autocomplete → `router/autocomplete`).
 - [x] Confirm hardware strategy: **Start 100% OpenRouter cloud**; keep upstream abstraction Ollama-ready for later (worth adding Ollama only with 16GB+ RAM or 8GB+ VRAM).
 - [x] Confirm target monthly OpenRouter budget cap: **\$15/month hard cap** (OpenRouter key limit with auto-top-up off; **\$10** gateway soft alert, **\$5** hard-stop buffer).
-- [x] Create OpenRouter account/API key with \$15/month hard limit and add to `.env` (verified via `ops-router doctor --network`: `openrouter_key_set: configured`, `HTTP 200`).
+- [x] Create OpenRouter account/API key with \$15/month hard limit and add to `.env` (verified via `orp-gateway doctor --network`: `openrouter_key_set: configured`, `HTTP 200`).
 
 ### Phase 1: Cross-Platform Gateway & Packaging (M1a + M1b + M1c Done)
 - [x] **M1a:** Fix call-time settings lookup, static per-profile `allow_params`/`deny_params` normalization, hermetic `tests/conftest.py` (socket block + timeout + `MockTransport`), and SSE `tool_calls` + `include_usage` tests.
-- [x] **M1b:** Package with `uv` (`pyproject.toml` Python `>=3.11`, `uv.lock`, `.python-version` `3.13`), `ops-router` CLI (`init`, `serve`, `doctor`), `.gitattributes`/`.editorconfig`, pre-commit (`ruff` `0.17.7` + `gitleaks`), and 3-OS CI matrix + `secret-scan` (verified green on PR #1).
+- [x] **M1b:** Package with `uv` (`pyproject.toml` Python `>=3.11`, `uv.lock`, `.python-version` `3.13`), `orp-gateway` CLI (`init`, `serve`, `doctor`), `.gitattributes`/`.editorconfig`, pre-commit (`ruff` `0.17.7` + `gitleaks`), and 3-OS CI matrix + `secret-scan` (verified green on PR #1).
 - [x] **M1c:** Add `.devcontainer/devcontainer.json`, `.dockerignore`, non-root `Dockerfile`, and `compose.yaml` (`127.0.0.1:4000:4000` loopback bind only).
 
 ### Phase 2: Prompt Caching, Fallbacks & Telemetry (M2a + M2b + M2c Done)
-- [x] **M2a:** Embedded SQLite (WAL mode) with 5-table schema (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`/`profile_history`, `smoke_runs`), metadata-only logging, `cached_tokens` separation, request tags (`session_id`, `task_id`, `repo`, `mode`), pre-request `budget_state` enforcement (\$10 buffer halts `reasoning`/`plan`; \$15 halts all paid routes), and `ops-router spend` CLI.
+- [x] **M2a:** Embedded SQLite (WAL mode) with 5-table schema (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`/`profile_history`, `smoke_runs`), metadata-only logging, `cached_tokens` separation, request tags (`session_id`, `task_id`, `repo`, `mode`), pre-request `budget_state` enforcement (\$10 buffer halts `reasoning`/`plan`; \$15 halts all paid routes), and `orp-gateway spend` CLI.
 - [x] **M2b:** Hash-based loop detection (last 3 tool calls/edit diffs per session, logging to `loop_events`, escalating once to `router/reasoning` or halting cleanly in the \$10–\$15 buffer) + zero-cost heuristic router for `router/auto` (`src/router.py`).
 - [x] **M2c:** OpenRouter prompt-caching markers (`cache_control: {"type": "ephemeral"}` on system prompts) + reliability-first fallback chains (`route: "fallback"` + transient `502`/`503`/`504` gateway retry) across vetted high-weight coding models.
 
 ### Phase 3: Model Discovery & Update Pipeline (M3 Done)
-- [x] Build `src/sync_models.py` (`ops-router sync-models`) to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).
+- [x] Build `src/sync_models.py` (`orp-gateway sync-models`) to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).
 - [x] Diff against `catalog_snapshot.json` (new models, price drops, `:free` additions, deprecations) and record to SQLite `catalog_snapshots` & `profile_history`.
 - [x] Generate `docs/model-updates.md` report + `--apply` flag to safely update `router/free` fallbacks without unvetted `coding`/`plan` swaps.
-- [x] Add 4-case `src/smoke_test.py` (`ops-router smoke-test`: `tool_call`, `diff_edit`, `json_mode`, `reasoning`) recording pass/fail to SQLite `smoke_runs`.
+- [x] Add 4-case `src/smoke_test.py` (`orp-gateway smoke-test`: `tool_call`, `diff_edit`, `json_mode`, `reasoning`) recording pass/fail to SQLite `smoke_runs`.
 
 ### Phase 4: IDE + MCP Integration (Config & Service Done; 1-Week Live Test Remaining)
 - [x] Add VS Code config kit in `ide/` (`roo-code-setup.md`, `continue-config.yaml`, lean `mcp-servers.json` with Context7 + Git, `.rooignore`, `AGENTS.template.md`).
-- [x] Implement `ops-router service install|uninstall` (Windows Task Scheduler XML, macOS `launchd` plist, Linux `systemd` user unit) and `docs/troubleshooting.md`.
-- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run ops-router init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
-- [ ] Run a 1-week real-world coding test and review `ops-router spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
+- [x] Implement `orp-gateway service install|uninstall` (Windows Task Scheduler XML, macOS `launchd` plist, Linux `systemd` user unit) and `docs/troubleshooting.md`.
+- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run orp-gateway init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
+- [ ] Run a 1-week real-world coding test and review `orp-gateway spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
 
 ### Phase 5: GitHub Remote Workflow (On-the-Move Lane — Repo Templates & Updater Done)
 - [x] Add `.github/ISSUE_TEMPLATE/agent-task.yml` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
 - [x] Add `.github/CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `src/db.py`, `src/cli.py`, `.github/`, `config/profiles.yaml`) and `.github/dependabot.yml`.
-- [x] Add `ops-router update` (`src/update.py`) to pull only verified **tagged releases** (`v*`), run `pytest`, and roll back on failure.
+- [x] Add `orp-gateway update` (`src/update.py`) to pull only verified **tagged releases** (`v*`), run `pytest`, and roll back on failure.
 - [x] On GitHub: create `agent-ok` / `needs-human` labels and enable branch protection on `main` (`DONE`). Remaining on GitHub UI: link Jules.
 
 ### Phase 6: Embedded Local Web UI (M6 Done)
@@ -64,12 +64,12 @@
 
 ### Phase 7: Outcome-Feedback Bandit & Agent Harness Integration (M7 Done)
 - [x] Implement pure-Python UCB1 outcome scorer (`src/bandit.py`) over SQLite `requests` and `loop_events`.
-- [x] Expose `ops-router rank` CLI and authenticated `GET /api/bandit` endpoint.
+- [x] Expose `orp-gateway rank` CLI and authenticated `GET /api/bandit` endpoint.
 - [x] Document `NousResearch/hermes-agent` integration in `ide/hermes-agent-setup.md`.
 
 ### Phase 8: Daily Analytics & Parallel Worktree Orchestrator (M8 Done)
-- [x] **M8a:** Add 14-day daily FinOps rollups (`db.get_daily_analytics`), `alerts.build_daily_digest`, `ops-router digest [--send]`, `GET /api/analytics/daily`, `POST /api/actions/daily-digest`, and 14-day SVG bar chart in the Web UI.
-- [x] **M8b:** Add ParaDev-style isolated git worktree orchestrator (`src/worktrees.py`), `ops-router worktree create|list|diff|merge|remove`, `/api/worktrees*` endpoints with test-gated merge (`pytest`), and Web UI **Parallel Workspaces** tab.
+- [x] **M8a:** Add 14-day daily FinOps rollups (`db.get_daily_analytics`), `alerts.build_daily_digest`, `orp-gateway digest [--send]`, `GET /api/analytics/daily`, `POST /api/actions/daily-digest`, and 14-day SVG bar chart in the Web UI.
+- [x] **M8b:** Add ParaDev-style isolated git worktree orchestrator (`src/worktrees.py`), `orp-gateway worktree create|list|diff|merge|remove`, `/api/worktrees*` endpoints with test-gated merge (`pytest`), and Web UI **Parallel Workspaces** tab.
 
 ---
 
@@ -88,7 +88,7 @@
 | 2026-12-11 | Adopted two-lane remote workflow (Lane A: local gateway at desk; Lane B: Phone → GitHub Issue → Cloud Agent → PR → tagged release) and added Phase 5. | Enables safe mobile tasking via GitHub without exposing `127.0.0.1:4000` or sharing OpenRouter secrets with cloud agents. |
 | 2026-12-11 | Released `v0.2.0` (Web UI controls, M1c containers, streaming 5xx fallback, pooling) and added `GET /api/free-models` (text-only `:free` chat with `HTTP 400` block on agentic `tools`). | Allows safe `$0` testing/chat while keeping agentic coding strictly on vetted models. |
 | 2026-12-11 | Released `v0.1.0` on `main`, created `agent-ok`/`needs-human` labels, added streaming 5xx fallback + connection pooling + `X-Request-Id`, and kept UI embedded (no Next.js/React). | Keeps single-process simplicity while matching production reliability and UI/CLI security boundaries. |
-| 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
+| 2026-12-11 | Standardized on cross-platform `uv` + `orp-gateway` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
 | 2026-12-11 | Completed M1a & M1b (PR #1 green across Ubuntu, macOS, Windows + gitleaks); deferred M1c containers until after M2. | Core gateway, CLI, packaging, and 3-OS portability verified before starting M2 SQLite telemetry. |
 | 2026-12-11 | Completed **M8** (PR #11 green across 3 OSes + gitleaks): 14-day Daily Analytics, Telegram Digest, and ParaDev-style `.worktrees/` orchestrator with test-gated merge. | Enables daily FinOps visibility and safe parallel agent/task isolation without leaving the single-process Python stack. |
-| 2026-12-11 | Released **`v0.3.0`** (PRs #12–#15): added [docs/user-guide.md](./user-guide.md), enabled `main` branch protection, and rebuilt the Web UI with `Vite + React + Tailwind v4 + shadcn/ui` (`web/` → `src/ui/dist/`) + `web-build` CI job. | Delivers a production-grade UI cockpit while preserving the single-process Python runtime (`uv run ops-router serve`). |
+| 2026-12-11 | Released **`v0.3.0`** (PRs #12–#15): added [docs/user-guide.md](./user-guide.md), enabled `main` branch protection, and rebuilt the Web UI with `Vite + React + Tailwind v4 + shadcn/ui` (`web/` → `src/ui/dist/`) + `web-build` CI job. | Delivers a production-grade UI cockpit while preserving the single-process Python runtime (`uv run orp-gateway serve`). |

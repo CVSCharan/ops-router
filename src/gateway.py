@@ -21,7 +21,7 @@ from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
 
-logger = logging.getLogger("ops-router-gateway")
+logger = logging.getLogger("orp-gateway")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 settings = Settings()
@@ -39,7 +39,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         _app.state.shared_client = None
 
 
-app = FastAPI(title="OPS Router Local AI Gateway", version="0.3.0", lifespan=_lifespan)
+app = FastAPI(title="ORP Gateway Local AI Gateway", version="0.3.0", lifespan=_lifespan)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
 app.state.shared_client = None
@@ -175,10 +175,10 @@ def _extract_tags(request: Request, body: dict[str, Any]) -> dict[str, str | Non
     """Extract FinOps attribution tags from headers or optional payload metadata."""
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     return {
-        "session_id": request.headers.get("x-ops-session-id") or meta.get("session_id"),
-        "task_id": request.headers.get("x-ops-task-id") or meta.get("task_id"),
-        "repo": request.headers.get("x-ops-repo") or meta.get("repo"),
-        "mode": request.headers.get("x-ops-mode") or meta.get("mode"),
+        "session_id": request.headers.get("x-orp-session-id") or meta.get("session_id"),
+        "task_id": request.headers.get("x-orp-task-id") or meta.get("task_id"),
+        "repo": request.headers.get("x-orp-repo") or meta.get("repo"),
+        "mode": request.headers.get("x-orp-mode") or meta.get("mode"),
     }
 
 
@@ -337,7 +337,7 @@ def api_test_telegram() -> dict[str, Any]:
     """Send a one-way test alert via configured Telegram bot."""
     ok, detail = alerts.send_telegram_message(
         settings,
-        "OPS Router test alert: Telegram billing & loop notifications are active.",
+        "ORP Gateway test alert: Telegram billing & loop notifications are active.",
         transport=app.state.sync_transport,
     )
     return {"ok": ok, "detail": detail}
@@ -558,7 +558,7 @@ def list_models() -> dict[str, Any]:
             "id": name,
             "object": "model",
             "created": now,
-            "owned_by": "ops-router",
+            "owned_by": "orp-gateway",
             "description": cfg.description,
         }
         for name, cfg in profiles.items()
@@ -614,7 +614,7 @@ async def chat_completions(request: Request) -> Any:
                     settings,
                     alert_key=f"loop:{session_key}:{repeat_hash}",
                     text=(
-                        f"OPS Router Loop Halt: session={session_key}, "
+                        f"ORP Gateway Loop Halt: session={session_key}, "
                         f"role={current_role}, hash={repeat_hash}"
                     ),
                     transport=app.state.upstream_transport,
@@ -643,7 +643,7 @@ async def chat_completions(request: Request) -> Any:
             settings,
             alert_key=f"hard_cap:{db.current_utc_month()}",
             text=(
-                f"OPS Router Hard Cap Reached: ${spend:.2f} / "
+                f"ORP Gateway Hard Cap Reached: ${spend:.2f} / "
                 f"${settings.monthly_cap_usd:.2f}. Paid routes blocked."
             ),
             transport=app.state.upstream_transport,
@@ -665,7 +665,7 @@ async def chat_completions(request: Request) -> Any:
             settings,
             alert_key=f"soft_alert:{db.current_utc_month()}",
             text=(
-                f"OPS Router Soft Alert: ${spend:.2f} / "
+                f"ORP Gateway Soft Alert: ${spend:.2f} / "
                 f"${settings.monthly_cap_usd:.2f} reached. "
                 "reasoning/plan escalations halted."
             ),
@@ -717,7 +717,7 @@ async def chat_completions(request: Request) -> Any:
         )
         resp_headers: dict[str, str] = {"X-Request-Id": req_id}
         if loop_action_header:
-            resp_headers["X-Ops-Loop-Action"] = loop_action_header
+            resp_headers["X-Orp-Loop-Action"] = loop_action_header
         return JSONResponse(status_code=resp.status_code, content=data, headers=resp_headers)
 
     async def stream_openrouter() -> AsyncIterator[bytes]:
@@ -798,7 +798,7 @@ async def chat_completions(request: Request) -> Any:
 
     resp_headers: dict[str, str] = {"X-Request-Id": req_id}
     if loop_action_header:
-        resp_headers["X-Ops-Loop-Action"] = loop_action_header
+        resp_headers["X-Orp-Loop-Action"] = loop_action_header
     return StreamingResponse(
         stream_openrouter(), media_type="text/event-stream", headers=resp_headers
     )

@@ -1,4 +1,4 @@
-"""Cross-platform CLI for ops-router (init, serve, doctor)."""
+"""Cross-platform CLI for orp-gateway (init, serve, doctor)."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def cmd_init(
         print(f".env already exists at {env_file} (kept unchanged).")
     else:
         content = env_example.read_text(encoding="utf-8")
-        generated_gw_key = f"opskey-{secrets.token_urlsafe(24)}"
+        generated_gw_key = f"orpkey-{secrets.token_urlsafe(24)}"
         content = content.replace("local-dev-key-change-me", generated_gw_key)
 
         if not non_interactive:
@@ -366,8 +366,8 @@ def cmd_worktree(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the ops-router CLI argument parser."""
-    parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
+    """Build the orp-gateway CLI argument parser."""
+    parser = argparse.ArgumentParser(prog="orp-gateway", description="ORP Gateway CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init_p = sub.add_parser("init", help="Initialize .env and data/log directories")

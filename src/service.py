@@ -11,15 +11,15 @@ from xml.sax.saxutils import escape
 
 from src.config import BASE_DIR
 
-SERVICE_NAME = "ops-router"
-MACOS_LABEL = "com.ops-router.gateway"
+SERVICE_NAME = "orp-gateway"
+MACOS_LABEL = "com.orp-gateway.gateway"
 
 
 def render_linux_systemd_unit(python_exe: Path, workdir: Path) -> str:
-    """Render a systemd --user unit file running ops-router serve on 127.0.0.1."""
+    """Render a systemd --user unit file running orp-gateway serve on 127.0.0.1."""
     return (
         "[Unit]\n"
-        "Description=OPS Router Local AI Gateway (127.0.0.1:4000)\n"
+        "Description=ORP Gateway Local AI Gateway (127.0.0.1:4000)\n"
         "After=network-online.target\n\n"
         "[Service]\n"
         "Type=simple\n"
@@ -33,7 +33,7 @@ def render_linux_systemd_unit(python_exe: Path, workdir: Path) -> str:
 
 
 def render_macos_launchd_plist(python_exe: Path, workdir: Path, log_dir: Path) -> bytes:
-    """Render a macOS LaunchAgent plist running ops-router serve on 127.0.0.1."""
+    """Render a macOS LaunchAgent plist running orp-gateway serve on 127.0.0.1."""
     payload = {
         "Label": MACOS_LABEL,
         "ProgramArguments": [
@@ -89,7 +89,7 @@ def target_service_path(platform_name: str | None = None, home_dir: Path | None 
     home = home_dir or Path.home()
     if plat.startswith("win"):
         local_app = Path(os.environ.get("LOCALAPPDATA", str(home / "AppData" / "Local")))
-        return local_app / "ops-router" / "ops-router-task.xml"
+        return local_app / "orp-gateway" / "orp-gateway-task.xml"
     if plat == "darwin":
         return home / "Library" / "LaunchAgents" / f"{MACOS_LABEL}.plist"
     return home / ".config" / "systemd" / "user" / f"{SERVICE_NAME}.service"
@@ -115,13 +115,13 @@ def install_service(
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content_text, encoding="utf-16")
             subprocess.run(
-                ["schtasks", "/Create", "/TN", "OPSRouterGateway", "/XML", str(dest), "/F"],
+                ["schtasks", "/Create", "/TN", "ORPGateway", "/XML", str(dest), "/F"],
                 check=True,
             )
         return dest, content_text
 
     if plat == "darwin":
-        log_dir = (home_dir or Path.home()) / "Library" / "Logs" / "ops-router"
+        log_dir = (home_dir or Path.home()) / "Library" / "Logs" / "orp-gateway"
         content_bytes = render_macos_launchd_plist(py, wd, log_dir)
         if not dry_run:
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -150,7 +150,7 @@ def uninstall_service(
     plat = platform_name or sys.platform
     dest = target_service_path(plat, home_dir=home_dir)
     if plat.startswith("win"):
-        subprocess.run(["schtasks", "/Delete", "/TN", "OPSRouterGateway", "/F"], check=False)
+        subprocess.run(["schtasks", "/Delete", "/TN", "ORPGateway", "/F"], check=False)
     elif plat == "darwin" and dest.exists():
         subprocess.run(["launchctl", "unload", "-w", str(dest)], check=False)
     elif dest.exists():

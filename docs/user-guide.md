@@ -1,4 +1,4 @@
-# OPS Router — Complete User Guide
+# ORP Gateway — Complete User Guide
 
 > **Who this is for:** Anyone who wants a Cursor-style AI coding setup in **VS Code** (or a local browser chat UI) using **OpenRouter** with strict **\$15/month budget protection**, **loop prevention**, and **parallel task workspaces**—with zero cloud hosting.
 
@@ -6,15 +6,15 @@
 
 ## 1. How It Works (Visual Overview)
 
-`ops-router` runs locally on your machine (`http://127.0.0.1:4000`) and acts as a smart traffic controller between your editor/UI and OpenRouter:
+`orp-gateway` runs locally on your machine (`http://127.0.0.1:4000`) and acts as a smart traffic controller between your editor/UI and OpenRouter:
 
 ```mermaid
 flowchart LR
-    VSC["VS Code (Roo Code + Continue)"] -->|"http://127.0.0.1:4000/v1"| GW["OPS Router Gateway"]
+    VSC["VS Code (Roo Code + Continue)"] -->|"http://127.0.0.1:4000/v1"| GW["ORP Gateway Gateway"]
     UI["Local Web UI (Browser)"] -->|"http://127.0.0.1:4000/"| GW
     HRM["Hermes Agent (Optional)"] -->|"http://127.0.0.1:4000/v1"| GW
 
-    subgraph GW["OPS Router (Local Python Process)"]
+    subgraph GW["ORP Gateway (Local Python Process)"]
         AUTH["Bearer Auth (GATEWAY_API_KEY)"]
         BUD["Budget Guard ($10 Soft / $15 Cap)"]
         LOOP["Loop Guard (3-Repeat Hash)"]
@@ -46,23 +46,23 @@ flowchart LR
 
 ```bash
 # 1. Clone and install locked dependencies
-git clone https://github.com/CVSCharan/ops-router.git
-cd ops-router
+git clone https://github.com/CVSCharan/orp-gateway.git
+cd orp-gateway
 uv sync --locked
 
 # 2. Create .env, generate your local GATEWAY_API_KEY, and initialize SQLite
-uv run ops-router init
+uv run orp-gateway init
 
 # 3. Verify your environment and OpenRouter connectivity
-uv run ops-router doctor --network
+uv run orp-gateway doctor --network
 
 # 4. Start the gateway + Web UI on http://127.0.0.1:4000
-uv run ops-router serve
+uv run orp-gateway serve
 ```
 
 > [!TIP]
-> To auto-start `ops-router` whenever you log in (Windows Task Scheduler, macOS `launchd`, or Linux `systemd`), run:
-> `uv run ops-router service install`
+> To auto-start `orp-gateway` whenever you log in (Windows Task Scheduler, macOS `launchd`, or Linux `systemd`), run:
+> `uv run orp-gateway service install`
 
 ---
 
@@ -99,7 +99,7 @@ flowchart TD
 ```
 
 > [!IMPORTANT]
-> **Free Models Rule:** `:free` models are great for chat and quick questions, but `ops-router` blocks agentic `tools` requests on `:free` models (`HTTP 400`) so weak free models never corrupt multi-file code edits.
+> **Free Models Rule:** `:free` models are great for chat and quick questions, but `orp-gateway` blocks agentic `tools` requests on `:free` models (`HTTP 400`) so weak free models never corrupt multi-file code edits.
 
 ---
 
@@ -108,7 +108,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant IDE as VS Code / Web UI
-    participant GW as OPS Router
+    participant GW as ORP Gateway
     participant DB as SQLite (budget_state)
     participant OR as OpenRouter
 
@@ -130,7 +130,7 @@ sequenceDiagram
 ### Context Engineering Best Practices
 - **One task = one fresh session (or worktree):** Start a new Roo Code task or `.worktrees/<task>` workspace for each feature so conversation history stays focused.
 - **Keep MCPs lean (3–5 max):** Use [ide/mcp-servers.json](../ide/mcp-servers.json) (Context7 + Git) so tool schemas do not bloat every turn.
-- **Watch the 32k alert:** `ops-router` logs a high-context warning if `prompt_tokens > 32,000`—that is your cue to start a fresh task or compress history.
+- **Watch the 32k alert:** `orp-gateway` logs a high-context warning if `prompt_tokens > 32,000`—that is your cue to start a fresh task or compress history.
 
 ---
 
@@ -138,19 +138,19 @@ sequenceDiagram
 
 ```bash
 # Daily FinOps & digest
-uv run ops-router spend --live       # Local SQLite + OpenRouter /api/v1/key balance
-uv run ops-router digest --send      # Print today's summary & send to Telegram
+uv run orp-gateway spend --live       # Local SQLite + OpenRouter /api/v1/key balance
+uv run orp-gateway digest --send      # Print today's summary & send to Telegram
 
 # Parallel task workspaces (ParaDev-style)
-uv run ops-router worktree create feat-auth
-uv run ops-router worktree list
-uv run ops-router worktree diff feat-auth
-uv run ops-router worktree merge feat-auth   # Runs pytest before merging into main
+uv run orp-gateway worktree create feat-auth
+uv run orp-gateway worktree list
+uv run orp-gateway worktree diff feat-auth
+uv run orp-gateway worktree merge feat-auth   # Runs pytest before merging into main
 
 # Weekly model maintenance
-uv run ops-router rank               # View UCB1 reliability rankings from your telemetry
-uv run ops-router sync-models        # Check OpenRouter for new models & price drops
-uv run ops-router smoke-test --model <provider/model-id>
+uv run orp-gateway rank               # View UCB1 reliability rankings from your telemetry
+uv run orp-gateway sync-models        # Check OpenRouter for new models & price drops
+uv run orp-gateway smoke-test --model <provider/model-id>
 ```
 
 ---
@@ -162,4 +162,4 @@ Add these two optional keys to `.env` (leave blank to disable):
 TELEGRAM_BOT_TOKEN=123456:ABC...
 TELEGRAM_CHAT_ID=987654321
 ```
-`ops-router` sends **outbound-only** alerts (no open ports) when you cross the **\$10 soft alert**, hit the **\$15 hard cap**, trigger a **Loop Guard halt**, or run `ops-router digest --send`.
+`orp-gateway` sends **outbound-only** alerts (no open ports) when you cross the **\$10 soft alert**, hit the **\$15 hard cap**, trigger a **Loop Guard halt**, or run `orp-gateway digest --send`.

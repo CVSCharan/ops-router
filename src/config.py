@@ -1,4 +1,4 @@
-"""Configuration and profile loading for the ops-router local gateway."""
+"""Configuration and profile loading for the orp-gateway local gateway."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ DEFAULT_PROFILES_PATH = BASE_DIR / "config" / "profiles.yaml"
 
 def default_data_dir() -> Path:
     """Return OS-appropriate application data directory."""
-    return user_data_path(appname="ops-router", ensure_exists=False)
+    return user_data_path(appname="orp-gateway", ensure_exists=False)
 
 
 def default_log_dir() -> Path:
     """Return OS-appropriate application log directory."""
-    return user_log_path(appname="ops-router", ensure_exists=False)
+    return user_log_path(appname="orp-gateway", ensure_exists=False)
 
 
 def default_usage_log_path() -> Path:
@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     monthly_cap_usd: float = 15.0
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
-    openrouter_app_name: str = "ops-router-gateway"
+    openrouter_app_name: str = "orp-gateway"
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     profiles_path: Path = DEFAULT_PROFILES_PATH

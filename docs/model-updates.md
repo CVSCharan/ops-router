@@ -7,7 +7,7 @@
 - **Deprecated profile references:** 9
 
 ## Coding / Plan Candidates (`tools` + `>=128k` context)
-- `qwen/qwen3-coder:free` *(run `ops-router smoke-test --model qwen/qwen3-coder:free` before promoting)*
+- `qwen/qwen3-coder:free` *(run `orp-gateway smoke-test --model qwen/qwen3-coder:free` before promoting)*
 
 ## Price Drops
 - None in this diff.

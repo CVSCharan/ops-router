@@ -2,7 +2,7 @@
 trigger: always_on
 ---
 
-# Budget & Data Guardrails — OPS Router
+# Budget & Data Guardrails — ORP Gateway
 
 - Enforce the \$15/month cap in the gateway before every upstream call (\$10 soft alert, final \$5 buffer halts `reasoning`/`plan` escalations).
 - Never route or fall back from `coding` or `plan` to weak/tiny models.

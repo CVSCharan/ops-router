@@ -49,7 +49,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>("chat");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [dark, setDark] = useState(() => localStorage.getItem("ops_theme") !== "light");
+  const [dark, setDark] = useState(() => localStorage.getItem("orp_theme") !== "light");
   const [apiKey, setApiKey] = useState(() => getStoredKey());
   const [keyInput, setKeyInput] = useState(() => getStoredKey());
   const [connected, setConnected] = useState(false);
@@ -64,7 +64,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("ops_theme", dark ? "dark" : "light");
+    localStorage.setItem("orp_theme", dark ? "dark" : "light");
   }, [dark]);
 
   useEffect(() => {
@@ -150,7 +150,7 @@ export default function App() {
               <Terminal className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight">OPS Router</div>
+              <div className="text-sm font-semibold tracking-tight">ORP Gateway</div>
               <div className="text-[10px] font-mono text-muted-foreground">127.0.0.1:4000</div>
             </div>
           </div>

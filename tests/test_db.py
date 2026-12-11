@@ -45,7 +45,7 @@ def test_record_request_tracks_cached_tokens_tags_and_budget(tmp_path: Path) -> 
         fallback_used=False,
         session_id="sess-1",
         task_id="task-9",
-        repo="ops-router",
+        repo="orp-gateway",
         mode="act",
     )
 
@@ -62,5 +62,5 @@ def test_record_request_tracks_cached_tokens_tags_and_budget(tmp_path: Path) -> 
         assert "response_body" not in cols
         row = conn.execute("SELECT * FROM requests").fetchone()
         assert row["session_id"] == "sess-1"
-        assert row["repo"] == "ops-router"
+        assert row["repo"] == "orp-gateway"
         assert row["mode"] == "act"

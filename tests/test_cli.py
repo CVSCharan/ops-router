@@ -1,4 +1,4 @@
-"""Unit tests for the ops-router cross-platform CLI."""
+"""Unit tests for the orp-gateway cross-platform CLI."""
 
 from __future__ import annotations
 
@@ -33,11 +33,11 @@ def test_init_creates_env_without_printing_secrets(
     assert rc == 0
     env_text = (tmp_path / ".env").read_text(encoding="utf-8")
     assert "local-dev-key-change-me" not in env_text
-    assert "opskey-" in env_text
+    assert "orpkey-" in env_text
 
     out = capsys.readouterr().out
     assert "sk-or-v1-" not in out
-    assert "opskey-" not in out
+    assert "orpkey-" not in out
 
 
 def test_doctor_runs_offline_and_reports_checks(

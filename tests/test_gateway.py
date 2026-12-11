@@ -1,4 +1,4 @@
-"""Hermetic unit tests for the ops-router M1a local gateway."""
+"""Hermetic unit tests for the orp-gateway M1a local gateway."""
 
 from __future__ import annotations
 
@@ -184,9 +184,9 @@ def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
     gateway.app.state.upstream_transport = httpx.MockTransport(handler)
     headers = {
         "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
-        "X-Ops-Session-Id": "sess-42",
-        "X-Ops-Repo": "ops-router",
-        "X-Ops-Mode": "plan",
+        "X-Orp-Session-Id": "sess-42",
+        "X-Orp-Repo": "orp-gateway",
+        "X-Orp-Mode": "plan",
     }
     resp = _request(
         "POST",
@@ -321,7 +321,7 @@ def test_gateway_loop_guard_escalates_once_then_halts_and_logs_events() -> None:
     gateway.app.state.upstream_transport = httpx.MockTransport(handler)
     headers = {
         "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
-        "X-Ops-Session-Id": "loop-sess-1",
+        "X-Orp-Session-Id": "loop-sess-1",
     }
     payload = {
         "model": "router/coding",
@@ -344,7 +344,7 @@ def test_gateway_loop_guard_escalates_once_then_halts_and_logs_events() -> None:
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert r3.status_code == 200
-    assert r3.headers.get("X-Ops-Loop-Action") == "escalated"
+    assert r3.headers.get("X-Orp-Loop-Action") == "escalated"
     assert seen_models[-1] == "anthropic/claude-opus-4"
     assert r4.status_code == 429
     assert "Loop detected" in r4.json()["detail"]
@@ -379,7 +379,7 @@ def test_gateway_loop_guard_halts_instead_of_escalating_in_budget_buffer() -> No
     gateway.app.state.upstream_transport = httpx.MockTransport(handler)
     headers = {
         "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
-        "X-Ops-Session-Id": "loop-sess-buf",
+        "X-Orp-Session-Id": "loop-sess-buf",
     }
     payload = {
         "model": "router/coding",

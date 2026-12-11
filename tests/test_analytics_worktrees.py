@@ -23,7 +23,7 @@ def _make_settings(tmp_path: Path) -> Settings:
         telegram_chat_id="999999",
         data_dir=tmp_path / "data",
         log_dir=tmp_path / "logs",
-        db_path=tmp_path / "data" / "ops_router.db",
+        db_path=tmp_path / "data" / "orp_gateway.db",
         monthly_cap_usd=15.0,
         soft_alert_usd=10.0,
     )

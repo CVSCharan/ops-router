@@ -92,11 +92,11 @@ export interface EventsResponse {
 }
 
 export function getStoredKey(): string {
-  return localStorage.getItem("ops_router_key") || "";
+  return localStorage.getItem("orp_gateway_key") || "";
 }
 
 export function setStoredKey(key: string): void {
-  localStorage.setItem("ops_router_key", key.trim());
+  localStorage.setItem("orp_gateway_key", key.trim());
 }
 
 export function authHeaders(key: string): Record<string, string> {

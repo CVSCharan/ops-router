@@ -89,7 +89,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
     try {
       const resp = await fetch("/v1/chat/completions", {
         method: "POST",
-        headers: { ...authHeaders(apiKey), "X-Ops-Session-Id": sessionId || "web-ui-1" },
+        headers: { ...authHeaders(apiKey), "X-Orp-Session-Id": sessionId || "web-ui-1" },
         body: JSON.stringify({ model: chosenModel, messages: historyPayload, stream: true }),
         signal: ctrl.signal,
       });
@@ -244,7 +244,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted">
                 <Bot className="h-5 w-5 text-foreground" />
               </div>
-              <h2 className="text-base font-semibold tracking-tight">OPS Router Playground</h2>
+              <h2 className="text-base font-semibold tracking-tight">ORP Gateway Playground</h2>
               <p className="text-xs text-muted-foreground">
                 Test virtual routing profiles, prompt caching, and $0 free chat models under your
                 local $15/month FinOps guardrail.

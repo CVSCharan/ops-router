@@ -2,11 +2,11 @@
 
 ## 1. Start the Local Gateway
 ```bash
-uv run ops-router init     # first time only
-uv run ops-router doctor   # verify environment
-uv run ops-router serve    # runs at http://127.0.0.1:4000/v1
+uv run orp-gateway init     # first time only
+uv run orp-gateway doctor   # verify environment
+uv run orp-gateway serve    # runs at http://127.0.0.1:4000/v1
 ```
-Grab your `GATEWAY_API_KEY` from `.env` (starts with `opskey-...`).
+Grab your `GATEWAY_API_KEY` from `.env` (starts with `orpkey-...`).
 
 ---
 

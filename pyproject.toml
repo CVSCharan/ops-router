@@ -1,5 +1,5 @@
 [project]
-name = "ops-router"
+name = "orp-gateway"
 version = "0.3.0"
 description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
 readme = "docs/README.md"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ops-router = "src.cli:main"
+orp-gateway = "src.cli:main"
 
 [dependency-groups]
 dev = [

@@ -9,7 +9,7 @@ from src import cli, service
 
 
 def test_render_linux_systemd_unit() -> None:
-    unit = service.render_linux_systemd_unit(Path("/usr/bin/python3"), Path("/opt/ops-router"))
+    unit = service.render_linux_systemd_unit(Path("/usr/bin/python3"), Path("/opt/orp-gateway"))
     assert "ExecStart=/usr/bin/python3 -m src.cli serve --host 127.0.0.1 --port 4000" in unit
     assert "WantedBy=default.target" in unit
 
@@ -17,8 +17,8 @@ def test_render_linux_systemd_unit() -> None:
 def test_render_macos_launchd_plist() -> None:
     raw = service.render_macos_launchd_plist(
         Path("/usr/local/bin/python3"),
-        Path("/Users/dev/ops-router"),
-        Path("/Users/dev/Library/Logs/ops-router"),
+        Path("/Users/dev/orp-gateway"),
+        Path("/Users/dev/Library/Logs/orp-gateway"),
     )
     parsed = plistlib.loads(raw)
     assert parsed["Label"] == service.MACOS_LABEL
@@ -27,7 +27,7 @@ def test_render_macos_launchd_plist() -> None:
 
 
 def test_render_windows_task_xml() -> None:
-    xml = service.render_windows_task_xml(Path("C:/Python313/python.exe"), Path("D:/ops-router"))
+    xml = service.render_windows_task_xml(Path("C:/Python313/python.exe"), Path("D:/orp-gateway"))
     assert "serve --host 127.0.0.1 --port 4000" in xml
     assert "<LogonTrigger>" in xml
 

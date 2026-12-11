@@ -11,7 +11,7 @@ import httpx
 from src import db
 from src.config import Settings
 
-logger = logging.getLogger("ops-router-alerts")
+logger = logging.getLogger("orp-gateway-alerts")
 
 
 def fetch_openrouter_key_info(
@@ -113,13 +113,13 @@ def build_daily_digest(settings: Settings, date_str: str | None = None) -> str:
 
     if day_row is None:
         return (
-            f"OPS Router Daily Digest ({target_day}): 0 requests, $0.0000 today | "
+            f"ORP Gateway Daily Digest ({target_day}): 0 requests, $0.0000 today | "
             f"Month: ${month_spent:.4f} / ${settings.monthly_cap_usd:.2f} "
             f"(${remaining:.2f} remaining)"
         )
 
     return (
-        f"OPS Router Daily Digest ({target_day}): "
+        f"ORP Gateway Daily Digest ({target_day}): "
         f"{day_row['requests']} reqs, ${day_row['cost_usd']:.4f} today, "
         f"{day_row['cache_hit_pct']}% cached, {day_row['loops']} loops | "
         f"Month: ${month_spent:.4f} / ${settings.monthly_cap_usd:.2f} "

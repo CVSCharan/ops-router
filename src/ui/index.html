@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OPS Router — Local AI Gateway</title>
+  <title>ORP Gateway — Local AI Gateway</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -129,12 +129,12 @@
 <body>
   <header>
     <div style="display:flex;align-items:center;gap:10px;">
-      <h1>OPS Router</h1>
+      <h1>ORP Gateway</h1>
       <span class="badge" id="healthBadge">127.0.0.1:4000</span>
       <span class="badge" id="authBadge">Not connected</span>
     </div>
     <div class="auth-bar">
-      <input id="apiKeyInput" type="password" placeholder="GATEWAY_API_KEY (opskey-...)" size="28" />
+      <input id="apiKeyInput" type="password" placeholder="GATEWAY_API_KEY (orpkey-...)" size="28" />
       <button id="connectBtn" type="button">Connect</button>
     </div>
   </header>
@@ -312,12 +312,12 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
   <script>
     const keyInput = document.getElementById("apiKeyInput");
     const authBadge = document.getElementById("authBadge");
-    keyInput.value = localStorage.getItem("ops_router_key") || "";
+    keyInput.value = localStorage.getItem("orp_gateway_key") || "";
     let chatHistory = [];
     let abortCtrl = null;
 
     function authHeaders() {
-      const k = localStorage.getItem("ops_router_key") || "";
+      const k = localStorage.getItem("orp_gateway_key") || "";
       return { "Authorization": "Bearer " + k, "Content-Type": "application/json" };
     }
 
@@ -353,7 +353,7 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
 
     async function refreshAll() {
       await refreshHealth();
-      const key = localStorage.getItem("ops_router_key");
+      const key = localStorage.getItem("orp_gateway_key");
       if (!key) {
         setAuthBadge("Not connected", false);
         return;
@@ -611,7 +611,7 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         const resp = await fetch("/v1/chat/completions", {
           method: "POST",
           signal: abortCtrl.signal,
-          headers: { ...authHeaders(), "X-Ops-Session-Id": sessionId, "X-Ops-Mode": "chat" },
+          headers: { ...authHeaders(), "X-Orp-Session-Id": sessionId, "X-Orp-Mode": "chat" },
           body: JSON.stringify({ model, messages: chatHistory, stream: true }),
         });
         if (!resp.ok) {
@@ -659,7 +659,7 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
     }
 
     document.getElementById("connectBtn").addEventListener("click", () => {
-      localStorage.setItem("ops_router_key", keyInput.value.trim());
+      localStorage.setItem("orp_gateway_key", keyInput.value.trim());
       refreshAll();
     });
     document.querySelectorAll("nav button").forEach(btn => {
