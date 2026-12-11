@@ -159,20 +159,28 @@ export function ProfilesView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pagedSmoke.map((r, i) => (
-                <TableRow key={`${r.model}-${i}`}>
-                  <TableCell className="font-mono">{r.model}</TableCell>
-                  <TableCell>{r.tool_call_ok ? "PASS" : "FAIL"}</TableCell>
-                  <TableCell>{r.diff_edit_ok ? "PASS" : "FAIL"}</TableCell>
-                  <TableCell>{r.json_mode_ok ? "PASS" : "FAIL"}</TableCell>
-                  <TableCell>{r.reasoning_ok ? "PASS" : "FAIL"}</TableCell>
-                  <TableCell>
-                    <Badge variant={r.passed ? "success" : "destructive"}>
-                      {r.passed ? "PASS" : "FAIL"}
-                    </Badge>
+              {pagedSmoke.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
+                    No smoke tests run yet. Enter a candidate model above and click Run Smoke Test.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                pagedSmoke.map((r, i) => (
+                  <TableRow key={`${r.model}-${i}`}>
+                    <TableCell className="font-mono">{r.model}</TableCell>
+                    <TableCell>{r.tool_call_ok ? "PASS" : "FAIL"}</TableCell>
+                    <TableCell>{r.diff_edit_ok ? "PASS" : "FAIL"}</TableCell>
+                    <TableCell>{r.json_mode_ok ? "PASS" : "FAIL"}</TableCell>
+                    <TableCell>{r.reasoning_ok ? "PASS" : "FAIL"}</TableCell>
+                    <TableCell>
+                      <Badge variant={r.passed ? "success" : "destructive"}>
+                        {r.passed ? "PASS" : "FAIL"}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
           {smokeRuns.length > 10 && (
@@ -212,16 +220,24 @@ export function ProfilesView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.entries(rankings).flatMap(([role, items]) =>
-                  items.map((it) => (
-                    <TableRow key={`${role}-${it.model}`}>
-                      <TableCell className="font-mono">{role}</TableCell>
-                      <TableCell className="font-mono">{it.model}</TableCell>
-                      <TableCell className="font-mono">{it.ucb_score.toFixed(4)}</TableCell>
-                      <TableCell className="font-mono">{it.mean_reward.toFixed(4)}</TableCell>
-                      <TableCell>{it.pulls}</TableCell>
-                    </TableRow>
-                  )),
+                {Object.keys(rankings).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
+                      No telemetry rankings yet — scores populate automatically as requests complete.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  Object.entries(rankings).flatMap(([role, items]) =>
+                    items.map((it) => (
+                      <TableRow key={`${role}-${it.model}`}>
+                        <TableCell className="font-mono">{role}</TableCell>
+                        <TableCell className="font-mono">{it.model}</TableCell>
+                        <TableCell className="font-mono">{it.ucb_score.toFixed(4)}</TableCell>
+                        <TableCell className="font-mono">{it.mean_reward.toFixed(4)}</TableCell>
+                        <TableCell>{it.pulls}</TableCell>
+                      </TableRow>
+                    )),
+                  )
                 )}
               </TableBody>
             </Table>

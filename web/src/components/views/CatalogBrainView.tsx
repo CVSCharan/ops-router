@@ -160,7 +160,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
           {catBlock.available_count === 0 ? (
             <div className="rounded-md border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
               {data?.total_models === 0
-                ? "Click Urgent Refresh to fetch live OpenRouter models, pricing, and Top-5 Master Brain rankings."
+                ? "Click Refresh Catalog above to fetch live OpenRouter models, pricing, and Top-5 Master Brain rankings."
                 : `No live models currently advertised on OpenRouter for "${CATEGORY_LABELS[category]}".`}
             </div>
           ) : (

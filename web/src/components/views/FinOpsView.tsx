@@ -259,6 +259,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               </p>
             ) : (
               <svg viewBox="0 0 680 130" className="h-32 w-full min-w-115">
+                <line x1="8" y1="100" x2="672" y2="100" className="stroke-border/60" strokeWidth="1" />
                 {orderedDays.map((d, idx) => {
                   const slot = 660 / orderedDays.length;
                   const h = Math.max(4, Math.round((d.cost_usd / maxDayCost) * 90));
@@ -270,7 +271,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
                         width={Math.max(10, slot - 8)}
                         height={h}
                         rx={4}
-                        className="fill-primary/85 hover:fill-primary transition-colors"
+                        className="fill-emerald-500/80 hover:fill-emerald-400 transition-colors"
                       >
                         <title>{`${d.date}: $${d.cost_usd.toFixed(4)} (${d.requests} reqs)`}</title>
                       </rect>

@@ -251,11 +251,11 @@ export default function App() {
                   }}
                   className={
                     active
-                      ? "w-full justify-start gap-2.5 text-xs font-medium"
+                      ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
                       : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                   }
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className={`h-4 w-4 ${active ? "text-emerald-500" : ""}`} />
                   {item.label}
                 </Button>
               );
@@ -286,7 +286,7 @@ export default function App() {
       )}
 
       <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
-        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-3 py-2 sm:px-4">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 backdrop-blur-sm px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"

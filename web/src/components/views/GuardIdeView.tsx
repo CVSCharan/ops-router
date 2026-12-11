@@ -116,19 +116,27 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pagedLoops.map((l, idx) => (
-                <TableRow key={`${l.timestamp}-${idx}`}>
-                  <TableCell className="font-mono">{l.timestamp}</TableCell>
-                  <TableCell className="font-mono">{l.session_id}</TableCell>
-                  <TableCell>
-                    <Badge variant={l.action === "halted" ? "destructive" : "warning"}>
-                      {l.action}
-                    </Badge>
+              {pagedLoops.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
+                    No loop guard events — your active sessions are loop-free.
                   </TableCell>
-                  <TableCell className="font-mono">{l.role || "—"}</TableCell>
-                  <TableCell className="font-mono text-muted-foreground">{l.repeat_hash}</TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                pagedLoops.map((l, idx) => (
+                  <TableRow key={`${l.timestamp}-${idx}`}>
+                    <TableCell className="font-mono">{l.timestamp}</TableCell>
+                    <TableCell className="font-mono">{l.session_id}</TableCell>
+                    <TableCell>
+                      <Badge variant={l.action === "halted" ? "destructive" : "warning"}>
+                        {l.action}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono">{l.role || "—"}</TableCell>
+                    <TableCell className="font-mono text-muted-foreground">{l.repeat_hash}</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
           {loopList.length > 10 && (
@@ -160,25 +168,33 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pagedReqs.map((r, idx) => (
-                <TableRow key={`${r.timestamp}-${idx}`}>
-                  <TableCell className="font-mono">{r.timestamp}</TableCell>
-                  <TableCell className="font-mono">{r.role}</TableCell>
-                  <TableCell className="font-mono">{r.model}</TableCell>
-                  <TableCell className="font-mono">
-                    {r.prompt_tokens} / {r.completion_tokens} / {r.cached_tokens}{" "}
-                    {r.prompt_tokens > 32000 && (
-                      <Badge variant="warning" className="ml-1 text-[10px]">
-                        High Context
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="font-mono">${r.cost_usd.toFixed(4)}</TableCell>
-                  <TableCell>
-                    <Badge variant={r.status < 400 ? "success" : "destructive"}>{r.status}</Badge>
+              {pagedReqs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
+                    No recent requests recorded yet.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                pagedReqs.map((r, idx) => (
+                  <TableRow key={`${r.timestamp}-${idx}`}>
+                    <TableCell className="font-mono">{r.timestamp}</TableCell>
+                    <TableCell className="font-mono">{r.role}</TableCell>
+                    <TableCell className="font-mono">{r.model}</TableCell>
+                    <TableCell className="font-mono">
+                      {r.prompt_tokens} / {r.completion_tokens} / {r.cached_tokens}{" "}
+                      {r.prompt_tokens > 32000 && (
+                        <Badge variant="warning" className="ml-1 text-[10px]">
+                          High Context
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono">${r.cost_usd.toFixed(4)}</TableCell>
+                    <TableCell>
+                      <Badge variant={r.status < 400 ? "success" : "destructive"}>{r.status}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
           {reqList.length > 10 && (
