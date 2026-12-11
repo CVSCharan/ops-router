@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Safe non-JSON upstream error handling (`_safe_json_error`) preventing crashes on HTML error pages.
 - Shared `httpx.AsyncClient` connection pooling via FastAPI `lifespan` and `X-Request-Id` response headers.
 - Web UI action controls (`GET /api/doctor`, `POST /api/actions/sync-models`, `POST /api/actions/smoke-test`, and live UCB1 Bandit rankings table in `src/ui/index.html`).
+- **M1c:** Reproducible `.devcontainer/devcontainer.json`, `.dockerignore`, non-root `Dockerfile`, and `compose.yaml` bound strictly to `127.0.0.1:4000:4000`.
 
 ### Maintenance Chores
 - **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.
