@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useState } from "react";
+import { Brain, Copy, RefreshCw, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api";
+
+interface CatalogBrainViewProps {
+  apiKey: string;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  code: "Code & Engineering",
+  chat: "General Chat & Writing",
+  image: "Image Generation & Vision",
+  audio: "Audio & Speech",
+  video: "Video Generation / Editing",
+  free: "Best Free Models ($0)",
+};
+
+export function CatalogBrainView({ apiKey }: CatalogBrainViewProps) {
+  const [data, setData] = useState<MasterBrainResponse | null>(null);
+  const [category, setCategory] = useState("code");
+  const [currency, setCurrency] = useState<CurrencyCode>("USD");
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadSnapshot = useCallback(async () => {
+    if (!apiKey) return;
+    try {
+      const res = await apiFetch<MasterBrainResponse>("/api/master-brain", apiKey);
+      setData(res);
+    } catch {
+      // ignore when disconnected
+    }
+  }, [apiKey]);
+
+  useEffect(() => {
+    void loadSnapshot();
+  }, [loadSnapshot]);
+
+  async function refreshLive() {
+    setBusy(true);
+    try {
+      const res = await apiFetch<MasterBrainResponse>("/api/master-brain/refresh", apiKey, {
+        method: "POST",
+      });
+      setData(res);
+      toast.success(`Master Brain scored ${res.total_models} live OpenRouter models`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const catBlock = data?.categories?.[category] ?? { available_count: 0, top: [], catalog: [] };
+  const query = search.trim().toLowerCase();
+  const filteredCatalog = catBlock.catalog.filter(
+    (m) => !query || m.id.toLowerCase().includes(query) || m.name.toLowerCase().includes(query),
+  );
+
+  function fmtPrice(usd: number, inr: number): string {
+    if (usd === 0) return "$0 / ₹0";
+    return currency === "INR" ? `₹${inr.toFixed(2)}` : `$${usd.toFixed(2)}`;
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Brain className="h-4 w-4" />
+              Master Brain Model Intelligence &amp; Catalog
+            </CardTitle>
+            <CardDescription>
+              Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%).
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="h-8 w-52">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                  <SelectItem key={k} value={k}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+              <SelectTrigger className="h-8 w-24">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USD">$ USD</SelectItem>
+                <SelectItem value="INR">₹ INR</SelectItem>
+              </SelectContent>
+            </Select>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter models..."
+              className="h-8 w-40 text-xs"
+            />
+            <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
+              <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+              Urgent Refresh
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="secondary" className="font-mono">
+              Total Live: {data?.total_models ?? 0}
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              {CATEGORY_LABELS[category]}: {catBlock.available_count} available
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              Last Sync: {data?.refreshed_at ? data.refreshed_at.slice(0, 19) : "Not synced yet"}
+            </Badge>
+          </div>
+
+          {catBlock.available_count === 0 ? (
+            <div className="rounded-md border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+              {data?.total_models === 0
+                ? "Click Urgent Refresh to fetch live OpenRouter models, pricing, and Top-5 Master Brain rankings."
+                : `No live models currently advertised on OpenRouter for "${CATEGORY_LABELS[category]}".`}
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Rank</TableHead>
+                  <TableHead>Model</TableHead>
+                  <TableHead>Level</TableHead>
+                  <TableHead>Context</TableHead>
+                  <TableHead>In / Out per 1M ({currency})</TableHead>
+                  <TableHead>Master Score</TableHead>
+                  <TableHead className="text-right">Copy</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {catBlock.top.map((m, idx) => (
+                  <TableRow key={m.id}>
+                    <TableCell className="font-mono font-semibold">#{idx + 1}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <div className="flex items-center gap-1.5">
+                        {m.is_free && <Sparkles className="h-3 w-3 text-emerald-500" />}
+                        <span>{m.id}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="font-mono">
+                        {m.level}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {Math.round(m.context_length / 1000)}k
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)} /{" "}
+                      {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="success" className="font-mono">
+                        {m.master_score}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Copy ${m.id}`}
+                        onClick={() => {
+                          navigator.clipboard.writeText(m.id);
+                          toast.success(`Copied ${m.id}`);
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {filteredCatalog.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Full Category Catalog ({filteredCatalog.length})</CardTitle>
+            <CardDescription>
+              Live models in {CATEGORY_LABELS[category]} sorted by Master Brain score.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Model</TableHead>
+                  <TableHead>Level</TableHead>
+                  <TableHead>Context</TableHead>
+                  <TableHead>In / Out per 1M ({currency})</TableHead>
+                  <TableHead>Score</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredCatalog.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell className="font-mono text-xs">{m.id}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-mono">
+                        {m.level}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {Math.round(m.context_length / 1000)}k
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)} /{" "}
+                      {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{m.master_score}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

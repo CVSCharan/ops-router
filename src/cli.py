@@ -14,7 +14,17 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import alerts, bandit, db, service, smoke_test, sync_models, update, worktrees
+from src import (
+    alerts,
+    bandit,
+    db,
+    master_brain,
+    service,
+    smoke_test,
+    sync_models,
+    update,
+    worktrees,
+)
 from src.config import BASE_DIR, Settings, load_profiles
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -365,6 +375,33 @@ def cmd_worktree(
     return 1
 
 
+def cmd_brain(refresh: bool = False, category: str = "code", repo_root: Path | None = None) -> int:
+    """Display or refresh Master Brain Top-5 model intelligence per category."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    data = (
+        master_brain.refresh_master_brain(settings, top_n=5)
+        if refresh
+        else master_brain.get_master_brain_snapshot(settings)
+    )
+    cat_key = category.strip().lower()
+    cat_data = (data.get("categories") or {}).get(cat_key)
+    if not cat_data:
+        print(f"Unknown category '{category}'. Choose from: {', '.join(master_brain.CATEGORIES)}")
+        return 2
+    print(
+        f"Master Brain [{cat_key}] | Total={data.get('total_models', 0)} | "
+        f"Available={cat_data.get('available_count', 0)}"
+    )
+    for idx, item in enumerate(cat_data.get("top") or [], start=1):
+        print(
+            f"  #{idx} {item['id']} [{item['level']}] "
+            f"score={item['master_score']} "
+            f"in=${item['prompt_usd_1m']}/₹{item['prompt_inr_1m']} per 1M"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the orp-gateway CLI argument parser."""
     parser = argparse.ArgumentParser(prog="orp-gateway", description="ORP Gateway CLI")
@@ -437,6 +474,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wt_p.add_argument("task", nargs="?", default=None, help="Task slug (e.g. feat-auth)")
     wt_p.add_argument("--base", default="main", help="Base branch (default: main)")
+
+    brain_p = sub.add_parser(
+        "brain",
+        help="Run Master Brain model intelligence (cron or urgent refresh) & Top-5 rankings",
+    )
+    brain_p.add_argument("--refresh", action="store_true", help="Fetch live OpenRouter catalog")
+    brain_p.add_argument(
+        "--category", default="code", help="Category (code/chat/image/audio/video/free)"
+    )
     return parser
 
 
@@ -465,6 +511,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_digest(date_str=args.date, send=args.send)
     if args.command == "worktree":
         return cmd_worktree(action=args.action, task=args.task, base=args.base)
+    if args.command == "brain":
+        return cmd_brain(refresh=args.refresh, category=args.category)
     return 1
 
 

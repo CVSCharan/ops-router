@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
+  Brain,
   GitBranch,
   KeyRound,
   Layers,
@@ -18,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CatalogBrainView } from "@/components/views/CatalogBrainView";
 import { ChatView } from "@/components/views/ChatView";
 import { FinOpsView } from "@/components/views/FinOpsView";
 import { GuardIdeView } from "@/components/views/GuardIdeView";
@@ -36,11 +38,12 @@ import {
   type WorktreeItem,
 } from "@/lib/api";
 
-type TabId = "chat" | "spend" | "profiles" | "ide" | "worktrees";
+type TabId = "chat" | "spend" | "brain" | "profiles" | "ide" | "worktrees";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }> = [
   { id: "chat", label: "Chat Playground", icon: MessageSquare },
   { id: "spend", label: "FinOps Spend", icon: Activity },
+  { id: "brain", label: "Model Brain", icon: Brain },
   { id: "profiles", label: "Profiles & Smoke", icon: Layers },
   { id: "ide", label: "Guard & IDE", icon: ShieldCheck },
   { id: "worktrees", label: "Workspaces", icon: GitBranch },
@@ -262,6 +265,7 @@ export default function App() {
           {tab === "spend" && (
             <FinOpsView apiKey={apiKey} spend={spend} daily={daily} onRefresh={() => refreshAll()} />
           )}
+          {tab === "brain" && <CatalogBrainView apiKey={apiKey} />}
           {tab === "profiles" && (
             <ProfilesView
               apiKey={apiKey}

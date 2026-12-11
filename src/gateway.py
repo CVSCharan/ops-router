@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from src import alerts, bandit, db, smoke_test, sync_models, worktrees
+from src import alerts, bandit, db, master_brain, smoke_test, sync_models, worktrees
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -633,6 +633,22 @@ def api_delete_chat(session_id: str) -> dict[str, Any]:
     if not deleted:
         raise HTTPException(status_code=404, detail="Chat session not found")
     return {"deleted": True, "id": session_id}
+
+
+@app.get("/api/master-brain", dependencies=[Depends(_verify_auth)])
+def api_get_master_brain() -> dict[str, Any]:
+    """Return cached Master Brain categorized catalog and Top-5 rankings."""
+    return master_brain.get_master_brain_snapshot(settings)
+
+
+@app.post("/api/master-brain/refresh", dependencies=[Depends(_verify_auth)])
+def api_refresh_master_brain() -> dict[str, Any]:
+    """Urgently refresh Master Brain rankings from live OpenRouter catalog."""
+    return master_brain.refresh_master_brain(
+        settings,
+        transport=app.state.sync_transport,
+        top_n=5,
+    )
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])

@@ -156,6 +156,42 @@ export interface ChatSessionDetail extends ChatSessionSummary {
 
 export type CurrencyCode = "USD" | "INR";
 
+export interface MasterBrainModel {
+  id: string;
+  name: string;
+  categories: string[];
+  level: string;
+  context_length: number;
+  supported_parameters: string[];
+  prompt_usd_1m: number;
+  completion_usd_1m: number;
+  prompt_inr_1m: number;
+  completion_inr_1m: number;
+  is_free: boolean;
+  master_score: number;
+  breakdown: {
+    paper_prior: number;
+    local_reliability: number;
+    capability: number;
+    cost_efficiency: number;
+  };
+}
+
+export interface MasterBrainResponse {
+  refreshed_at: string | null;
+  total_models: number;
+  usd_inr_rate: number;
+  weights: Record<string, number>;
+  categories: Record<
+    string,
+    {
+      available_count: number;
+      top: MasterBrainModel[];
+      catalog: MasterBrainModel[];
+    }
+  >;
+}
+
 export function formatCost(usd: number, currency: CurrencyCode, usdInrRate = 84.5): string {
   if (currency === "INR") {
     return `₹${(usd * usdInrRate).toFixed(4)}`;
