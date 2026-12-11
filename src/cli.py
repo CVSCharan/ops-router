@@ -14,7 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import db
+from src import db, smoke_test, sync_models
 from src.config import BASE_DIR, Settings
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -201,6 +201,43 @@ def cmd_spend(
     return 0
 
 
+def cmd_sync_models(
+    repo_root: Path | None = None,
+    apply: bool = False,
+) -> int:
+    """Sync OpenRouter model catalog, diff changes, and write docs/model-updates.md."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    diff = sync_models.sync_models(
+        settings,
+        apply=apply,
+        report_path=root / "docs" / "model-updates.md",
+    )
+    print(f"Live models: {diff['total_live']} | New: {len(diff['new_models'])}")
+    drops = len(diff["price_drops"])
+    deprecated = len(diff["deprecated_in_profiles"])
+    print(f"Price drops: {drops} | Deprecated: {deprecated}")
+    print(f"Report: {diff['report_path']}")
+    for change in diff["applied_changes"]:
+        print(f"Applied: {change}")
+    return 0
+
+
+def cmd_smoke_test(
+    model_id: str,
+    repo_root: Path | None = None,
+) -> int:
+    """Run 4-case smoke-test promotion gate against a candidate model."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    result = smoke_test.run_smoke_test(model_id, settings)
+    for key in ("tool_call_ok", "diff_edit_ok", "json_mode_ok", "reasoning_ok"):
+        status = "PASS" if result[key] else "FAIL"
+        print(f"[{status}] {key}")
+    print(f"Overall ({model_id}): {'PASSED' if result['passed'] else 'FAILED'}")
+    return 0 if result["passed"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -225,6 +262,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     spend_p = sub.add_parser("spend", help="Show monthly FinOps spend and token telemetry")
     spend_p.add_argument("--month", default=None, help="UTC month (YYYY-MM), defaults to current")
+
+    sync_p = sub.add_parser("sync-models", help="Discover OpenRouter model updates and diffs")
+    sync_p.add_argument(
+        "--apply",
+        action="store_true",
+        help="Safely add newly discovered free models to router/free fallbacks",
+    )
+
+    smoke_p = sub.add_parser("smoke-test", help="Run 4-case smoke test before promoting a model")
+    smoke_p.add_argument("--model", required=True, help="OpenRouter model ID to validate")
     return parser
 
 
@@ -239,6 +286,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_doctor(check_network=args.network, port=args.port)
     if args.command == "spend":
         return cmd_spend(month=args.month)
+    if args.command == "sync-models":
+        return cmd_sync_models(apply=args.apply)
+    if args.command == "smoke-test":
+        return cmd_smoke_test(model_id=args.model)
     return 1
 
 

@@ -283,3 +283,82 @@ def record_loop_event(
             """,
             (now_iso, session_id, repeat_hash, action, role, model),
         )
+
+
+def record_catalog_snapshot(db_path: Path, *, model_count: int, diff_summary: str) -> None:
+    """Persist a model catalog sync summary in SQLite."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO catalog_snapshots (timestamp, model_count, diff_summary)
+            VALUES (?, ?, ?)
+            """,
+            (now_iso, model_count, diff_summary),
+        )
+
+
+def record_profile_history(
+    db_path: Path,
+    *,
+    profile: str,
+    change_summary: str,
+    applied: bool,
+) -> None:
+    """Persist a profile update proposal or applied change in SQLite."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO profile_history (timestamp, profile, change_summary, applied)
+            VALUES (?, ?, ?, ?)
+            """,
+            (now_iso, profile, change_summary, 1 if applied else 0),
+        )
+
+
+def record_smoke_run(
+    db_path: Path,
+    *,
+    model: str,
+    tool_call_ok: bool,
+    diff_edit_ok: bool,
+    json_mode_ok: bool,
+    reasoning_ok: bool,
+) -> bool:
+    """Persist 4-case smoke test results in SQLite and return overall pass boolean."""
+    init_db(db_path)
+    passed = tool_call_ok and diff_edit_ok and json_mode_ok and reasoning_ok
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO smoke_runs (
+                timestamp, model, tool_call_ok, diff_edit_ok,
+                json_mode_ok, reasoning_ok, passed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                now_iso,
+                model,
+                1 if tool_call_ok else 0,
+                1 if diff_edit_ok else 0,
+                1 if json_mode_ok else 0,
+                1 if reasoning_ok else 0,
+                1 if passed else 0,
+            ),
+        )
+    return passed
+
+
+def has_passed_smoke_run(db_path: Path, model: str) -> bool:
+    """Return True if the model has at least one passing smoke_runs record."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT passed FROM smoke_runs WHERE model = ? ORDER BY id DESC LIMIT 1",
+            (model,),
+        ).fetchone()
+    return bool(row and row["passed"] == 1)

@@ -12,8 +12,8 @@
 | **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
 | **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps (`DONE`). **M2b:** Loop guard & `router/auto` (`DONE`). **M2c:** Prompt caching & fallback chains (`DONE`). | `DONE` |
-| **Phase 3** | Model Discovery & Update Pipeline | Build `sync_models.py` to query `GET /api/v1/models`, diff new releases/price drops/deprecations, and safely update `profiles.yaml`. | `NEXT` |
-| **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `PENDING` |
+| **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
+| **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `NEXT` |
 | **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `ops-router` (`serve`/`update`). | `PENDING` |
 
 ---
@@ -36,11 +36,11 @@
 - [x] **M2b:** Hash-based loop detection (last 3 tool calls/edit diffs per session, logging to `loop_events`, escalating once to `router/reasoning` or halting cleanly in the \$10–\$15 buffer) + zero-cost heuristic router for `router/auto` (`src/router.py`).
 - [x] **M2c:** OpenRouter prompt-caching markers (`cache_control: {"type": "ephemeral"}` on system prompts) + reliability-first fallback chains (`route: "fallback"` + transient `502`/`503`/`504` gateway retry) across vetted high-weight coding models.
 
-### Phase 3: Model Discovery & Update Pipeline
-- [ ] Build `sync_models.py` to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).
-- [ ] Diff against `data/catalog_snapshot.json` (new models, price drops, `:free` additions, deprecations).
-- [ ] Generate `docs/model-updates.md` report + `--apply` flag to update `config/profiles.yaml` safely.
-- [ ] Add a 4-case smoke-test script (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) to validate both **primary and fallback** models before promoting them to `coding`/`plan`.
+### Phase 3: Model Discovery & Update Pipeline (M3 Done)
+- [x] Build `src/sync_models.py` (`ops-router sync-models`) to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).
+- [x] Diff against `catalog_snapshot.json` (new models, price drops, `:free` additions, deprecations) and record to SQLite `catalog_snapshots` & `profile_history`.
+- [x] Generate `docs/model-updates.md` report + `--apply` flag to safely update `router/free` fallbacks without unvetted `coding`/`plan` swaps.
+- [x] Add 4-case `src/smoke_test.py` (`ops-router smoke-test`: `tool_call`, `diff_edit`, `json_mode`, `reasoning`) recording pass/fail to SQLite `smoke_runs`.
 
 ### Phase 4: IDE + MCP Integration
 - [ ] Point Roo Code / Cline **Plan** mode to `router/plan` and **Act/Code** mode to `router/coding`.
