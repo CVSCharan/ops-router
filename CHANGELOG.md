@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `GET /api/free-models` endpoint + Web UI **Free Models (\$0 Chat Only)** selector & table, with strict HTTP `400` block on agentic `tools` workflows using `:free` models.
+
 ### Maintenance Chores
 - **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.
 

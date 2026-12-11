@@ -136,3 +136,34 @@ def test_api_doctor_sync_and_smoke_actions(tmp_path, monkeypatch) -> None:
     assert smoke_resp.status_code == 200
     assert smoke_resp.json()["passed"] is True
     assert db.has_passed_smoke_run(gateway.settings.db_path, "anthropic/claude-sonnet-4") is True
+
+
+def test_api_free_models_lists_only_free_sorted_by_context(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(gateway.settings, "data_dir", tmp_path / "data")
+    catalog = [
+        {
+            "id": "paid/pro",
+            "context_length": 200000,
+            "pricing": {"prompt": "0.01", "completion": "0.03"},
+        },
+        {
+            "id": "free/small:free",
+            "name": "Small Free",
+            "context_length": 32768,
+            "pricing": {"prompt": "0", "completion": "0"},
+        },
+        {
+            "id": "free/large:free",
+            "name": "Large Free",
+            "context_length": 131072,
+            "pricing": {"prompt": "0", "completion": "0"},
+        },
+    ]
+    gateway.app.state.sync_transport = httpx.MockTransport(
+        lambda req: httpx.Response(200, json={"data": catalog})
+    )
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request("GET", "/api/free-models?refresh=true", headers=headers)
+    assert resp.status_code == 200
+    ids = [m["id"] for m in resp.json()["models"]]
+    assert ids == ["free/large:free", "free/small:free"]

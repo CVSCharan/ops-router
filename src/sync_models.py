@@ -217,3 +217,36 @@ def sync_models(
     diff["applied_changes"] = applied_changes
     diff["report_path"] = str(target_report)
     return diff
+
+
+def list_free_models(
+    settings: Settings,
+    *,
+    refresh: bool = False,
+    transport: httpx.BaseTransport | None = None,
+) -> list[dict[str, Any]]:
+    """Return available $0 / :free models from local snapshot or live OpenRouter catalog."""
+    snapshot_path = settings.data_dir / "catalog_snapshot.json"
+    models: list[dict[str, Any]] = []
+
+    if refresh or not snapshot_path.exists():
+        models = fetch_catalog(settings.openrouter_base_url, transport=transport)
+        snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+        snapshot_path.write_text(json.dumps(models, indent=2), encoding="utf-8")
+    else:
+        models = json.loads(snapshot_path.read_text(encoding="utf-8"))
+
+    free_list = []
+    for m in models:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        if _is_free_model(m):
+            free_list.append(
+                {
+                    "id": str(m["id"]),
+                    "name": str(m.get("name") or m["id"]),
+                    "context_length": int(m.get("context_length") or 0),
+                }
+            )
+    free_list.sort(key=lambda item: item["context_length"], reverse=True)
+    return free_list

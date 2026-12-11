@@ -341,6 +341,17 @@ def api_bandit() -> dict[str, Any]:
     return {"rankings": rankings}
 
 
+@app.get("/api/free-models", dependencies=[Depends(_verify_auth)])
+def api_free_models(refresh: bool = False) -> dict[str, Any]:
+    """List $0 / :free OpenRouter models (for chat & low-risk testing only)."""
+    models = sync_models.list_free_models(
+        settings,
+        refresh=refresh,
+        transport=app.state.sync_transport,
+    )
+    return {"models": models}
+
+
 @app.get("/api/doctor", dependencies=[Depends(_verify_auth)])
 def api_doctor(network: bool = False) -> dict[str, Any]:
     """Run safe local environment diagnostics for the Web UI."""
@@ -485,6 +496,15 @@ async def chat_completions(request: Request) -> Any:
                 )
 
     payload, requested_model, is_paid, fallbacks = _resolve_payload(routed_body)
+
+    if not is_paid and routed_body.get("tools"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Free models are restricted to chat/testing only, not agentic tool workflows. "
+                "Use router/coding or router/plan."
+            ),
+        )
 
     if is_paid and spend >= settings.monthly_cap_usd:
         raise HTTPException(

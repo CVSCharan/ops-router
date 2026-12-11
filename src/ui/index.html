@@ -156,7 +156,9 @@
           <option value="router/coding">router/coding (Code Edit)</option>
           <option value="router/reasoning">router/reasoning (Deep Debug)</option>
           <option value="router/free">router/free ($0 Free Tier)</option>
+          <optgroup id="freeOptGroup" label="Free Models ($0 Chat Only)"></optgroup>
         </select>
+        <button id="refreshFreeBtn" class="secondary" type="button">Load Free Models</button>
         <input id="customModelInput" type="text" placeholder="Optional override (e.g. anthropic/claude-sonnet-4)" style="flex:1;min-width:200px;" />
         <input id="sessionInput" type="text" value="web-ui-1" placeholder="Session ID" style="width:130px;" />
         <button id="newChatBtn" class="secondary" type="button">New Chat</button>
@@ -215,6 +217,13 @@
       <div class="card">
         <h3>UCB1 Outcome-Feedback Rankings</h3>
         <table id="banditTable"><thead><tr><th>Role</th><th>Model</th><th>UCB Score</th><th>Mean Reward</th><th>Pulls</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h3>Free Models ($0 Chat &amp; Testing Only — Blocked for Agentic Tools)</h3>
+          <span class="stat-label" id="freeCountLabel">0 loaded</span>
+        </div>
+        <table id="freeTable"><thead><tr><th>Model ID</th><th>Name</th><th>Context</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="card">
         <h3>Recent Smoke Runs</h3>
@@ -308,11 +317,12 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         return;
       }
       try {
-        const [spendR, profR, evR, banditR] = await Promise.all([
+        const [spendR, profR, evR, banditR, freeR] = await Promise.all([
           fetch("/api/spend", { headers: authHeaders() }),
           fetch("/api/profiles", { headers: authHeaders() }),
           fetch("/api/events", { headers: authHeaders() }),
           fetch("/api/bandit", { headers: authHeaders() }),
+          fetch("/api/free-models", { headers: authHeaders() }),
         ]);
         if (spendR.status === 401) {
           setAuthBadge("Invalid Key (401)", true);
@@ -386,6 +396,10 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
             }
           }
           renderRows("#banditTable tbody", banditRows);
+        }
+        if (freeR && freeR.ok) {
+          const f = await freeR.json();
+          populateFreeModels(f.models || []);
         }
       } catch {
         setAuthBadge("Connection error", true);
@@ -539,6 +553,33 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         await refreshAll();
       } catch (err) {
         statusEl.textContent = "Smoke test error: " + err.message;
+      }
+    });
+
+    function populateFreeModels(models) {
+      const optGroup = document.getElementById("freeOptGroup");
+      optGroup.replaceChildren();
+      for (const m of models) {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = `${m.id} (${Math.round((m.context_length || 0) / 1000)}k)`;
+        optGroup.appendChild(opt);
+      }
+      document.getElementById("freeCountLabel").textContent = `${models.length} free models`;
+      renderRows("#freeTable tbody", models.map(m => [m.id, m.name, m.context_length]));
+    }
+
+    document.getElementById("refreshFreeBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshFreeBtn");
+      btn.textContent = "Loading...";
+      try {
+        const r = await fetch("/api/free-models?refresh=true", { headers: authHeaders() });
+        if (r.ok) {
+          const d = await r.json();
+          populateFreeModels(d.models || []);
+        }
+      } finally {
+        btn.textContent = "Load Free Models";
       }
     });
 

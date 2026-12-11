@@ -542,3 +542,19 @@ def test_non_json_upstream_error_returns_clean_json() -> None:
     )
     assert resp.status_code == 502
     assert "Bad Gateway" in resp.json()["error"]["message"]
+
+
+def test_free_model_blocks_agentic_tool_workflows() -> None:
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={
+            "model": "qwen/qwen3-coder:free",
+            "tools": [{"type": "function", "function": {"name": "edit_file"}}],
+            "messages": [{"role": "user", "content": "edit file"}],
+        },
+    )
+    assert resp.status_code == 400
+    assert "restricted to chat/testing only" in resp.json()["detail"]
