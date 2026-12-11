@@ -209,74 +209,67 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
         }
       />
       {brainSubTab !== "compare" && (
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1.5">
-            <CardTitle className="flex items-center gap-2">
-              {brainSubTab === "catalog" ? "All Live Models" : "Top-5 Ranked Picks"}
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 border-b border-border/60 pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-mono font-medium text-foreground">
+                {data?.total_models ?? 0} live
+              </span>
+              <span>·</span>
+              <span className="font-mono">{catBlock.available_count} in {category}</span>
+              <span>·</span>
+              <span className="font-mono">
+                {data?.refreshed_at ? `Synced ${data.refreshed_at.slice(0, 10)}` : "Not synced"}
+              </span>
               <a
                 href="https://openrouter.ai/models"
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] font-normal text-emerald-600 hover:underline dark:text-emerald-400"
+                className="text-emerald-600 hover:underline dark:text-emerald-400"
               >
                 openrouter.ai/models ↗
               </a>
-            </CardTitle>
-            <CardDescription>
-              Filter live OpenRouter models by capability category, currency, or slug.
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={category}
-              onValueChange={(v) => {
-                setCategory(v);
-                setPage(0);
-              }}
-            >
-              <SelectTrigger className="h-8 w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                  <SelectItem key={k} value={k}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
-              <SelectTrigger className="h-8 w-24">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="USD">$ USD</SelectItem>
-                <SelectItem value="INR">₹ INR</SelectItem>
-              </SelectContent>
-            </Select>
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Filter models..."
-              className="h-8 w-40 text-xs"
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant="secondary" className="font-mono">
-              Total Live: {data?.total_models ?? 0}
-            </Badge>
-            <Badge variant="outline" className="font-mono">
-              {CATEGORY_LABELS[category]}: {catBlock.available_count} available
-            </Badge>
-            <Badge variant="outline" className="font-mono">
-              Last Sync: {data?.refreshed_at ? data.refreshed_at.slice(0, 19) : "Not synced yet"}
-            </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={category}
+                onValueChange={(v) => {
+                  setCategory(v);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger className="h-8 w-full text-xs sm:w-52" aria-label="Model category">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                    <SelectItem key={k} value={k}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+                <SelectTrigger className="h-8 w-24 text-xs" aria-label="Currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="USD">$ USD</SelectItem>
+                  <SelectItem value="INR">₹ INR</SelectItem>
+                </SelectContent>
+              </Select>
+              {brainSubTab === "catalog" && (
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(0);
+                  }}
+                  placeholder="Filter models..."
+                  className="h-8 w-full text-xs sm:w-44"
+                />
+              )}
+            </div>
           </div>
 
           {brainSubTab === "top" &&
@@ -299,104 +292,99 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
                 {catBlock.top.map((m, idx) => {
                   const params = new Set(m.supported_parameters);
-                  const hasVision = (m.input_modalities ?? []).includes("image");
-                  const hasTools = params.has("tools");
-                  const hasReasoning = params.has("reasoning");
+                  const caps = [
+                    (m.input_modalities ?? []).includes("image") ? "Vision" : null,
+                    params.has("tools") ? "Tools" : null,
+                    params.has("reasoning") ? "Reasoning" : null,
+                  ].filter((c): c is string => Boolean(c));
                   const isWinner = idx === 0;
                   return (
-                    <div
+                    <Card
                       key={m.id}
-                      className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                      className={`flex flex-col justify-between gap-3.5 p-4 transition-colors ${
                         isWinner
-                          ? "md:col-span-2 border-emerald-500/35 bg-emerald-500/[0.03]"
-                          : "border-border bg-card/70 hover:border-border/80"
+                          ? "border-emerald-500/40 bg-emerald-500/[0.025]"
+                          : "hover:border-foreground/20"
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge
-                              variant={isWinner ? "success" : "secondary"}
-                              className="font-mono text-[10px]"
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-mono text-[11px]">
+                            <span
+                              className={
+                                isWinner
+                                  ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                                  : "font-medium text-muted-foreground"
+                              }
                             >
-                              #{idx + 1} {isWinner ? "· Top Pick" : ""}
-                            </Badge>
-                            {m.is_free && (
-                              <Badge variant="outline" className="border-emerald-500/40 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                                FREE $0
-                              </Badge>
-                            )}
-                            <span className="font-mono text-[11px] text-muted-foreground">
-                              {m.level}
+                              #{idx + 1}
+                              {isWinner ? " · Top Pick" : ""}
                             </span>
+                            <span className="text-muted-foreground">·</span>
+                            <span className="text-muted-foreground">{m.level}</span>
+                            {m.is_free && (
+                              <>
+                                <span className="text-muted-foreground">·</span>
+                                <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                  $0 Free
+                                </span>
+                              </>
+                            )}
                           </div>
-                          <h4 className="truncate text-sm font-semibold tracking-tight">{m.name}</h4>
-                          <div className="truncate font-mono text-[11px] text-muted-foreground">
-                            {m.id}
-                          </div>
+                          <span className="font-mono text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {m.master_score}
+                          </span>
                         </div>
-                        <Badge variant="success" className="font-mono text-xs tabular-nums">
-                          {m.master_score} / 100
-                        </Badge>
+                        <h4 className="truncate text-sm font-semibold tracking-tight text-foreground">
+                          {m.name}
+                        </h4>
+                        <div className="truncate font-mono text-[11px] text-muted-foreground">
+                          {m.id}
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-xs">
-                        <div>
+                      <div className="grid grid-cols-3 gap-2 border-y border-border/60 py-2.5 text-xs">
+                        <div className="min-w-0">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                             Context
                           </div>
-                          <div className="font-mono font-semibold tabular-nums">
+                          <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
                             {Math.round(m.context_length / 1000)}k
                           </div>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            In / 1M ({currency})
+                            In / 1M
                           </div>
-                          <div className="font-mono font-semibold tabular-nums">
+                          <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
                             {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)}
                           </div>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Out / 1M ({currency})
+                            Out / 1M
                           </div>
-                          <div className="font-mono font-semibold tabular-nums">
+                          <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
                             {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                          {hasVision && (
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              Vision
-                            </Badge>
-                          )}
-                          {hasTools && (
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              Tools
-                            </Badge>
-                          )}
-                          {hasReasoning && (
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              Reasoning
-                            </Badge>
-                          )}
-                        </div>
+                        <span className="truncate text-[11px] text-muted-foreground">
+                          {caps.length > 0 ? caps.join(" · ") : "Standard chat"}
+                        </span>
                         {renderModelActions(m)}
                       </div>
-                    </div>
+                    </Card>
                   );
                 })}
               </div>
             ))}
-        </CardContent>
-      </Card>
+        </div>
       )}
 
       {brainSubTab === "catalog" && (
