@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **M8:** 14-day Daily FinOps Analytics (`db.get_daily_analytics`, `GET /api/analytics/daily`, SVG bar chart in Web UI), Daily Telegram Digest (`ops-router digest [--send]`, `POST /api/actions/daily-digest`), and ParaDev-style Parallel Git Worktree Orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees*`, Web UI **Parallel Workspaces** tab with test-gated merge).
 - `GET /api/free-models` endpoint + Web UI **Free Models (\$0 Chat Only)** selector & table, with strict HTTP `400` block on agentic `tools` workflows using `:free` models.
 - Live OpenRouter `/api/v1/key` billing reconciliation (`ops-router spend --live`, `GET /api/spend?live=true`, Web UI **Sync OpenRouter Balance** button).
 - One-way deduplicated Telegram alerts (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`, `alert_events` table, `POST /api/actions/test-telegram`) for \$10 soft alert, \$15 hard cap, and loop halts.

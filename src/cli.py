@@ -14,7 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import alerts, bandit, db, service, smoke_test, sync_models, update
+from src import alerts, bandit, db, service, smoke_test, sync_models, update, worktrees
 from src.config import BASE_DIR, Settings, load_profiles
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -292,6 +292,79 @@ def cmd_rank(repo_root: Path | None = None, role: str | None = None) -> int:
     return 0
 
 
+def cmd_digest(
+    repo_root: Path | None = None,
+    date_str: str | None = None,
+    send: bool = False,
+) -> int:
+    """Print today's FinOps digest and optionally send it to Telegram."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    msg = alerts.build_daily_digest(settings, date_str=date_str)
+    print(msg)
+    if send:
+        ok, status = alerts.send_telegram_message(settings, msg)
+        print(f"Telegram: {'sent' if ok else 'failed'} ({status})")
+        return 0 if ok else 1
+    return 0
+
+
+def cmd_worktree(
+    action: str,
+    task: str | None = None,
+    base: str = "main",
+    repo_root: Path | None = None,
+) -> int:
+    """Manage ParaDev-style isolated git worktrees for parallel tasks."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    try:
+        if action == "create":
+            if not task:
+                print("Error: --task is required for create")
+                return 2
+            info = worktrees.create_worktree(task, repo_root=root, base_branch=base)
+            print(f"Created worktree: {info['task']} ({info['branch']}) -> {info['path']}")
+            return 0
+        if action == "list":
+            items = worktrees.list_worktrees(repo_root=root, db_path=settings.db_path)
+            if not items:
+                print("No active worktrees.")
+                return 0
+            for item in items:
+                print(
+                    f"- {item['task']} [{item['branch']}] dirty={item['dirty']} "
+                    f"reqs={item['requests']} cost=${item['cost_usd']:.4f} ({item['path']})"
+                )
+            return 0
+        if action == "diff":
+            if not task:
+                print("Error: --task is required for diff")
+                return 2
+            res = worktrees.diff_worktree(task, repo_root=root, base_branch=base)
+            print(res["diff_stat"])
+            print(f"Working tree: {res['working_tree']}")
+            return 0
+        if action == "merge":
+            if not task:
+                print("Error: --task is required for merge")
+                return 2
+            ok, msg = worktrees.merge_worktree(task, repo_root=root, base_branch=base)
+            print(msg)
+            return 0 if ok else 1
+        if action == "remove":
+            if not task:
+                print("Error: --task is required for remove")
+                return 2
+            ok, msg = worktrees.remove_worktree(task, repo_root=root)
+            print(msg)
+            return 0 if ok else 1
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 2
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -351,6 +424,19 @@ def build_parser() -> argparse.ArgumentParser:
     rank_p.add_argument(
         "--role", default=None, help="Filter to a single profile (e.g. router/coding)"
     )
+
+    dig_p = sub.add_parser("digest", help="Show or send daily FinOps analytics digest")
+    dig_p.add_argument("--date", default=None, help="UTC date (YYYY-MM-DD), defaults to today")
+    dig_p.add_argument("--send", action="store_true", help="Send the digest to Telegram")
+
+    wt_p = sub.add_parser("worktree", help="Manage ParaDev-style isolated task worktrees")
+    wt_p.add_argument(
+        "action",
+        choices=["create", "list", "diff", "merge", "remove"],
+        help="Worktree action",
+    )
+    wt_p.add_argument("task", nargs="?", default=None, help="Task slug (e.g. feat-auth)")
+    wt_p.add_argument("--base", default="main", help="Base branch (default: main)")
     return parser
 
 
@@ -375,6 +461,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_update(dry_run=args.dry_run)
     if args.command == "rank":
         return cmd_rank(role=args.role)
+    if args.command == "digest":
+        return cmd_digest(date_str=args.date, send=args.send)
+    if args.command == "worktree":
+        return cmd_worktree(action=args.action, task=args.task, base=args.base)
     return 1
 
 
