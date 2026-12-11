@@ -11,7 +11,7 @@
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
 | **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
-| **Phase 2** | Prompt Caching, Fallbacks & Telemetry | Add prompt-caching headers, automatic provider fallbacks, zero-cost `router/auto` heuristic, and local token/spend tracking. | `PENDING` |
+| **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps & budget checks (`DONE`). **M2b:** Loop guard & `router/auto` (`NEXT`). **M2c:** Prompt caching & fallback chains. | `IN PROGRESS` |
 | **Phase 3** | Model Discovery & Update Pipeline | Build `sync_models.py` to query `GET /api/v1/models`, diff new releases/price drops/deprecations, and safely update `profiles.yaml`. | `PENDING` |
 | **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `PENDING` |
 | **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `ops-router` (`serve`/`update`). | `PENDING` |
@@ -31,12 +31,10 @@
 - [x] **M1b:** Package with `uv` (`pyproject.toml` Python `>=3.11`, `uv.lock`, `.python-version` `3.13`), `ops-router` CLI (`init`, `serve`, `doctor`), `.gitattributes`/`.editorconfig`, pre-commit (`ruff` `0.17.7` + `gitleaks`), and 3-OS CI matrix + `secret-scan` (verified green on PR #1).
 - [ ] **M1c (Deferred):** Add `devcontainer.json` and optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only).
 
-### Phase 2: Prompt Caching, Fallbacks & Telemetry
-- [ ] Pass OpenRouter prompt-caching parameters for repeated agent system prompts.
-- [ ] Configure reliability-first, budget-aware fallback chains across **smoke-tested** high-weight coding models (halt at 100% cap, warn/disable auto-escalation at 85%).
-- [ ] Add hash-based loop detection (hashing last 3 tool calls/edit diffs per session) so repeated failed edits escalate once or halt instead of spinning.
-- [ ] Implement zero-cost heuristic router for `router/auto`.
-- [ ] Log per-request `role`, `model`, `prompt_tokens`, `completion_tokens`, `cached_tokens`, and `cost` locally with a CLI summary script and soft context-size alerts (`>32k` tokens).
+### Phase 2: Prompt Caching, Fallbacks & Telemetry (M2a Done; M2b Next)
+- [x] **M2a:** Embedded SQLite (WAL mode) with 5-table schema (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`/`profile_history`, `smoke_runs`), metadata-only logging, `cached_tokens` separation, request tags (`session_id`, `task_id`, `repo`, `mode`), pre-request `budget_state` enforcement (\$10 buffer halts `reasoning`/`plan`; \$15 halts all paid routes), and `ops-router spend` CLI.
+- [ ] **M2b:** Hash-based loop detection (last 3 tool calls/edit diffs per session) + zero-cost heuristic router for `router/auto`.
+- [ ] **M2c:** OpenRouter prompt-caching parameters + reliability-first fallback chains across **smoke-tested** high-weight coding models.
 
 ### Phase 3: Model Discovery & Update Pipeline
 - [ ] Build `sync_models.py` to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).

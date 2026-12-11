@@ -14,6 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
+from src import db
 from src.config import BASE_DIR, Settings
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -66,7 +67,9 @@ def cmd_init(
     settings = Settings(_env_file=env_file)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.usage_log_path.parent.mkdir(parents=True, exist_ok=True)
+    db.init_db(settings.db_path)
     print(f"Initialized data dir: {settings.data_dir}")
+    print(f"Initialized SQLite:   {settings.db_path}")
     print(f"Initialized log dir:  {settings.usage_log_path.parent}")
     return 0
 
@@ -157,6 +160,47 @@ def cmd_doctor(
     return 0 if all_ok else 1
 
 
+def cmd_spend(
+    repo_root: Path | None = None,
+    month: str | None = None,
+) -> int:
+    """Print monthly FinOps spend, token counts, and role/model breakdowns."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    summary = db.get_spend_summary(
+        settings.db_path,
+        month=month,
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
+    print(
+        f"Month: {summary['month']} | "
+        f"Spent: ${summary['spent_usd']:.4f} / ${summary['hard_cap_usd']:.2f} "
+        f"(soft alert: ${summary['soft_alert_usd']:.2f})"
+    )
+    print(
+        f"Requests: {summary['total_requests']} | "
+        f"Prompt: {summary['total_prompt_tokens']} | "
+        f"Cached: {summary['total_cached_tokens']} | "
+        f"Completion: {summary['total_completion_tokens']}"
+    )
+    if summary["by_role"]:
+        print("By role:")
+        for row in summary["by_role"]:
+            print(
+                f"  - {row['role']}: {row['requests']} reqs, "
+                f"${float(row['cost_usd']):.4f}, cached={row['cached_tokens']}"
+            )
+    if summary["by_model"]:
+        print("By model:")
+        for row in summary["by_model"]:
+            print(
+                f"  - {row['model']}: {row['requests']} reqs, "
+                f"${float(row['cost_usd']):.4f}, cached={row['cached_tokens']}"
+            )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -178,6 +222,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Opt-in check for OpenRouter API reachability",
     )
+
+    spend_p = sub.add_parser("spend", help="Show monthly FinOps spend and token telemetry")
+    spend_p.add_argument("--month", default=None, help="UTC month (YYYY-MM), defaults to current")
     return parser
 
 
@@ -190,6 +237,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_serve(host=args.host, port=args.port)
     if args.command == "doctor":
         return cmd_doctor(check_network=args.network, port=args.port)
+    if args.command == "spend":
+        return cmd_spend(month=args.month)
     return 1
 
 

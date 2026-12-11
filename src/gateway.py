@@ -6,14 +6,13 @@ import hmac
 import json
 import logging
 import time
-from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, AsyncIterator
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from src import db
 from src.config import ProfileConfig, Settings, load_profiles
 
 logger = logging.getLogger("ops-router-gateway")
@@ -22,10 +21,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 settings = Settings()
 profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
 
-app = FastAPI(title="ops-router Local AI Gateway", version="0.1.0")
+app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0")
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
+_ESCALATION_ROLES = {"router/reasoning", "router/plan"}
 
 
 def _verify_auth(authorization: str | None = Header(default=None)) -> None:
@@ -37,39 +37,23 @@ def _verify_auth(authorization: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=401, detail="Invalid gateway API key")
 
 
-def _current_month_spend_usd(log_path: Path | None = None) -> float:
-    """Sum logged USD spend for the current UTC month."""
-    target = log_path if log_path is not None else settings.usage_log_path
-    if not target.exists():
-        return 0.0
-    month_prefix = datetime.now(timezone.utc).strftime("%Y-%m")
-    total = 0.0
-    for line in target.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if str(entry.get("timestamp", "")).startswith(month_prefix):
-            total += float(entry.get("cost_usd", 0.0) or 0.0)
-    return round(total, 6)
-
-
-def _append_usage_log(record: dict[str, Any], log_path: Path | None = None) -> None:
-    """Append a single usage telemetry record as JSONL."""
-    target = log_path if log_path is not None else settings.usage_log_path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record) + "\n")
+def _current_month_spend_usd() -> float:
+    """Read current UTC month spend from embedded SQLite budget_state."""
+    return db.get_month_spend(
+        settings.db_path,
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
 
 
 def _normalize_params(payload: dict[str, Any], profile: ProfileConfig | None) -> dict[str, Any]:
     """Strip unsupported request parameters using static per-profile allow/deny lists."""
-    if profile is None:
-        return payload
-
     cleaned = dict(payload)
+    cleaned.pop("metadata", None)  # Local attribution only; never forward upstream
+
+    if profile is None:
+        return cleaned
+
     if profile.allow_params:
         allowed = (
             set(profile.allow_params) | _REQUIRED_PAYLOAD_KEYS | {"models", "provider", "plugins"}
@@ -96,26 +80,21 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
         is_paid = profile.paid
         payload["model"] = profile.model
 
-        # Enforce max_tokens ceiling
         req_max = payload.get("max_tokens")
         if req_max is None or int(req_max) > profile.max_tokens:
             payload["max_tokens"] = profile.max_tokens
 
-        # Apply fallback models if configured
         if profile.fallbacks:
             payload["models"] = [profile.model, *profile.fallbacks]
 
-        # Apply provider routing preferences
         if profile.provider:
             payload.setdefault("provider", profile.provider)
 
-        # Apply auto-router allowed_models filter when present
         if profile.allowed_models:
             existing_plugins = list(payload.get("plugins") or [])
             existing_plugins.append({"id": "auto-router", "allowed_models": profile.allowed_models})
             payload["plugins"] = existing_plugins
     else:
-        # Direct passthrough model: still enforce a sane default max_tokens ceiling
         is_paid = not requested_model.endswith(":free") and requested_model != "openrouter/free"
         if payload.get("max_tokens") is None:
             payload["max_tokens"] = 4096
@@ -126,6 +105,17 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
         payload["stream_options"] = stream_opts
 
     return payload, requested_model, is_paid
+
+
+def _extract_tags(request: Request, body: dict[str, Any]) -> dict[str, str | None]:
+    """Extract FinOps attribution tags from headers or optional payload metadata."""
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    return {
+        "session_id": request.headers.get("x-ops-session-id") or meta.get("session_id"),
+        "task_id": request.headers.get("x-ops-task-id") or meta.get("task_id"),
+        "repo": request.headers.get("x-ops-repo") or meta.get("repo"),
+        "mode": request.headers.get("x-ops-mode") or meta.get("mode"),
+    }
 
 
 def _openrouter_headers() -> dict[str, str]:
@@ -147,11 +137,30 @@ def _upstream_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=120.0, transport=app.state.upstream_transport)
 
 
-def _record_usage(requested_model: str, actual_model: str, usage: dict[str, Any] | None) -> None:
-    """Log token counts, cost, and context-size warnings."""
+def _extract_cached_tokens(usage: dict[str, Any]) -> int:
+    """Extract cached_tokens separately for cache-aware FinOps accounting."""
+    details = usage.get("prompt_tokens_details")
+    if isinstance(details, dict) and details.get("cached_tokens") is not None:
+        return int(details["cached_tokens"] or 0)
+    return int(usage.get("cached_tokens", 0) or 0)
+
+
+def _record_usage(
+    *,
+    requested_model: str,
+    primary_model: str,
+    actual_model: str,
+    provider: str | None,
+    usage: dict[str, Any] | None,
+    latency_ms: int,
+    status: int,
+    tags: dict[str, str | None],
+) -> None:
+    """Persist metadata-only FinOps telemetry in SQLite."""
     usage = usage or {}
     prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
     completion_tokens = int(usage.get("completion_tokens", 0) or 0)
+    cached_tokens = _extract_cached_tokens(usage)
     cost_usd = float(usage.get("cost", 0.0) or 0.0)
 
     if prompt_tokens > 32000:
@@ -161,15 +170,29 @@ def _record_usage(requested_model: str, actual_model: str, usage: dict[str, Any]
             requested_model,
         )
 
-    _append_usage_log(
-        {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "profile": requested_model,
-            "model": actual_model,
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
-            "cost_usd": cost_usd,
-        }
+    resolved_provider = provider or (
+        actual_model.split("/", 1)[0] if "/" in actual_model else "openrouter"
+    )
+    fallback_used = actual_model != primary_model
+
+    db.record_request(
+        settings.db_path,
+        role=requested_model,
+        model=actual_model,
+        provider=resolved_provider,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        cached_tokens=cached_tokens,
+        cost_usd=cost_usd,
+        latency_ms=latency_ms,
+        status=status,
+        fallback_used=fallback_used,
+        session_id=tags.get("session_id"),
+        task_id=tags.get("task_id"),
+        repo=tags.get("repo"),
+        mode=tags.get("mode"),
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
     )
 
 
@@ -195,7 +218,7 @@ def list_models() -> dict[str, Any]:
             "id": name,
             "object": "model",
             "created": now,
-            "owned_by": "ops-router-router",
+            "owned_by": "ops-router",
             "description": cfg.description,
         }
         for name, cfg in profiles.items()
@@ -207,6 +230,7 @@ def list_models() -> dict[str, Any]:
 async def chat_completions(request: Request) -> Any:
     """Proxy chat completions (streaming & non-streaming) to OpenRouter."""
     body = await request.json()
+    tags = _extract_tags(request, body)
     payload, requested_model, is_paid = _resolve_payload(body)
 
     spend = _current_month_spend_usd()
@@ -224,38 +248,93 @@ async def chat_completions(request: Request) -> Any:
             spend,
             settings.monthly_cap_usd,
         )
+        if requested_model in _ESCALATION_ROLES:
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    f"Soft alert buffer reached (${spend:.2f} / ${settings.monthly_cap_usd:.2f}): "
+                    "halting reasoning/plan escalations to preserve buffer."
+                ),
+            )
 
     url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
     headers = _openrouter_headers()
+    started = time.monotonic()
 
     if not payload.get("stream"):
         async with _upstream_client() as client:
             resp = await client.post(url, headers=headers, json=payload)
+        latency_ms = int((time.monotonic() - started) * 1000)
         if resp.status_code >= 400:
+            _record_usage(
+                requested_model=requested_model,
+                primary_model=payload["model"],
+                actual_model=payload["model"],
+                provider=None,
+                usage=None,
+                latency_ms=latency_ms,
+                status=resp.status_code,
+                tags=tags,
+            )
             return JSONResponse(status_code=resp.status_code, content=resp.json())
         data = resp.json()
-        _record_usage(requested_model, data.get("model", payload["model"]), data.get("usage"))
+        _record_usage(
+            requested_model=requested_model,
+            primary_model=payload["model"],
+            actual_model=data.get("model", payload["model"]),
+            provider=data.get("provider"),
+            usage=data.get("usage"),
+            latency_ms=latency_ms,
+            status=resp.status_code,
+            tags=tags,
+        )
         return JSONResponse(status_code=resp.status_code, content=data)
 
     async def stream_openrouter() -> AsyncIterator[bytes]:
         actual_model = payload["model"]
+        actual_provider: str | None = None
         final_usage: dict[str, Any] | None = None
+        status_code = 200
         async with _upstream_client() as client:
             async with client.stream("POST", url, headers=headers, json=payload) as resp:
+                status_code = resp.status_code
                 if resp.status_code >= 400:
                     err_bytes = await resp.aread()
                     yield err_bytes
+                    latency_ms = int((time.monotonic() - started) * 1000)
+                    _record_usage(
+                        requested_model=requested_model,
+                        primary_model=payload["model"],
+                        actual_model=actual_model,
+                        provider=None,
+                        usage=None,
+                        latency_ms=latency_ms,
+                        status=status_code,
+                        tags=tags,
+                    )
                     return
                 async for line in resp.aiter_lines():
                     if line.startswith("data: ") and line != "data: [DONE]":
                         try:
                             chunk = json.loads(line[6:])
                             actual_model = chunk.get("model", actual_model)
+                            if chunk.get("provider"):
+                                actual_provider = str(chunk["provider"])
                             if chunk.get("usage"):
                                 final_usage = chunk["usage"]
                         except json.JSONDecodeError:
                             pass
                     yield (line + "\n").encode("utf-8")
-        _record_usage(requested_model, actual_model, final_usage)
+        latency_ms = int((time.monotonic() - started) * 1000)
+        _record_usage(
+            requested_model=requested_model,
+            primary_model=payload["model"],
+            actual_model=actual_model,
+            provider=actual_provider,
+            usage=final_usage,
+            latency_ms=latency_ms,
+            status=status_code,
+            tags=tags,
+        )
 
     return StreamingResponse(stream_openrouter(), media_type="text/event-stream")

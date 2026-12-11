@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src import cli
+from src import cli, db
 
 
 def test_serve_refuses_non_loopback_host(capsys: pytest.CaptureFixture[str]) -> None:
@@ -56,3 +56,28 @@ def test_doctor_runs_offline_and_reports_checks(
     assert "[PASS] env_file_present" in out
     assert "[PASS] port_4000_free" in out
     assert "openrouter_reachable" not in out
+
+
+def test_spend_cli_outputs_sqlite_summary(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    db_file = tmp_path / "gateway.db"
+    db.record_request(
+        db_file,
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        prompt_tokens=200,
+        completion_tokens=50,
+        cached_tokens=150,
+        cost_usd=0.0025,
+    )
+    orig_settings = cli.Settings
+    monkeypatch.setattr(cli, "Settings", lambda _env_file=None: orig_settings(db_path=db_file))
+    rc = cli.cmd_spend(repo_root=tmp_path)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Spent: $0.0025 / $15.00" in out
+    assert "Cached: 150" in out
+    assert "router/coding" in out
