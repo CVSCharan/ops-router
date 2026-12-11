@@ -189,6 +189,16 @@
         </div>
       </div>
       <div class="card">
+        <div class="row-between">
+          <h3>OpenRouter Billing Ledger &amp; Telegram Alerts</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="liveBalanceBtn" class="secondary" type="button">Sync OpenRouter Balance</button>
+            <button id="testTelegramBtn" class="secondary" type="button">Send Test Telegram Alert</button>
+          </div>
+        </div>
+        <div id="liveBalanceStatus" class="stat-label" style="margin-top:8px;">Click "Sync OpenRouter Balance" to reconcile with OpenRouter /api/v1/key.</div>
+      </div>
+      <div class="card">
         <h3>Spend by Role</h3>
         <table id="roleTable"><thead><tr><th>Role</th><th>Reqs</th><th>Cost (USD)</th><th>Cached</th></tr></thead><tbody></tbody></table>
       </div>
@@ -580,6 +590,34 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         }
       } finally {
         btn.textContent = "Load Free Models";
+      }
+    });
+
+    document.getElementById("liveBalanceBtn").addEventListener("click", async () => {
+      const el = document.getElementById("liveBalanceStatus");
+      el.textContent = "Checking OpenRouter /api/v1/key...";
+      try {
+        const r = await fetch("/api/spend?live=true", { headers: authHeaders() });
+        if (!r.ok) { el.textContent = `Error ${r.status}`; return; }
+        const d = await r.json();
+        const k = d.openrouter_key;
+        el.textContent = k
+          ? `OpenRouter Live: total=$${k.usage ?? 0} | monthly=$${k.usage_monthly ?? 0} | limit=$${k.limit ?? "none"} | remaining=$${k.limit_remaining ?? "n/a"}`
+          : "OpenRouter key info unavailable (check OPENROUTER_API_KEY).";
+      } catch (err) {
+        el.textContent = "Lookup failed: " + err.message;
+      }
+    });
+
+    document.getElementById("testTelegramBtn").addEventListener("click", async () => {
+      const el = document.getElementById("liveBalanceStatus");
+      el.textContent = "Sending test Telegram alert...";
+      try {
+        const r = await fetch("/api/actions/test-telegram", { method: "POST", headers: authHeaders() });
+        const d = await r.json();
+        el.textContent = d.ok ? "Telegram test alert sent!" : `Telegram not sent: ${d.detail}`;
+      } catch (err) {
+        el.textContent = "Telegram error: " + err.message;
       }
     });
 

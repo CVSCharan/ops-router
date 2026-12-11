@@ -73,6 +73,12 @@ CREATE TABLE IF NOT EXISTS smoke_runs (
     reasoning_ok INTEGER NOT NULL DEFAULT 0,
     passed INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS alert_events (
+    alert_key TEXT PRIMARY KEY,
+    timestamp TEXT NOT NULL,
+    message TEXT NOT NULL
+);
 """
 
 
@@ -86,6 +92,7 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000;")
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
@@ -467,3 +474,18 @@ def get_model_outcome_stats(db_path: Path, role: str) -> dict[str, dict[str, flo
             if mid in stats:
                 stats[mid]["loops"] = float(row["loops"] or 0)
     return stats
+
+
+def record_alert_once(db_path: Path, alert_key: str, message: str) -> bool:
+    """Record an alert key if not already sent; return True only on first occurrence."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        cur = conn.execute(
+            """
+            INSERT OR IGNORE INTO alert_events (alert_key, timestamp, message)
+            VALUES (?, ?, ?)
+            """,
+            (alert_key, now_iso, message),
+        )
+        return cur.rowcount == 1

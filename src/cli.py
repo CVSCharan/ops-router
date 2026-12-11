@@ -14,7 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import bandit, db, service, smoke_test, sync_models, update
+from src import alerts, bandit, db, service, smoke_test, sync_models, update
 from src.config import BASE_DIR, Settings, load_profiles
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -163,6 +163,7 @@ def cmd_doctor(
 def cmd_spend(
     repo_root: Path | None = None,
     month: str | None = None,
+    live: bool = False,
 ) -> int:
     """Print monthly FinOps spend, token counts, and role/model breakdowns."""
     root = repo_root if repo_root is not None else BASE_DIR
@@ -184,6 +185,17 @@ def cmd_spend(
         f"Cached: {summary['total_cached_tokens']} | "
         f"Completion: {summary['total_completion_tokens']}"
     )
+    if live:
+        key_info = alerts.fetch_openrouter_key_info(settings)
+        if key_info:
+            print(
+                f"OpenRouter Live Key: usage=${key_info.get('usage')} | "
+                f"monthly=${key_info.get('usage_monthly')} | "
+                f"limit=${key_info.get('limit')} | "
+                f"remaining=${key_info.get('limit_remaining')}"
+            )
+        else:
+            print("OpenRouter Live Key: unavailable (check key or network)")
     if summary["by_role"]:
         print("By role:")
         for row in summary["by_role"]:
@@ -304,6 +316,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     spend_p = sub.add_parser("spend", help="Show monthly FinOps spend and token telemetry")
     spend_p.add_argument("--month", default=None, help="UTC month (YYYY-MM), defaults to current")
+    spend_p.add_argument(
+        "--live",
+        action="store_true",
+        help="Also query OpenRouter /api/v1/key for live billed balance",
+    )
 
     sync_p = sub.add_parser("sync-models", help="Discover OpenRouter model updates and diffs")
     sync_p.add_argument(
@@ -347,7 +364,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "doctor":
         return cmd_doctor(check_network=args.network, port=args.port)
     if args.command == "spend":
-        return cmd_spend(month=args.month)
+        return cmd_spend(month=args.month, live=args.live)
     if args.command == "sync-models":
         return cmd_sync_models(apply=args.apply)
     if args.command == "smoke-test":

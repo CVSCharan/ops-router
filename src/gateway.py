@@ -15,7 +15,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from src import bandit, db, smoke_test, sync_models
+from src import alerts, bandit, db, smoke_test, sync_models
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -309,14 +309,31 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/spend", dependencies=[Depends(_verify_auth)])
-def api_spend(month: str | None = None) -> dict[str, Any]:
-    """Return FinOps spend summary from SQLite for the local Web UI."""
-    return db.get_spend_summary(
+def api_spend(month: str | None = None, live: bool = False) -> dict[str, Any]:
+    """Return FinOps spend summary from SQLite and optional live OpenRouter balance."""
+    summary = db.get_spend_summary(
         settings.db_path,
         month=month,
         soft_alert_usd=settings.soft_alert_usd,
         hard_cap_usd=settings.monthly_cap_usd,
     )
+    if live:
+        summary["openrouter_key"] = alerts.fetch_openrouter_key_info(
+            settings,
+            transport=app.state.sync_transport,
+        )
+    return summary
+
+
+@app.post("/api/actions/test-telegram", dependencies=[Depends(_verify_auth)])
+def api_test_telegram() -> dict[str, Any]:
+    """Send a one-way test alert via configured Telegram bot."""
+    ok, detail = alerts.send_telegram_message(
+        settings,
+        "OPS Router test alert: Telegram billing & loop notifications are active.",
+        transport=app.state.sync_transport,
+    )
+    return {"ok": ok, "detail": detail}
 
 
 @app.get("/api/events", dependencies=[Depends(_verify_auth)])
@@ -487,6 +504,15 @@ async def chat_completions(request: Request) -> Any:
                     role=current_role,
                     model=current_role,
                 )
+                await alerts.send_telegram_alert_once(
+                    settings,
+                    alert_key=f"loop:{session_key}:{repeat_hash}",
+                    text=(
+                        f"OPS Router Loop Halt: session={session_key}, "
+                        f"role={current_role}, hash={repeat_hash}"
+                    ),
+                    transport=app.state.upstream_transport,
+                )
                 raise HTTPException(
                     status_code=429,
                     detail=(
@@ -507,6 +533,15 @@ async def chat_completions(request: Request) -> Any:
         )
 
     if is_paid and spend >= settings.monthly_cap_usd:
+        await alerts.send_telegram_alert_once(
+            settings,
+            alert_key=f"hard_cap:{db.current_utc_month()}",
+            text=(
+                f"OPS Router Hard Cap Reached: ${spend:.2f} / "
+                f"${settings.monthly_cap_usd:.2f}. Paid routes blocked."
+            ),
+            transport=app.state.upstream_transport,
+        )
         raise HTTPException(
             status_code=429,
             detail=(
@@ -519,6 +554,16 @@ async def chat_completions(request: Request) -> Any:
             "Soft spend alert: $%.2f / $%.2f reached this month.",
             spend,
             settings.monthly_cap_usd,
+        )
+        await alerts.send_telegram_alert_once(
+            settings,
+            alert_key=f"soft_alert:{db.current_utc_month()}",
+            text=(
+                f"OPS Router Soft Alert: ${spend:.2f} / "
+                f"${settings.monthly_cap_usd:.2f} reached. "
+                "reasoning/plan escalations halted."
+            ),
+            transport=app.state.upstream_transport,
         )
         if requested_model in _ESCALATION_ROLES:
             raise HTTPException(
@@ -574,32 +619,42 @@ async def chat_completions(request: Request) -> Any:
         actual_provider: str | None = None
         final_usage: dict[str, Any] | None = None
         status_code = 200
-        async with _upstream_client() as client:
-            target_payload = payload
-            async with client.stream("POST", url, headers=headers, json=target_payload) as resp:
-                if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
-                    await resp.aread()
-                    target_payload = {**payload, "model": fallbacks[0]}
-                    actual_model = fallbacks[0]
-                    async with client.stream(
-                        "POST", url, headers=headers, json=target_payload
-                    ) as fb_resp:
-                        status_code = fb_resp.status_code
-                        if fb_resp.status_code >= 400:
-                            err_bytes = await fb_resp.aread()
+        recorded = False
+        try:
+            async with _upstream_client() as client:
+                target_payload = payload
+                async with client.stream("POST", url, headers=headers, json=target_payload) as resp:
+                    if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
+                        await resp.aread()
+                        target_payload = {**payload, "model": fallbacks[0]}
+                        actual_model = fallbacks[0]
+                        async with client.stream(
+                            "POST", url, headers=headers, json=target_payload
+                        ) as fb_resp:
+                            status_code = fb_resp.status_code
+                            if fb_resp.status_code >= 400:
+                                err_bytes = await fb_resp.aread()
+                                yield err_bytes
+                                return
+                            async for line in fb_resp.aiter_lines():
+                                if line.startswith("data: ") and line != "data: [DONE]":
+                                    try:
+                                        chunk = json.loads(line[6:])
+                                        actual_model = chunk.get("model", actual_model)
+                                        if chunk.get("provider"):
+                                            actual_provider = str(chunk["provider"])
+                                        if chunk.get("usage"):
+                                            final_usage = chunk["usage"]
+                                    except json.JSONDecodeError:
+                                        pass
+                                yield (line + "\n").encode("utf-8")
+                    else:
+                        status_code = resp.status_code
+                        if resp.status_code >= 400:
+                            err_bytes = await resp.aread()
                             yield err_bytes
-                            _record_usage(
-                                requested_model=requested_model,
-                                primary_model=payload["model"],
-                                actual_model=actual_model,
-                                provider=None,
-                                usage=None,
-                                latency_ms=int((time.monotonic() - started) * 1000),
-                                status=status_code,
-                                tags=tags,
-                            )
                             return
-                        async for line in fb_resp.aiter_lines():
+                        async for line in resp.aiter_lines():
                             if line.startswith("data: ") and line != "data: [DONE]":
                                 try:
                                     chunk = json.loads(line[6:])
@@ -611,45 +666,29 @@ async def chat_completions(request: Request) -> Any:
                                 except json.JSONDecodeError:
                                     pass
                             yield (line + "\n").encode("utf-8")
-                else:
-                    status_code = resp.status_code
-                    if resp.status_code >= 400:
-                        err_bytes = await resp.aread()
-                        yield err_bytes
-                        _record_usage(
-                            requested_model=requested_model,
-                            primary_model=payload["model"],
-                            actual_model=actual_model,
-                            provider=None,
-                            usage=None,
-                            latency_ms=int((time.monotonic() - started) * 1000),
-                            status=status_code,
-                            tags=tags,
-                        )
-                        return
-                    async for line in resp.aiter_lines():
-                        if line.startswith("data: ") and line != "data: [DONE]":
-                            try:
-                                chunk = json.loads(line[6:])
-                                actual_model = chunk.get("model", actual_model)
-                                if chunk.get("provider"):
-                                    actual_provider = str(chunk["provider"])
-                                if chunk.get("usage"):
-                                    final_usage = chunk["usage"]
-                            except json.JSONDecodeError:
-                                pass
-                        yield (line + "\n").encode("utf-8")
-        latency_ms = int((time.monotonic() - started) * 1000)
-        _record_usage(
-            requested_model=requested_model,
-            primary_model=payload["model"],
-            actual_model=actual_model,
-            provider=actual_provider,
-            usage=final_usage,
-            latency_ms=latency_ms,
-            status=status_code,
-            tags=tags,
-        )
+            recorded = True
+            _record_usage(
+                requested_model=requested_model,
+                primary_model=payload["model"],
+                actual_model=actual_model,
+                provider=actual_provider,
+                usage=final_usage,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                status=status_code,
+                tags=tags,
+            )
+        finally:
+            if not recorded:
+                _record_usage(
+                    requested_model=requested_model,
+                    primary_model=payload["model"],
+                    actual_model=actual_model,
+                    provider=actual_provider,
+                    usage=final_usage,
+                    latency_ms=int((time.monotonic() - started) * 1000),
+                    status=499 if status_code == 200 else status_code,
+                    tags=tags,
+                )
 
     resp_headers: dict[str, str] = {"X-Request-Id": req_id}
     if loop_action_header:

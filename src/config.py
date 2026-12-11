@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
     openrouter_app_name: str = "ops-router-gateway"
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
     profiles_path: Path = DEFAULT_PROFILES_PATH
     data_dir: Path = Field(default_factory=default_data_dir)
     db_path: Path = Field(default_factory=default_db_path)

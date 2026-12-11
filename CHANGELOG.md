@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - `GET /api/free-models` endpoint + Web UI **Free Models (\$0 Chat Only)** selector & table, with strict HTTP `400` block on agentic `tools` workflows using `:free` models.
+- Live OpenRouter `/api/v1/key` billing reconciliation (`ops-router spend --live`, `GET /api/spend?live=true`, Web UI **Sync OpenRouter Balance** button).
+- One-way deduplicated Telegram alerts (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`, `alert_events` table, `POST /api/actions/test-telegram`) for \$10 soft alert, \$15 hard cap, and loop halts.
+- SQLite `PRAGMA busy_timeout=5000` and `try/finally` SSE stream telemetry recording on client disconnects.
 
 ### Maintenance Chores
 - **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.
