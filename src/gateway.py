@@ -943,6 +943,120 @@ def api_delete_chat(session_id: str) -> dict[str, Any]:
     return {"deleted": True, "id": session_id}
 
 
+@app.post("/api/chat/optimize-prompt", dependencies=[Depends(_verify_auth)])
+async def api_optimize_prompt(request: Request) -> dict[str, Any]:
+    """Optimize a draft prompt using a $0 free model and return structured confirmation data."""
+    body = await request.json()
+    raw_draft = str(body.get("draft") or "").strip()
+    if not raw_draft:
+        raise HTTPException(status_code=400, detail="Draft prompt cannot be empty")
+
+    draft = (
+        secret_guard.redact_text(raw_draft)[0] if settings.redact_outbound_secrets else raw_draft
+    )
+    target_model = str(body.get("target_model") or "router/coding").strip()
+    attached_labels = [
+        str(lbl).strip() for lbl in (body.get("attached_labels") or []) if str(lbl).strip()
+    ][:12]
+    user_answers = body.get("user_answers")
+    answers_block = ""
+    if isinstance(user_answers, list) and user_answers:
+        pairs = [
+            (
+                f"- Q: {str(item.get('question', '')).strip()} "
+                f"-> A: {str(item.get('answer', '')).strip()}"
+            )
+            for item in user_answers
+            if isinstance(item, dict) and str(item.get("answer", "")).strip()
+        ]
+        if pairs:
+            answers_block = "\n\nUser clarifications:\n" + "\n".join(pairs)
+
+    sys_prompt = (
+        "You are a concise AI Engineering Prompt Optimizer. Rewrite the user's draft into a "
+        "crisp, unambiguous, token-efficient prompt for an AI coding assistant. Preserve exact "
+        "intent without bloat. Return ONLY valid JSON with keys: "
+        '"optimized_prompt" (string), '
+        '"clarifying_questions" (array of 0-3 short strings if critical info is missing, else []), '
+        '"rationale" (1 short sentence explaining what improved).'
+    )
+    ctx_note = f"\nAttached context labels: {', '.join(attached_labels)}" if attached_labels else ""
+    user_prompt = (
+        f"Target model/profile: {target_model}{ctx_note}\n\nDraft prompt:\n{draft}{answers_block}"
+    )
+
+    or_key = settings.openrouter_api_key.strip()
+    has_or = bool(or_key and not or_key.startswith("sk-or-v1-replace"))
+    ollama_base = settings.ollama_base_url.strip().rstrip("/")
+
+    if has_or:
+        snap = master_brain.get_master_brain_snapshot(settings)
+        model_id = harness_opt.pick_free_optimizer_model(snap)
+        url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {or_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": settings.openrouter_site_url,
+            "X-Title": settings.openrouter_app_name,
+        }
+    elif ollama_base:
+        model_id = settings.ollama_fallback_model.strip() or "qwen2.5-coder:7b"
+        url = f"{ollama_base}/chat/completions"
+        headers = {"Content-Type": "application/json"}
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Configure OPENROUTER_API_KEY (or OLLAMA_BASE_URL) to optimize prompts.",
+        )
+
+    started = time.monotonic()
+    payload = {
+        "model": model_id,
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "max_tokens": 900,
+        "temperature": 0.2,
+        "stream": False,
+    }
+    async with _upstream_client() as client:
+        resp = await client.post(url, headers=headers, json=payload)
+
+    latency_ms = int((time.monotonic() - started) * 1000)
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=resp.status_code, detail=_safe_json_error(resp))
+
+    data = resp.json()
+    choices = data.get("choices") or []
+    raw_content = ""
+    if choices and isinstance(choices[0], dict):
+        raw_content = str((choices[0].get("message") or {}).get("content") or "")
+
+    parsed = harness_opt.parse_optimizer_response(raw_content, draft)
+    actual_model = str(data.get("model") or model_id)
+    _record_usage(
+        requested_model="router/free",
+        primary_model=model_id,
+        actual_model=actual_model,
+        provider=data.get("provider") or ("ollama-local" if not has_or else None),
+        usage={"prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0},
+        latency_ms=latency_ms,
+        status=resp.status_code,
+        tags={"session_id": "prompt-optimizer", "task_id": None, "repo": None, "mode": "optimize"},
+        generation_id=data.get("id"),
+    )
+    opt_text = parsed["optimized_prompt"]
+    return {
+        "optimized_prompt": opt_text,
+        "clarifying_questions": parsed["clarifying_questions"],
+        "rationale": parsed["rationale"],
+        "model_used": actual_model,
+        "est_tokens_before": max(1, (len(draft) + 3) // 4),
+        "est_tokens_after": max(1, (len(opt_text) + 3) // 4),
+    }
+
+
 @app.get("/api/master-brain", dependencies=[Depends(_verify_auth)])
 def api_get_master_brain() -> dict[str, Any]:
     """Return cached Master Brain categorized catalog, auto-populating once if empty."""

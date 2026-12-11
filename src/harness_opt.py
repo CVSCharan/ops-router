@@ -2,11 +2,46 @@
 
 from __future__ import annotations
 
+import json
+import re
 import time
 from typing import Any
 
 _HEAD_CHARS = 700
 _TAIL_CHARS = 700
+_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+
+
+def pick_free_optimizer_model(snapshot: dict[str, Any]) -> str:
+    """Select the highest-ranked $0 free model from Master Brain, defaulting to openrouter/free."""
+    free_top = ((snapshot.get("categories") or {}).get("free") or {}).get("top") or []
+    for item in free_top:
+        if isinstance(item, dict) and item.get("id") and item.get("is_free", True):
+            return str(item["id"])
+    return "openrouter/free"
+
+
+def parse_optimizer_response(raw_text: str, fallback_draft: str) -> dict[str, Any]:
+    """Parse structured JSON from the free optimizer model with graceful plain-text fallback."""
+    cleaned = _FENCE_RE.sub("", raw_text.strip()).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict) and isinstance(parsed.get("optimized_prompt"), str):
+            questions = parsed.get("clarifying_questions") or []
+            clean_q = [str(q).strip() for q in questions if str(q).strip()][:3]
+            return {
+                "optimized_prompt": parsed["optimized_prompt"].strip() or fallback_draft,
+                "clarifying_questions": clean_q,
+                "rationale": str(parsed.get("rationale") or "").strip(),
+            }
+    except (json.JSONDecodeError, TypeError, ValueError):
+        pass
+
+    return {
+        "optimized_prompt": cleaned or fallback_draft,
+        "clarifying_questions": [],
+        "rationale": "",
+    }
 
 
 class ModelCooldownTracker:

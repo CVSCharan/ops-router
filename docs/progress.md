@@ -100,7 +100,7 @@
 ### Phase 13: Settings, Model Intelligence & Harness Optimization (M13 Done)
 - [x] **M13a (Settings Dialog & API):** Added `GET/PUT /api/settings` and 4-tab `SettingsDialog.tsx` (`⌘,`) for currency, FX rate, budget/retention limits, guardrails, and write-only masked keys (`tests/test_settings_api.py`, **73 passed**).
 - [x] **M13b (Model Details & Comparison):** Enriched `src/master_brain.py` with `description`, `created`, `max_completion_tokens`, `tokenizer`, `cache_read` pricing, and `local_telemetry`; added `ModelDetailDialog.tsx` (`Eye`) and `ModelCompareDialog.tsx` (2–4 models, **74 passed**) + `vitest` suite (`5 passed`).
-- [x] **M13c (Harness Optimization & Resilience):** Added `src/harness_opt.py` (`stabilize_cache_prefix`, `compact_stale_tool_messages`, `ModelCooldownTracker`), multi-turn utility cascade in `src/router.py`, Pre-Flight Cost & Value Hint in `ChatView.tsx`, and optional `$0` Ollama / LM Studio fallback (`OLLAMA_BASE_URL`) for `router/fast` & `router/autocomplete` (**80 passed** in `pytest`).
+- [x] **M13c (Harness Optimization & Resilience):** Added `src/harness_opt.py` (`stabilize_cache_prefix`, `compact_stale_tool_messages`, `ModelCooldownTracker`), multi-turn utility cascade in `src/router.py`, Pre-Flight Cost & Value Hint in `ChatView.tsx`, optional `$0` Ollama / LM Studio fallback (`OLLAMA_BASE_URL`) for `router/fast` & `router/autocomplete`, and **`$0` Free-Model Prompt Optimizer** (`POST /api/chat/optimize-prompt` + `PromptOptimizeDialog.tsx` review/clarify/confirm flow, **81 passed** in `pytest`, **6 passed** in `vitest`).
 
 ---
 

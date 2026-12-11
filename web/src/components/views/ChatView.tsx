@@ -18,10 +18,12 @@ import {
   Square,
   Trash2,
   User,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { OrpLogo } from "@/components/OrpLogo";
+import { PromptOptimizeDialog } from "@/components/PromptOptimizeDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -301,6 +303,8 @@ export function ChatView({
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
+  const [optimizeOpen, setOptimizeOpen] = useState(false);
+  const attachedLabels = useMemo(() => attachedCtx.map((c) => c.label), [attachedCtx]);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
@@ -1399,13 +1403,30 @@ export function ChatView({
               Stop
             </Button>
           ) : (
-            <Button
-              onClick={() => sendMessage()}
-              disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
-            >
-              <Send className="h-4 w-4" />
-              Send
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Optimize prompt with free model"
+                    onClick={() => setOptimizeOpen(true)}
+                    disabled={!apiKey || !prompt.trim()}
+                    className="h-9 w-9 shrink-0"
+                  >
+                    <Wand2 className="h-4 w-4 text-emerald-500" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Optimize prompt ($0 free model) &amp; review before sending</TooltipContent>
+              </Tooltip>
+              <Button
+                onClick={() => sendMessage()}
+                disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
+              >
+                <Send className="h-4 w-4" />
+                Send
+              </Button>
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[10px] text-muted-foreground">
@@ -1679,6 +1700,20 @@ export function ChatView({
           </div>
         </DialogContent>
       </Dialog>
+
+      <PromptOptimizeDialog
+        open={optimizeOpen}
+        onOpenChange={setOptimizeOpen}
+        apiKey={apiKey}
+        draft={prompt}
+        targetModel={activeModel}
+        attachedLabels={attachedLabels}
+        onApply={(optimized) => setPrompt(optimized)}
+        onConfirmSend={(optimized) => {
+          setPrompt("");
+          void sendMessage(optimized);
+        }}
+      />
     </div>
   );
 }
