@@ -126,7 +126,7 @@ export function ProfilesView({
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>4-Case Smoke-Test Promotion Gate</CardTitle>
             <CardDescription>
               Validate tool_call, diff_edit, json_mode, and reasoning before promoting any model.

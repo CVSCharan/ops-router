@@ -96,7 +96,7 @@ export function ConnectGuide() {
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="space-y-1.5">
           <CardTitle>How to Connect Any Client</CardTitle>
           <CardDescription>
             Every IDE, CLI harness, and SDK shares your local $15/mo budget cap and Loop Guard.

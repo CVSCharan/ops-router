@@ -220,9 +220,9 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
 
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>OpenRouter Billing Ledger & Telegram Alerts</CardTitle>
-            <CardDescription className="mt-1 font-mono">{liveStatus}</CardDescription>
+            <CardDescription className="font-mono">{liveStatus}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -376,7 +376,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
       </div>
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>Request Spend Ledger (1–2 Month Live Data)</CardTitle>
             <CardDescription>
               Penny-accurate per-call tokens, OpenRouter generation IDs, export, and retention cleanup.

@@ -99,7 +99,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
       />
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>Categorized Model Catalog</CardTitle>
             <CardDescription>
               Filter live OpenRouter models by capability category, currency, or slug.

@@ -18,7 +18,7 @@ export function PageHeader({ title, description, icon, badge, actions }: PageHea
             {icon}
           </div>
         )}
-        <div className="space-y-0.5">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
             {badge && (
