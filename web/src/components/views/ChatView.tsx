@@ -200,8 +200,8 @@ export function ChatView({
   }
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] gap-3">
-      <Card className="hidden w-60 shrink-0 flex-col p-2.5 lg:flex">
+    <div className="flex flex-1 min-h-0 gap-3">
+      <Card className="hidden w-60 shrink-0 flex-col p-2.5 lg:flex min-h-0">
         <div className="mb-2 flex items-center justify-between px-1">
           <span className="text-xs font-semibold">Saved Chats</span>
           <Badge variant="outline" className="font-mono text-[10px]">
@@ -292,10 +292,10 @@ export function ChatView({
         </div>
       </Card>
 
-      <div className="flex flex-1 flex-col gap-3 min-w-0">
-      <Card className="flex flex-wrap items-center gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-3 min-w-0 min-h-0">
+      <Card className="flex shrink-0 flex-wrap items-center gap-2 p-2.5 sm:p-3">
         <Select value={model} onValueChange={setModel}>
-          <SelectTrigger className="w-60">
+          <SelectTrigger className="w-full sm:w-56">
             <SelectValue placeholder="Select routing profile" />
           </SelectTrigger>
           <SelectContent>
@@ -351,7 +351,7 @@ export function ChatView({
         />
 
         <Select value={taskId} onValueChange={setTaskId}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full sm:w-36">
             <SelectValue placeholder="Bind Task" />
           </SelectTrigger>
           <SelectContent>
@@ -377,7 +377,7 @@ export function ChatView({
         </Button>
       </Card>
 
-      <Card ref={scrollRef} className="flex-1 overflow-y-auto p-4">
+      <Card ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-6 py-8 text-center">
             <div className="space-y-2 max-w-md">

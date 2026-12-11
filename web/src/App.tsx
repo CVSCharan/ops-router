@@ -57,7 +57,9 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
 
 export default function App() {
   const [tab, setTab] = useState<TabId>("chat");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true,
+  );
   const [cmdOpen, setCmdOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("orp_theme") !== "light");
   const [apiKey, setApiKey] = useState(() => getStoredKey());
@@ -159,11 +161,18 @@ export default function App() {
   const unreadCount = parallel.notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       <Toaster richColors position="bottom-right" />
 
       {sidebarOpen && (
-        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card/60">
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {sidebarOpen && (
+        <aside className="fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-border bg-card md:static md:z-auto md:bg-card/60">
           <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Terminal className="h-4 w-4" />
@@ -183,7 +192,10 @@ export default function App() {
                   key={item.id}
                   variant={active ? "secondary" : "ghost"}
                   size="sm"
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setTab(item.id);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
+                  }}
                   className={
                     active
                       ? "w-full justify-start gap-2.5 text-xs font-medium"
@@ -220,9 +232,9 @@ export default function App() {
         </aside>
       )}
 
-      <div className="flex flex-1 flex-col min-w-0">
-        <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-card/40 px-4">
-          <div className="flex items-center gap-2.5">
+      <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-3 py-2 sm:px-4">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
@@ -235,12 +247,12 @@ export default function App() {
             <Badge variant={health ? "success" : "destructive"} className="font-mono text-[11px]">
               {health ? `OK · $${health.month_spend_usd.toFixed(4)}` : "Offline"}
             </Badge>
-            <Badge variant={connected ? "secondary" : "outline"} className="text-[11px]">
+            <Badge variant={connected ? "secondary" : "outline"} className="hidden sm:inline-flex text-[11px]">
               {connected ? "Connected" : "Not connected"}
             </Badge>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {parallel.runningJobs.length > 0 && (
               <Button
                 variant="outline"
@@ -277,7 +289,7 @@ export default function App() {
                 onChange={(e) => setKeyInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleConnect()}
                 placeholder="GATEWAY_API_KEY"
-                className="h-8 w-52 pl-8 font-mono text-xs"
+                className="h-8 w-32 sm:w-44 md:w-52 pl-8 font-mono text-xs"
               />
             </div>
             <Button size="sm" disabled={connecting} onClick={handleConnect}>
@@ -317,9 +329,9 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex flex-1 flex-col min-h-0 overflow-y-auto p-3 sm:p-4 md:p-6">
           {!connected && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs">
+            <div className="mb-3 shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs">
               <span>
                 <strong>Initial Login:</strong> Paste your <code className="rounded bg-muted px-1 py-0.5 font-mono">GATEWAY_API_KEY</code> from <code className="rounded bg-muted px-1 py-0.5 font-mono">.env</code> into the top bar and click <strong>Connect</strong>.
               </span>
