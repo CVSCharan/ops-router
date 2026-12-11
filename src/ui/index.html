@@ -198,8 +198,23 @@
 
     <section id="tab-profiles" class="hidden">
       <div class="card">
+        <div class="row-between">
+          <h3>Model Actions (Sync &amp; Smoke Gate)</h3>
+          <button id="syncModelsBtn" type="button">Sync OpenRouter Catalog</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <input id="smokeModelInput" type="text" placeholder="Model ID (e.g. anthropic/claude-sonnet-4)" style="flex:1;min-width:220px;" />
+          <button id="smokeTestBtn" class="secondary" type="button">Run 4-Case Smoke Test</button>
+        </div>
+        <div id="actionStatus" class="stat-label" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
         <h3>Active Routing Profiles (config/profiles.yaml)</h3>
         <table id="profileTable"><thead><tr><th>Profile</th><th>Primary Model</th><th>Fallbacks</th><th>Max Tokens</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h3>UCB1 Outcome-Feedback Rankings</h3>
+        <table id="banditTable"><thead><tr><th>Role</th><th>Model</th><th>UCB Score</th><th>Mean Reward</th><th>Pulls</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="card">
         <h3>Recent Smoke Runs</h3>
@@ -212,6 +227,13 @@
     </section>
 
     <section id="tab-ide" class="hidden">
+      <div class="card">
+        <div class="row-between">
+          <h3>Environment Doctor</h3>
+          <button id="doctorBtn" class="secondary" type="button">Run Doctor</button>
+        </div>
+        <table id="doctorTable"><thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead><tbody></tbody></table>
+      </div>
       <div class="card">
         <div class="row-between">
           <h3>Connect VS Code (Roo Code / Continue / Cline / Aider)</h3>
@@ -286,10 +308,11 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         return;
       }
       try {
-        const [spendR, profR, evR] = await Promise.all([
+        const [spendR, profR, evR, banditR] = await Promise.all([
           fetch("/api/spend", { headers: authHeaders() }),
           fetch("/api/profiles", { headers: authHeaders() }),
           fetch("/api/events", { headers: authHeaders() }),
+          fetch("/api/bandit", { headers: authHeaders() }),
         ]);
         if (spendR.status === 401) {
           setAuthBadge("Invalid Key (401)", true);
@@ -347,6 +370,22 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
             "$" + Number(r.cost_usd).toFixed(4),
             r.status,
           ]));
+        }
+        if (banditR.ok) {
+          const b = await banditR.json();
+          const banditRows = [];
+          for (const [role, items] of Object.entries(b.rankings || {})) {
+            for (const item of items) {
+              banditRows.push([
+                role,
+                item.model,
+                Number(item.ucb_score).toFixed(4),
+                Number(item.mean_reward).toFixed(4),
+                item.pulls,
+              ]);
+            }
+          }
+          renderRows("#banditTable tbody", banditRows);
         }
       } catch {
         setAuthBadge("Connection error", true);
@@ -465,6 +504,55 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
       await navigator.clipboard.writeText("http://127.0.0.1:4000/v1");
       document.getElementById("copyIdeBtn").textContent = "Copied!";
       setTimeout(() => { document.getElementById("copyIdeBtn").textContent = "Copy Base URL"; }, 1500);
+    });
+
+    document.getElementById("syncModelsBtn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("actionStatus");
+      statusEl.textContent = "Syncing OpenRouter catalog...";
+      try {
+        const r = await fetch("/api/actions/sync-models", { method: "POST", headers: authHeaders() });
+        const d = await r.json();
+        statusEl.textContent = r.ok
+          ? `Synced ${d.total_live} models (new: ${(d.new_models || []).length}, drops: ${(d.price_drops || []).length}).`
+          : `Sync failed (${r.status}): ${d.detail || "error"}`;
+        await refreshAll();
+      } catch (err) {
+        statusEl.textContent = "Sync error: " + err.message;
+      }
+    });
+
+    document.getElementById("smokeTestBtn").addEventListener("click", async () => {
+      const modelId = document.getElementById("smokeModelInput").value.trim();
+      const statusEl = document.getElementById("actionStatus");
+      if (!modelId) { statusEl.textContent = "Enter a model ID first."; return; }
+      statusEl.textContent = `Running 4-case smoke test for ${modelId}...`;
+      try {
+        const r = await fetch("/api/actions/smoke-test", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ model: modelId }),
+        });
+        const d = await r.json();
+        statusEl.textContent = r.ok
+          ? `Smoke test (${d.model}): ${d.passed ? "PASSED" : "FAILED"}`
+          : `Smoke test failed (${r.status}): ${d.detail || "error"}`;
+        await refreshAll();
+      } catch (err) {
+        statusEl.textContent = "Smoke test error: " + err.message;
+      }
+    });
+
+    document.getElementById("doctorBtn").addEventListener("click", async () => {
+      try {
+        const r = await fetch("/api/doctor", { headers: authHeaders() });
+        if (!r.ok) return;
+        const d = await r.json();
+        renderRows("#doctorTable tbody", (d.checks || []).map(c => [
+          c.name,
+          c.ok ? "PASS" : "FAIL",
+          c.detail,
+        ]));
+      } catch {}
     });
 
     refreshAll();
