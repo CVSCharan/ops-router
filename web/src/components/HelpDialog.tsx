@@ -72,7 +72,11 @@ const HELP_SECTIONS: Record<
         desc: "Shows daily burn rate, projected 30d spend, avg/p95 latency, error %, fallback %, and client/mode split.",
       },
       {
-        name: "Sync OpenRouter Balance & Telegram",
+        name: "Budget & Presets",
+        desc: "Click Budget to adjust monthly soft/hard USD caps live (with Starter/Solo/Pro/Team presets) without resetting spend.",
+      },
+      {
+        name: "Sync Balance & Telegram",
         desc: "Reconciles local SQLite against live /api/v1/key and sends one-way Telegram alerts/digests.",
       },
     ],
