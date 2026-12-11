@@ -8,20 +8,24 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  FlaskConical,
   HelpCircle,
   KeyRound,
   Layers,
   LayoutDashboard,
+  ListFilter,
   ListOrdered,
   Loader2,
   Menu,
   MessageSquare,
   Moon,
   RefreshCw,
+  Route,
   ScrollText,
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Terminal,
   XCircle,
@@ -50,27 +54,44 @@ const ProfilesView = lazy(() =>
 const GuardIdeView = lazy(() =>
   import("@/components/views/GuardIdeView").then((m) => ({ default: m.GuardIdeView })),
 );
-import { setStoredKey, type IdeSubTab, type SpendSubTab, type TabId } from "@/lib/api";
+import {
+  setStoredKey,
+  type BrainSubTab,
+  type IdeSubTab,
+  type ProfilesSubTab,
+  type SpendSubTab,
+  type TabId,
+} from "@/lib/api";
 import { GatewayProvider } from "@/lib/GatewayContext";
 import { useGateway } from "@/lib/useGateway";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }> = [
   { id: "chat", label: "Chat", icon: MessageSquare },
-  { id: "spend", label: "FinOps", icon: Activity },
+  { id: "spend", label: "Usage & Budget", icon: Activity },
   { id: "brain", label: "Models", icon: Brain },
-  { id: "profiles", label: "Routing Profiles", icon: Layers },
-  { id: "ide", label: "Connect & Logs", icon: ShieldCheck },
+  { id: "profiles", label: "Smart Routes", icon: Layers },
+  { id: "ide", label: "Setup & Health", icon: ShieldCheck },
 ];
 
 const SPEND_SUB_ITEMS: Array<{ id: SpendSubTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "ledger", label: "Ledger", icon: ListOrdered },
-  { id: "insights", label: "Breakdowns", icon: BarChart3 },
+  { id: "ledger", label: "Request Log", icon: ListOrdered },
+  { id: "insights", label: "Analytics", icon: BarChart3 },
+];
+
+const BRAIN_SUB_ITEMS: Array<{ id: BrainSubTab; label: string; icon: typeof Sparkles }> = [
+  { id: "top", label: "Top Picks", icon: Sparkles },
+  { id: "catalog", label: "All Models", icon: ListFilter },
+];
+
+const PROFILES_SUB_ITEMS: Array<{ id: ProfilesSubTab; label: string; icon: typeof Route }> = [
+  { id: "routes", label: "Route Rules", icon: Route },
+  { id: "testing", label: "Model Testing", icon: FlaskConical },
 ];
 
 const IDE_SUB_ITEMS: Array<{ id: IdeSubTab; label: string; icon: typeof Terminal }> = [
-  { id: "setup", label: "Setup Guide", icon: Terminal },
-  { id: "logs", label: "Diagnostics & Logs", icon: ScrollText },
+  { id: "setup", label: "IDE Setup", icon: Terminal },
+  { id: "logs", label: "Doctor & Logs", icon: ScrollText },
 ];
 
 export default function App() {
@@ -87,6 +108,10 @@ function GatewayShell() {
     setTab,
     spendSubTab,
     setSpendSubTab,
+    brainSubTab,
+    setBrainSubTab,
+    profilesSubTab,
+    setProfilesSubTab,
     ideSubTab,
     setIdeSubTab,
     apiKey,
@@ -124,6 +149,8 @@ function GatewayShell() {
   const [showKeyEdit, setShowKeyEdit] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(() => ({
     spend: tab === "spend",
+    brain: tab === "brain",
+    profiles: tab === "profiles",
     ide: tab === "ide",
   }));
 
@@ -191,9 +218,13 @@ function GatewayShell() {
               const subItems =
                 item.id === "spend"
                   ? SPEND_SUB_ITEMS
-                  : item.id === "ide"
-                    ? IDE_SUB_ITEMS
-                    : null;
+                  : item.id === "brain"
+                    ? BRAIN_SUB_ITEMS
+                    : item.id === "profiles"
+                      ? PROFILES_SUB_ITEMS
+                      : item.id === "ide"
+                        ? IDE_SUB_ITEMS
+                        : null;
               const isExpanded = Boolean(subItems && expandedMenus[item.id]);
               return (
                 <div key={item.id} className="space-y-1">
@@ -241,7 +272,11 @@ function GatewayShell() {
                           active &&
                           (item.id === "spend"
                             ? spendSubTab === sub.id
-                            : ideSubTab === sub.id);
+                            : item.id === "brain"
+                              ? brainSubTab === sub.id
+                              : item.id === "profiles"
+                                ? profilesSubTab === sub.id
+                                : ideSubTab === sub.id);
                         return (
                           <Button
                             key={sub.id}
@@ -251,9 +286,13 @@ function GatewayShell() {
                               setTab(item.id);
                               setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
                               if (item.id === "spend") {
-                                setSpendSubTab(sub.id as typeof spendSubTab);
+                                setSpendSubTab(sub.id as SpendSubTab);
+                              } else if (item.id === "brain") {
+                                setBrainSubTab(sub.id as BrainSubTab);
+                              } else if (item.id === "profiles") {
+                                setProfilesSubTab(sub.id as ProfilesSubTab);
                               } else {
-                                setIdeSubTab(sub.id as typeof ideSubTab);
+                                setIdeSubTab(sub.id as IdeSubTab);
                               }
                               if (window.innerWidth < 768) setSidebarOpen(false);
                             }}
@@ -647,29 +686,61 @@ function GatewayShell() {
               {SPEND_SUB_ITEMS.map((sub) => (
                 <Command.Item
                   key={sub.id}
-                  value={`FinOps ${sub.label}`}
+                  value={`Usage Budget ${sub.label}`}
                   onSelect={() => {
                     setSpendSubTab(sub.id);
+                    setExpandedMenus((prev) => ({ ...prev, spend: true }));
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
                 >
                   <sub.icon className="h-4 w-4" />
-                  FinOps: {sub.label}
+                  Usage &amp; Budget: {sub.label}
+                </Command.Item>
+              ))}
+              {BRAIN_SUB_ITEMS.map((sub) => (
+                <Command.Item
+                  key={sub.id}
+                  value={`Models ${sub.label}`}
+                  onSelect={() => {
+                    setBrainSubTab(sub.id);
+                    setExpandedMenus((prev) => ({ ...prev, brain: true }));
+                    setCmdOpen(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+                >
+                  <sub.icon className="h-4 w-4" />
+                  Models: {sub.label}
+                </Command.Item>
+              ))}
+              {PROFILES_SUB_ITEMS.map((sub) => (
+                <Command.Item
+                  key={sub.id}
+                  value={`Smart Routes ${sub.label}`}
+                  onSelect={() => {
+                    setProfilesSubTab(sub.id);
+                    setExpandedMenus((prev) => ({ ...prev, profiles: true }));
+                    setCmdOpen(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+                >
+                  <sub.icon className="h-4 w-4" />
+                  Smart Routes: {sub.label}
                 </Command.Item>
               ))}
               {IDE_SUB_ITEMS.map((sub) => (
                 <Command.Item
                   key={sub.id}
-                  value={`Connect ${sub.label}`}
+                  value={`Setup Health ${sub.label}`}
                   onSelect={() => {
                     setIdeSubTab(sub.id);
+                    setExpandedMenus((prev) => ({ ...prev, ide: true }));
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
                 >
                   <sub.icon className="h-4 w-4" />
-                  Connect: {sub.label}
+                  Setup &amp; Health: {sub.label}
                 </Command.Item>
               ))}
               <Command.Item

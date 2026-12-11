@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { useGateway } from "@/lib/useGateway";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,6 +52,7 @@ export function ProfilesView({
   rankings,
   onRefresh,
 }: ProfilesViewProps) {
+  const { profilesSubTab } = useGateway();
   const [smokeModel, setSmokeModel] = useState("");
   const [smokePage, setSmokePage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -177,24 +179,31 @@ export function ProfilesView({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Routing Profiles"
-        badge="ROUTING & VERIFICATION"
-        description="Smart aliases (router/*) with auto-fallbacks, prompt caching, token caps, and model verification."
+        title={profilesSubTab === "testing" ? "Model Testing" : "Route Rules"}
+        badge={profilesSubTab === "testing" ? "VERIFICATION & RANKINGS" : "SMART ROUTES"}
+        description={
+          profilesSubTab === "testing"
+            ? "Run 4-case verification tests before promoting a model, and inspect live outcome win-rates."
+            : "Smart aliases (router/*) with auto-fallbacks, prompt caching, and token caps — editable live."
+        }
         actions={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button size="sm" variant="outline" disabled={!apiKey || busy} onClick={() => void autoPickProfiles()}>
-                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-                Auto-Pick Best
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Update router/coding, router/plan, and router/fast from Model Brain Top Picks</TooltipContent>
-          </Tooltip>
+          profilesSubTab === "routes" ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" disabled={!apiKey || busy} onClick={() => void autoPickProfiles()}>
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                  Auto-Pick Best
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Update router/coding, router/plan, and router/fast from Models Top Picks</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Active Routing Profiles (Live Editable)</CardTitle>
+      {profilesSubTab === "routes" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Active Route Rules (Live Editable)</CardTitle>
           <CardDescription>
             Point VS Code, Claude Code, or Hermes to a profile instead of hardcoding one model — switch models live anytime.
           </CardDescription>
@@ -242,8 +251,11 @@ export function ProfilesView({
           </Table>
         </CardContent>
       </Card>
+      )}
 
-      <Card>
+      {profilesSubTab === "testing" && (
+        <>
+          <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <CardTitle>Model Verification Gate (4-Case Test)</CardTitle>
@@ -426,6 +438,8 @@ export function ProfilesView({
           </CardContent>
         </Card>
       </div>
+        </>
+      )}
 
       <Dialog open={Boolean(editRole)} onOpenChange={(o) => !o && setEditRole(null)}>
         <DialogContent aria-label="Edit routing profile" className="max-w-md p-5 space-y-4">

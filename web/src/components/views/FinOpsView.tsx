@@ -30,15 +30,15 @@ interface FinOpsViewProps {
 
 const SUBPAGE_META: Record<SpendSubTab, { title: string; description: string }> = {
   overview: {
-    title: "FinOps Overview",
+    title: "Overview",
     description: "Monthly budget caps, OpenRouter balance reconciliation, and 14-day daily spend.",
   },
   ledger: {
-    title: "Spend Ledger",
+    title: "Request Log",
     description: "Penny-accurate per-call tokens, OpenRouter generation IDs, CSV/JSON export, and retention.",
   },
   insights: {
-    title: "FinOps Breakdowns",
+    title: "Analytics",
     description: "Spend by role and model, 30d latency/reliability, client mode, and top sessions.",
   },
 };

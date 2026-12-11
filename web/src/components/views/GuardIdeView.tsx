@@ -51,7 +51,7 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={ideSubTab === "setup" ? "Setup Guide" : "Diagnostics & Logs"}
+        title={ideSubTab === "setup" ? "IDE Setup" : "Doctor & Logs"}
         badge="127.0.0.1:4000"
         description={
           ideSubTab === "setup"

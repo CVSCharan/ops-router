@@ -37,7 +37,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrainViewProps) {
-  const { currency, setCurrency, masterBrain: data, setMasterBrain } = useGateway();
+  const { currency, setCurrency, masterBrain: data, setMasterBrain, brainSubTab } = useGateway();
   const [category, setCategory] = useState("code");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -162,9 +162,13 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Models"
-        badge="WEIGHTED RANKER"
-        description="Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
+        title={brainSubTab === "catalog" ? "All Models" : "Top Picks"}
+        badge={brainSubTab === "catalog" ? "LIVE CATALOG" : "TOP-5 RANKER"}
+        description={
+          brainSubTab === "catalog"
+            ? "Browse, search, and compare every live OpenRouter model by category and USD/INR pricing."
+            : "Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
+        }
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
@@ -181,7 +185,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div className="space-y-1.5">
             <CardTitle className="flex items-center gap-2">
-              Categorized Model Catalog
+              {brainSubTab === "catalog" ? "All Live Models" : "Top-5 Ranked Picks"}
               <a
                 href="https://openrouter.ai/models"
                 target="_blank"
@@ -247,14 +251,15 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
             </Badge>
           </div>
 
-          {catBlock.available_count === 0 ? (
-            <div className="rounded-md border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
-              {data?.total_models === 0
-                ? "Click Refresh Catalog above to fetch live OpenRouter models, pricing, and Top-5 Master Brain rankings."
-                : `No live models currently advertised on OpenRouter for "${CATEGORY_LABELS[category]}".`}
-            </div>
-          ) : (
-            <Table>
+          {brainSubTab === "top" &&
+            (catBlock.available_count === 0 ? (
+              <div className="rounded-md border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+                {data?.total_models === 0
+                  ? "Click Sync Catalog above to fetch live OpenRouter models, pricing, and Top-5 picks."
+                  : `No live models currently advertised on OpenRouter for "${CATEGORY_LABELS[category]}".`}
+              </div>
+            ) : (
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Rank</TableHead>
@@ -298,21 +303,29 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
-          )}
+              </Table>
+            ))}
         </CardContent>
       </Card>
 
-      {filteredCatalog.length > 0 && (
+      {brainSubTab === "catalog" && (
         <Card>
           <CardHeader>
-            <CardTitle>Full Category Catalog ({filteredCatalog.length})</CardTitle>
+            <CardTitle>All Models ({filteredCatalog.length})</CardTitle>
             <CardDescription>
-              Live models in {CATEGORY_LABELS[category]} sorted by Master Brain score.
+              Live models in {CATEGORY_LABELS[category]} sorted by weighted rank score.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
+            {filteredCatalog.length === 0 ? (
+              <div className="rounded-md border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+                {data?.total_models === 0
+                  ? "Click Sync Catalog above to fetch live OpenRouter models."
+                  : "No models match your current category or search filter."}
+              </div>
+            ) : (
+              <>
+                <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>
@@ -367,6 +380,8 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
               }}
               pageSizeOptions={[25, 50, 100]}
             />
+              </>
+            )}
           </CardContent>
         </Card>
       )}

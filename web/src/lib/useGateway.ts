@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type {
+  BrainSubTab,
   CurrencyCode,
   DailyMetric,
   EventsResponse,
@@ -8,6 +9,7 @@ import type {
   IdeSubTab,
   MasterBrainResponse,
   ProfileEntry,
+  ProfilesSubTab,
   SpendResponse,
   SpendSubTab,
   TabId,
@@ -25,6 +27,10 @@ export interface GatewayContextValue {
   setTab: (next: TabId) => void;
   spendSubTab: SpendSubTab;
   setSpendSubTab: (next: SpendSubTab) => void;
+  brainSubTab: BrainSubTab;
+  setBrainSubTab: (next: BrainSubTab) => void;
+  profilesSubTab: ProfilesSubTab;
+  setProfilesSubTab: (next: ProfilesSubTab) => void;
   ideSubTab: IdeSubTab;
   setIdeSubTab: (next: IdeSubTab) => void;
   currency: CurrencyCode;

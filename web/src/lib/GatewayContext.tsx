@@ -4,6 +4,7 @@ import {
   apiFetch,
   getStoredKey,
   setStoredKey,
+  type BrainSubTab,
   type CurrencyCode,
   type DailyMetric,
   type EventsResponse,
@@ -12,6 +13,7 @@ import {
   type IdeSubTab,
   type MasterBrainResponse,
   type ProfileEntry,
+  type ProfilesSubTab,
   type SpendResponse,
   type SpendSubTab,
   type TabId,
@@ -22,6 +24,8 @@ import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide"]);
 const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
+const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog"]);
+const VALID_PROFILES_SUBTABS = new Set<ProfilesSubTab>(["routes", "testing"]);
 const VALID_IDE_SUBTABS = new Set<IdeSubTab>(["setup", "logs"]);
 
 function readTabFromHash(): TabId {
@@ -35,6 +39,20 @@ function readSpendSubTabFromHash(): SpendSubTab {
   const parts = window.location.hash.replace(/^#/, "").split("/");
   const sub = parts[1] as SpendSubTab | undefined;
   return parts[0] === "spend" && sub && VALID_SPEND_SUBTABS.has(sub) ? sub : "overview";
+}
+
+function readBrainSubTabFromHash(): BrainSubTab {
+  if (typeof window === "undefined") return "top";
+  const parts = window.location.hash.replace(/^#/, "").split("/");
+  const sub = parts[1] as BrainSubTab | undefined;
+  return parts[0] === "brain" && sub && VALID_BRAIN_SUBTABS.has(sub) ? sub : "top";
+}
+
+function readProfilesSubTabFromHash(): ProfilesSubTab {
+  if (typeof window === "undefined") return "routes";
+  const parts = window.location.hash.replace(/^#/, "").split("/");
+  const sub = parts[1] as ProfilesSubTab | undefined;
+  return parts[0] === "profiles" && sub && VALID_PROFILES_SUBTABS.has(sub) ? sub : "routes";
 }
 
 function readIdeSubTabFromHash(): IdeSubTab {
@@ -52,6 +70,9 @@ function readStoredCurrency(): CurrencyCode {
 export function GatewayProvider({ children }: { children: ReactNode }) {
   const [tab, setTabState] = useState<TabId>(readTabFromHash);
   const [spendSubTab, setSpendSubTabState] = useState<SpendSubTab>(readSpendSubTabFromHash);
+  const [brainSubTab, setBrainSubTabState] = useState<BrainSubTab>(readBrainSubTabFromHash);
+  const [profilesSubTab, setProfilesSubTabState] =
+    useState<ProfilesSubTab>(readProfilesSubTabFromHash);
   const [ideSubTab, setIdeSubTabState] = useState<IdeSubTab>(readIdeSubTabFromHash);
   const [currency, setCurrencyState] = useState<CurrencyCode>(readStoredCurrency);
   const [apiKey, setApiKey] = useState<string>(() => getStoredKey());
@@ -76,13 +97,17 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       if (typeof window !== "undefined") {
         let targetHash: string = next;
         if (next === "spend" && spendSubTab !== "overview") targetHash = `spend/${spendSubTab}`;
+        if (next === "brain" && brainSubTab !== "top") targetHash = `brain/${brainSubTab}`;
+        if (next === "profiles" && profilesSubTab !== "routes") {
+          targetHash = `profiles/${profilesSubTab}`;
+        }
         if (next === "ide" && ideSubTab !== "setup") targetHash = `ide/${ideSubTab}`;
         if (window.location.hash !== `#${targetHash}`) {
           window.location.hash = targetHash;
         }
       }
     },
-    [spendSubTab, ideSubTab],
+    [spendSubTab, brainSubTab, profilesSubTab, ideSubTab],
   );
 
   const setSpendSubTab = useCallback((next: SpendSubTab) => {
@@ -90,6 +115,28 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     setSpendSubTabState(next);
     if (typeof window !== "undefined") {
       const targetHash = next === "overview" ? "spend" : `spend/${next}`;
+      if (window.location.hash !== `#${targetHash}`) {
+        window.location.hash = targetHash;
+      }
+    }
+  }, []);
+
+  const setBrainSubTab = useCallback((next: BrainSubTab) => {
+    setTabState("brain");
+    setBrainSubTabState(next);
+    if (typeof window !== "undefined") {
+      const targetHash = next === "top" ? "brain" : `brain/${next}`;
+      if (window.location.hash !== `#${targetHash}`) {
+        window.location.hash = targetHash;
+      }
+    }
+  }, []);
+
+  const setProfilesSubTab = useCallback((next: ProfilesSubTab) => {
+    setTabState("profiles");
+    setProfilesSubTabState(next);
+    if (typeof window !== "undefined") {
+      const targetHash = next === "routes" ? "profiles" : `profiles/${next}`;
       if (window.location.hash !== `#${targetHash}`) {
         window.location.hash = targetHash;
       }
@@ -254,6 +301,10 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         setTab,
         spendSubTab,
         setSpendSubTab,
+        brainSubTab,
+        setBrainSubTab,
+        profilesSubTab,
+        setProfilesSubTab,
         ideSubTab,
         setIdeSubTab,
         currency,

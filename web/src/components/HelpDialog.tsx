@@ -34,7 +34,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   chat: {
-    title: "Chat Playground",
+    title: "Chat",
     summary: "Run parallel chats, inspect live token pricing, attach repo context, and manage worktrees.",
     items: [
       {
@@ -56,7 +56,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   spend: {
-    title: "FinOps Spend",
+    title: "Usage & Budget",
     summary: "Monitor and adjust your monthly budget cap, cross-verify OpenRouter spend, and inspect reliability.",
     items: [
       {
@@ -82,7 +82,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   brain: {
-    title: "Model Brain",
+    title: "Models (Top Picks & All Models)",
     summary: "Discover and rank live OpenRouter models across Code, Chat, Image, Audio, Video, and Free ($0).",
     items: [
       {
@@ -100,7 +100,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   profiles: {
-    title: "Profiles & Smoke",
+    title: "Smart Routes (Route Rules & Model Testing)",
     summary: "Inspect routing profiles, test candidate models, and review telemetry-driven UCB1 rankings.",
     items: [
       {
@@ -118,7 +118,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   ide: {
-    title: "Connect & Guard",
+    title: "Setup & Health (IDE Setup & Doctor & Logs)",
     summary: "Verify local environment health, connect VS Code/Hermes, and audit Loop Guard logs.",
     items: [
       {
