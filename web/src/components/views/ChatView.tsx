@@ -47,6 +47,7 @@ import {
   type ChatMsg,
   type ChatSessionDetail,
   type ChatSessionSummary,
+  type CustomProviderItem,
   type FreeModel,
   type MasterBrainModel,
   type MasterBrainResponse,
@@ -156,6 +157,7 @@ export function ChatView({
   const [addingFolder, setAddingFolder] = useState(false);
   const [newWsName, setNewWsName] = useState("");
   const [newWsPath, setNewWsPath] = useState("");
+  const [customProviders, setCustomProviders] = useState<CustomProviderItem[]>([]);
   const attachedLabels = useMemo(() => attachedCtx.map((c) => c.label), [attachedCtx]);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
@@ -359,8 +361,14 @@ export function ChatView({
     let active = true;
     void (async () => {
       try {
-        const ws = await apiFetch<ActiveWorkspace>("/api/workspace", apiKey);
-        if (active) setWorkspace(ws);
+        const [ws, prov] = await Promise.all([
+          apiFetch<ActiveWorkspace>("/api/workspace", apiKey),
+          apiFetch<{ providers: CustomProviderItem[] }>("/api/providers", apiKey),
+        ]);
+        if (active) {
+          setWorkspace(ws);
+          setCustomProviders(prov.providers || []);
+        }
       } catch {
         // ignore when disconnected
       }
@@ -745,6 +753,21 @@ export function ChatView({
                       {fm.name || fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
                     </SelectItem>
                   ))}
+                </SelectGroup>
+              </>
+            )}
+            {customProviders.some((p) => p.models.length > 0) && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Custom AI Providers</SelectLabel>
+                  {customProviders.flatMap((p) =>
+                    p.models.map((m) => (
+                      <SelectItem key={`custom:${p.id}/${m}`} value={`custom:${p.id}/${m}`}>
+                        {p.name}: {m}
+                      </SelectItem>
+                    )),
+                  )}
                 </SelectGroup>
               </>
             )}

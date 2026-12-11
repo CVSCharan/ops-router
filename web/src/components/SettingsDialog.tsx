@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InfoTip } from "@/components/ui/tooltip";
-import { apiFetch, type CurrencyCode } from "@/lib/api";
+import { apiFetch, type CurrencyCode, type CustomProviderItem } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface SettingsSnapshot {
@@ -67,6 +68,11 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
   const [tgChatId, setTgChatId] = useState("");
   const [ollamaUrl, setOllamaUrl] = useState("");
   const [ollamaModel, setOllamaModel] = useState("qwen2.5-coder:7b");
+  const [providers, setProviders] = useState<CustomProviderItem[]>([]);
+  const [provId, setProvId] = useState("");
+  const [provUrl, setProvUrl] = useState("");
+  const [provModels, setProvModels] = useState("");
+  const [provKey, setProvKey] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -74,9 +80,13 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
     let active = true;
     void (async () => {
       try {
-        const res = await apiFetch<SettingsSnapshot>("/api/settings", apiKey);
+        const [res, provRes] = await Promise.all([
+          apiFetch<SettingsSnapshot>("/api/settings", apiKey),
+          apiFetch<{ providers: CustomProviderItem[] }>("/api/providers", apiKey),
+        ]);
         if (!active) return;
         setSnapshot(res);
+        setProviders(provRes.providers || []);
         setUsdInr(String(res.usd_inr_rate));
         setSoftUsd(res.soft_alert_usd.toFixed(2));
         setCapUsd(res.monthly_cap_usd.toFixed(2));
@@ -431,6 +441,118 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                   placeholder="e.g. 123456789"
                   className="font-mono text-xs"
                 />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold">Custom AI Providers (OpenAI-Compatible)</span>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  custom:&lt;id&gt;/&lt;model&gt;
+                </Badge>
+              </div>
+              {providers.length > 0 && (
+                <div className="space-y-1.5">
+                  {providers.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium font-mono">
+                          {p.id} <span className="text-muted-foreground">· {p.base_url}</span>
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-muted-foreground">
+                          Models: {p.models.join(", ") || "any"} · {p.key_set ? p.key_hint : "No key"}
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete provider ${p.id}`}
+                        className="h-7 w-7 shrink-0"
+                        onClick={async () => {
+                          try {
+                            const res = await apiFetch<{ providers: CustomProviderItem[] }>(
+                              `/api/providers/${encodeURIComponent(p.id)}`,
+                              apiKey,
+                              { method: "DELETE" },
+                            );
+                            setProviders(res.providers);
+                            toast.success(`Removed provider ${p.id}`);
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Input
+                  value={provId}
+                  onChange={(e) => setProvId(e.target.value)}
+                  placeholder="ID (e.g. groq, vllm)"
+                  className="h-8 font-mono text-xs"
+                />
+                <Input
+                  value={provUrl}
+                  onChange={(e) => setProvUrl(e.target.value)}
+                  placeholder="Base URL (https://api.groq.com/openai/v1)"
+                  className="h-8 font-mono text-xs"
+                />
+                <Input
+                  value={provModels}
+                  onChange={(e) => setProvModels(e.target.value)}
+                  placeholder="Models (comma-separated)"
+                  className="h-8 font-mono text-xs"
+                />
+                <div className="flex gap-1.5">
+                  <Input
+                    type="password"
+                    value={provKey}
+                    onChange={(e) => setProvKey(e.target.value)}
+                    placeholder="API Key (write-only)"
+                    className="h-8 font-mono text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!provId.trim() || !provUrl.trim()}
+                    onClick={async () => {
+                      try {
+                        const res = await apiFetch<{ providers: CustomProviderItem[] }>(
+                          "/api/providers",
+                          apiKey,
+                          {
+                            method: "POST",
+                            body: JSON.stringify({
+                              id: provId.trim(),
+                              name: provId.trim(),
+                              base_url: provUrl.trim(),
+                              models: provModels,
+                              api_key: provKey.trim(),
+                            }),
+                          },
+                        );
+                        setProviders(res.providers);
+                        setProvId("");
+                        setProvUrl("");
+                        setProvModels("");
+                        setProvKey("");
+                        toast.success("Saved custom AI provider");
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      }
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </Button>
+                </div>
               </div>
             </div>
           </TabsContent>

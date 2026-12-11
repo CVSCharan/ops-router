@@ -66,6 +66,16 @@ export interface SavedWorkspaceSummary {
   active: boolean;
 }
 
+export interface CustomProviderItem {
+  id: string;
+  name: string;
+  base_url: string;
+  api_format: string;
+  models: string[];
+  key_set: boolean;
+  key_hint: string;
+}
+
 export interface ActiveWorkspace {
   id?: string | null;
   active?: boolean;

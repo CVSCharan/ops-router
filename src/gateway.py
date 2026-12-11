@@ -25,6 +25,7 @@ from src import (
     alerts,
     anthropic_adapter,
     bandit,
+    custom_providers,
     db,
     harness_opt,
     master_brain,
@@ -751,6 +752,47 @@ async def api_update_settings(request: Request) -> dict[str, Any]:
     return _settings_snapshot()
 
 
+@app.get("/api/providers", dependencies=[Depends(_verify_auth)])
+def api_list_providers() -> dict[str, Any]:
+    """List custom OpenAI/Anthropic-compatible AI providers (keys masked)."""
+    return {"providers": custom_providers.list_providers(settings)}
+
+
+@app.post("/api/providers", dependencies=[Depends(_verify_auth)])
+async def api_upsert_provider(request: Request) -> dict[str, Any]:
+    """Add or update a custom AI provider; write-only API key persists to .env."""
+    body = await request.json()
+    raw_models = body.get("models")
+    models = (
+        [str(m) for m in raw_models]
+        if isinstance(raw_models, list)
+        else [s.strip() for s in str(raw_models or "").split(",") if s.strip()]
+    )
+    try:
+        provider = custom_providers.upsert_provider(
+            settings,
+            provider_id=str(body.get("id") or ""),
+            name=str(body.get("name") or ""),
+            base_url=str(body.get("base_url") or ""),
+            api_format=str(body.get("api_format") or "openai"),
+            models=models,
+            api_key=str(body.get("api_key") or ""),
+            env_path=getattr(app.state, "env_path", None),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"provider": provider, "providers": custom_providers.list_providers(settings)}
+
+
+@app.delete("/api/providers/{provider_id}", dependencies=[Depends(_verify_auth)])
+def api_delete_provider(provider_id: str) -> dict[str, Any]:
+    """Remove a custom AI provider from the local registry."""
+    deleted = custom_providers.delete_provider(settings, provider_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    return {"deleted": True, "providers": custom_providers.list_providers(settings)}
+
+
 @app.get("/api/analytics/daily", dependencies=[Depends(_verify_auth)])
 def api_daily_analytics(days: int = 14) -> dict[str, Any]:
     """Return daily spend, token, cache, and reliability rollups."""
@@ -1310,6 +1352,20 @@ async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Re
 
     url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
     headers = _openrouter_headers()
+    if requested_model.startswith("custom:"):
+        try:
+            custom_target = custom_providers.resolve_custom_target(requested_model, settings)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if custom_target is not None:
+            provider_cfg, custom_model_name, custom_key = custom_target
+            url = f"{provider_cfg['base_url'].rstrip('/')}/chat/completions"
+            headers = {"Content-Type": "application/json"}
+            if custom_key:
+                headers["Authorization"] = f"Bearer {custom_key}"
+            for k in ("models", "route", "provider", "plugins"):
+                payload.pop(k, None)
+            payload["model"] = custom_model_name
     req_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
     started = time.monotonic()
 
