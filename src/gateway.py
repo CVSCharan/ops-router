@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from src import alerts, bandit, db, master_brain, smoke_test, sync_models, worktrees
+from src import alerts, bandit, context_tools, db, master_brain, smoke_test, sync_models, worktrees
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -44,6 +44,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="ORP Gateway Local AI Gateway", version="0.3.0", lifespan=_lifespan)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
+app.state.context_runner = None  # Injectable subprocess runner for context tests
 app.state.shared_client = None
 loop_guard = LoopGuard()
 
@@ -676,6 +677,42 @@ def api_refresh_master_brain() -> dict[str, Any]:
         transport=app.state.sync_transport,
         top_n=5,
     )
+
+
+def _ctx_kwargs() -> dict[str, Any]:
+    runner = getattr(app.state, "context_runner", None)
+    return {"runner": runner} if runner is not None else {}
+
+
+@app.get("/api/context/files", dependencies=[Depends(_verify_auth)])
+def api_context_files(q: str = "", task: str | None = None, limit: int = 50) -> dict[str, Any]:
+    """List git-tracked non-sensitive workspace files for Chat context attachment."""
+    try:
+        root = context_tools.resolve_context_root(BASE_DIR, task=task)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    files = context_tools.list_repo_files(root, query=q, limit=limit, **_ctx_kwargs())
+    return {"files": files, "task": task}
+
+
+@app.get("/api/context/snippet", dependencies=[Depends(_verify_auth)])
+def api_context_snippet(
+    kind: str,
+    path: str | None = None,
+    task: str | None = None,
+) -> dict[str, Any]:
+    """Return a bounded read-only file, git diff, or GitHub PR/issue snippet."""
+    try:
+        root = context_tools.resolve_context_root(BASE_DIR, task=task)
+        if kind == "file":
+            return context_tools.read_file_snippet(root, path or "")
+        if kind == "diff":
+            return context_tools.get_git_diff_snippet(root, **_ctx_kwargs())
+        if kind == "github":
+            return context_tools.get_github_summary(root, **_ctx_kwargs())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    raise HTTPException(status_code=400, detail="kind must be 'file', 'diff', or 'github'")
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])

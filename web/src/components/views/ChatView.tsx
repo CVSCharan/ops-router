@@ -6,6 +6,9 @@ import {
   Check,
   Copy,
   Download,
+  FileCode2,
+  GitCompare,
+  GitPullRequest,
   Loader2,
   MessageSquare,
   Plus,
@@ -14,11 +17,13 @@ import {
   Square,
   Trash2,
   User,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -133,6 +138,13 @@ export function ChatView({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSessionSummary[]>([]);
   const [maxSessions, setMaxSessions] = useState(25);
+  const [attachedCtx, setAttachedCtx] = useState<
+    Array<{ id: string; kind: string; label: string; content: string }>
+  >([]);
+  const [filePickerOpen, setFilePickerOpen] = useState(false);
+  const [fileQuery, setFileQuery] = useState("");
+  const [repoFiles, setRepoFiles] = useState<string[]>([]);
+  const [loadingCtx, setLoadingCtx] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeModel = customModel.trim() || model;
@@ -227,12 +239,20 @@ export function ChatView({
     if (overrideModel) setModel(overrideModel);
     if (!overridePrompt) setPrompt("");
 
+    const ctxBlock =
+      attachedCtx.length > 0 && !overridePrompt
+        ? `${attachedCtx
+            .map((c) => `### Context: ${c.label}\n\`\`\`\n${c.content}\n\`\`\``)
+            .join("\n\n")}\n\n${text}`
+        : text;
+    if (!overridePrompt && attachedCtx.length > 0) setAttachedCtx([]);
+
     const activeSession = sessionId.trim() || "web-ui-1";
     await onStartStream({
       sessionId: activeSession,
       model: chosenModel,
       taskId: taskId !== "none" ? taskId : undefined,
-      prompt: text,
+      prompt: ctxBlock,
       apiKey,
       onDone: async () => {
         await loadChats();
@@ -257,6 +277,52 @@ export function ChatView({
     navigator.clipboard.writeText(msg.content);
     setCopiedId(msg.id);
     setTimeout(() => setCopiedId(null), 1500);
+  }
+
+  async function attachContext(kind: "file" | "diff" | "github", path?: string) {
+    if (!apiKey) {
+      toast.error("Connect your GATEWAY_API_KEY first.");
+      return;
+    }
+    setLoadingCtx(true);
+    try {
+      const qs = new URLSearchParams({ kind });
+      if (path) qs.set("path", path);
+      if (taskId !== "none") qs.set("task", taskId);
+      const res = await apiFetch<{ kind: string; label: string; content: string }>(
+        `/api/context/snippet?${qs.toString()}`,
+        apiKey,
+      );
+      setAttachedCtx((prev) => [
+        ...prev.filter((item) => item.label !== res.label),
+        { id: crypto.randomUUID(), ...res },
+      ]);
+      toast.success(`Attached ${res.label}`);
+      setFilePickerOpen(false);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoadingCtx(false);
+    }
+  }
+
+  async function openFilePicker(query = "") {
+    if (!apiKey) {
+      toast.error("Connect your GATEWAY_API_KEY first.");
+      return;
+    }
+    setFilePickerOpen(true);
+    setLoadingCtx(true);
+    try {
+      const qs = new URLSearchParams({ q: query, limit: "40" });
+      if (taskId !== "none") qs.set("task", taskId);
+      const res = await apiFetch<{ files: string[] }>(`/api/context/files?${qs.toString()}`, apiKey);
+      setRepoFiles(res.files || []);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoadingCtx(false);
+    }
   }
 
   return (
@@ -620,7 +686,53 @@ export function ChatView({
         )}
       </Card>
 
-      <Card className="p-3">
+      <Card className="shrink-0 p-2.5 sm:p-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!apiKey || loadingCtx}
+            onClick={() => void openFilePicker(fileQuery)}
+            className="h-7 gap-1 px-2 text-[11px]"
+          >
+            <FileCode2 className="h-3 w-3" />
+            @File
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!apiKey || loadingCtx}
+            onClick={() => void attachContext("diff")}
+            className="h-7 gap-1 px-2 text-[11px]"
+          >
+            <GitCompare className="h-3 w-3" />
+            @Git Diff
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!apiKey || loadingCtx}
+            onClick={() => void attachContext("github")}
+            className="h-7 gap-1 px-2 text-[11px]"
+          >
+            <GitPullRequest className="h-3 w-3" />
+            @GitHub
+          </Button>
+          {attachedCtx.map((c) => (
+            <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
+              {c.label}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-3.5 w-3.5 p-0"
+                aria-label={`Remove ${c.label}`}
+                onClick={() => setAttachedCtx((prev) => prev.filter((x) => x.id !== c.id))}
+              >
+                <X className="h-2.5 w-2.5" />
+              </Button>
+            </Badge>
+          ))}
+        </div>
         <div className="flex items-end gap-2">
           <Textarea
             rows={2}
@@ -649,6 +761,51 @@ export function ChatView({
         </div>
       </Card>
       </div>
+
+      <Dialog open={filePickerOpen} onOpenChange={setFilePickerOpen}>
+        <DialogContent aria-label="Attach workspace file" className="max-w-md p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div>
+              <h3 className="text-sm font-semibold">Attach Workspace File</h3>
+              <p className="text-[11px] text-muted-foreground">
+                Git-tracked non-sensitive files (max 200 lines per snippet).
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setFilePickerOpen(false)}>
+              Close
+            </Button>
+          </div>
+          <Input
+            value={fileQuery}
+            onChange={(e) => {
+              setFileQuery(e.target.value);
+              void openFilePicker(e.target.value);
+            }}
+            placeholder="Search files (e.g. src/gateway.py)..."
+            className="h-8 font-mono text-xs"
+          />
+          <div className="max-h-64 space-y-1 overflow-y-auto">
+            {repoFiles.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                {loadingCtx ? "Searching workspace..." : "No matching files found."}
+              </p>
+            ) : (
+              repoFiles.map((f) => (
+                <Button
+                  key={f}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void attachContext("file", f)}
+                  className="w-full justify-start font-mono text-xs font-normal"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{f}</span>
+                </Button>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
