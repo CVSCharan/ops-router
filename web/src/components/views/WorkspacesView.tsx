@@ -28,7 +28,7 @@ export function WorkspacesView({
   onRefresh,
   onRunTrackedJob,
 }: WorkspacesViewProps) {
-  const { currency } = useGateway();
+  const { currency, masterBrain } = useGateway();
   const [task, setTask] = useState("");
   const [base, setBase] = useState("main");
   const [diffTitle, setDiffTitle] = useState("Diff Preview");
@@ -196,7 +196,7 @@ export function WorkspacesView({
                       </Badge>
                     </TableCell>
                     <TableCell>{w.requests}</TableCell>
-                    <TableCell className="font-mono">{formatCost(w.cost_usd, currency, 84.5)}</TableCell>
+                    <TableCell className="font-mono">{formatCost(w.cost_usd, currency, masterBrain?.usd_inr_rate ?? 84.5)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1.5">
                         <Button variant="outline" size="sm" onClick={() => previewDiff(w.task)}>

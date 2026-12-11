@@ -39,6 +39,7 @@ import { WorkspacesView } from "@/components/views/WorkspacesView";
 import {
   apiFetch,
   downloadWithAuth,
+  formatPrice1M,
   type HermesStatus,
   type ActiveWorkspace,
   type ChatMsg,
@@ -233,7 +234,9 @@ export function ChatView({
     const rate = masterBrain.usd_inr_rate || 84.5;
     const label =
       estUsd === 0
-        ? "$0"
+        ? currency === "INR"
+          ? "₹0"
+          : "$0"
         : currency === "INR"
           ? `₹${(estUsd * rate).toFixed(2)}`
           : `$${estUsd.toFixed(4)}`;
@@ -943,7 +946,7 @@ export function ChatView({
                         <div className="truncate font-mono text-[10px] text-muted-foreground">{m.id}</div>
                       </div>
                       <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
-                        {m.is_free ? "$0" : `$${m.prompt_usd_1m.toFixed(2)}/1M`}
+                        {formatPrice1M(m.prompt_usd_1m, m.prompt_inr_1m, currency, masterBrain?.usd_inr_rate ?? 84.5)}/1M
                       </Badge>
                     </button>
                   ))
@@ -989,10 +992,12 @@ export function ChatView({
         <div className="font-mono tabular-nums">
           {activeMeta ? (
             activeMeta.is_free || (activeMeta.prompt_usd_1m === 0 && activeMeta.completion_usd_1m === 0) ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Free ($0 / ₹0 per 1M)</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                {currency === "INR" ? "Free (₹0 / 1M)" : "Free ($0 / 1M)"}
+              </span>
             ) : (
               <span>
-                In ${activeMeta.prompt_usd_1m.toFixed(2)} (₹{activeMeta.prompt_inr_1m.toFixed(1)}) · Out ${activeMeta.completion_usd_1m.toFixed(2)} (₹{activeMeta.completion_inr_1m.toFixed(1)}) / 1M
+                In {formatPrice1M(activeMeta.prompt_usd_1m, activeMeta.prompt_inr_1m, currency, masterBrain?.usd_inr_rate ?? 84.5)} · Out {formatPrice1M(activeMeta.completion_usd_1m, activeMeta.completion_inr_1m, currency, masterBrain?.usd_inr_rate ?? 84.5)} / 1M
               </span>
             )
           ) : (

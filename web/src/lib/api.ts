@@ -336,6 +336,21 @@ export function formatCost(usd: number, currency: CurrencyCode, usdInrRate = 84.
   return `$${usd.toFixed(6)}`;
 }
 
+export function formatPrice1M(
+  usd: number | undefined,
+  inr: number | undefined,
+  currency: CurrencyCode,
+  usdInrRate = 84.5,
+): string {
+  const u = usd ?? 0;
+  if (u === 0) return currency === "INR" ? "₹0" : "$0";
+  if (currency === "INR") {
+    const val = inr ?? u * usdInrRate;
+    return `₹${val.toFixed(2)}`;
+  }
+  return `$${u.toFixed(2)}`;
+}
+
 export async function downloadWithAuth(path: string, key: string, filename: string): Promise<void> {
   const res = await fetch(path, {
     headers: { Authorization: `Bearer ${key}` },

@@ -19,7 +19,13 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { apiFetch, type CurrencyCode, type MasterBrainModel, type MasterBrainResponse } from "@/lib/api";
+import {
+  apiFetch,
+  formatPrice1M,
+  type CurrencyCode,
+  type MasterBrainModel,
+  type MasterBrainResponse,
+} from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface CatalogBrainViewProps {
@@ -167,9 +173,10 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   );
   const pagedCatalog = filteredCatalog.slice(page * pageSize, (page + 1) * pageSize);
 
+  const usdInrRate = data?.usd_inr_rate ?? 84.5;
+
   function fmtPrice(usd: number, inr: number): string {
-    if (usd === 0) return "$0 / ₹0";
-    return currency === "INR" ? `₹${inr.toFixed(2)}` : `$${usd.toFixed(2)}`;
+    return formatPrice1M(usd, inr, currency, usdInrRate);
   }
 
   return (
@@ -329,7 +336,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                               <>
                                 <span className="text-muted-foreground">·</span>
                                 <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                  $0 Free
+                                  {currency === "INR" ? "₹0 Free" : "$0 Free"}
                                 </span>
                               </>
                             )}
@@ -522,7 +529,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                       <SelectItem value="__empty__">— Slot {slotIdx + 1} (Empty) —</SelectItem>
                       {allCatalogList.slice(0, 120).map((m) => (
                         <SelectItem key={m.id} value={m.id}>
-                          {m.name} ({m.is_free ? "$0" : `$${m.prompt_usd_1m.toFixed(2)}`})
+                          {m.name} ({fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)})
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -58,6 +58,7 @@ const GuardIdeView = lazy(() =>
   import("@/components/views/GuardIdeView").then((m) => ({ default: m.GuardIdeView })),
 );
 import {
+  formatCost,
   setStoredKey,
   type BrainSubTab,
   type ProfilesSubTab,
@@ -111,6 +112,7 @@ function GatewayShell() {
     setBrainSubTab,
     profilesSubTab,
     setProfilesSubTab,
+    currency,
     apiKey,
     setApiKey,
     keyInput,
@@ -404,7 +406,10 @@ function GatewayShell() {
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-muted-foreground">Monthly Cap</span>
               <span className="font-mono font-medium">
-                ${(health?.month_spend_usd ?? 0).toFixed(4)} / ${health?.monthly_cap_usd ?? 15}
+                {formatCost(health?.month_spend_usd ?? 0, currency, masterBrain?.usd_inr_rate ?? 84.5)} /{" "}
+                {currency === "INR"
+                  ? `₹${Math.round((health?.monthly_cap_usd ?? 15) * (masterBrain?.usd_inr_rate ?? 84.5))}`
+                  : `$${health?.monthly_cap_usd ?? 15}`}
               </span>
             </div>
             <Button
@@ -436,7 +441,9 @@ function GatewayShell() {
             </Button>
             <h1 className="text-sm font-semibold">{activeNav?.label}</h1>
             <Badge variant={health ? "success" : "destructive"} className="font-mono text-[11px]">
-              {health ? `OK · $${health.month_spend_usd.toFixed(4)}` : "Offline"}
+              {health
+                ? `OK · ${formatCost(health.month_spend_usd, currency, masterBrain?.usd_inr_rate ?? 84.5)}`
+                : "Offline"}
             </Badge>
             <Badge variant={connected ? "secondary" : "outline"} className="hidden sm:inline-flex text-[11px]">
               {connected ? "Connected" : "Not connected"}

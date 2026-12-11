@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { apiFetch, type MasterBrainModel } from "@/lib/api";
+import { apiFetch, formatPrice1M, type MasterBrainModel } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface ModelDetailDialogProps {
@@ -57,15 +57,12 @@ export function ModelDetailDialog({
   onToggleCompare,
   onUseInChat,
 }: ModelDetailDialogProps) {
-  const { apiKey, currency, refreshAll } = useGateway();
+  const { apiKey, currency, masterBrain, refreshAll } = useGateway();
 
   if (!model) return null;
 
   function fmtPrice(usd?: number, inr?: number): string {
-    const u = usd ?? 0;
-    const i = inr ?? 0;
-    if (u === 0) return "$0 / ₹0";
-    return currency === "INR" ? `₹${i.toFixed(2)}` : `$${u.toFixed(2)}`;
+    return formatPrice1M(usd, inr, currency, masterBrain?.usd_inr_rate ?? 84.5);
   }
 
   const releaseDate = fmtDate(model.created);

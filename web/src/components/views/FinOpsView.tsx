@@ -44,7 +44,7 @@ const SUBPAGE_META: Record<SpendSubTab, { title: string; description: string }> 
 };
 
 export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps) {
-  const { currency, setCurrency, spendSubTab } = useGateway();
+  const { currency, setCurrency, spendSubTab, masterBrain } = useGateway();
   const [liveStatus, setLiveStatus] = useState<string>(
     "Click 'Sync OpenRouter Balance' to reconcile local SQLite spend with OpenRouter /api/v1/key.",
   );
@@ -121,7 +121,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
     return () => ctrl.abort();
   }, [loadLedger]);
 
-  const rate = ledger?.usd_inr_rate ?? 84.5;
+  const rate = ledger?.usd_inr_rate ?? masterBrain?.usd_inr_rate ?? 84.5;
   const soft = spend?.soft_alert_usd ?? 10;
   const cap = spend?.hard_cap_usd ?? 15;
   const pageMeta = SUBPAGE_META[spendSubTab] ?? SUBPAGE_META.overview;

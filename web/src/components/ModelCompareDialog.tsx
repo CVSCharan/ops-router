@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { MasterBrainModel } from "@/lib/api";
+import { formatPrice1M, type MasterBrainModel } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface ModelCompareDialogProps {
@@ -57,15 +57,12 @@ export function ModelCompareMatrix({
   ];
 
   function fmtPrice(usd?: number, inr?: number): string {
-    const u = usd ?? 0;
-    const i = inr ?? 0;
-    if (u === 0) return "$0 / ₹0";
-    return currency === "INR" ? `₹${i.toFixed(2)}` : `$${u.toFixed(2)}`;
+    return formatPrice1M(usd, inr, currency, usdInrRate);
   }
 
   function estTurnCost(m: MasterBrainModel): { usd: number; label: string } {
     const usd = (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000;
-    if (usd === 0) return { usd: 0, label: "$0 / ₹0" };
+    if (usd === 0) return { usd: 0, label: currency === "INR" ? "₹0" : "$0" };
     if (currency === "INR") {
       return { usd, label: `₹${(usd * usdInrRate).toFixed(3)}` };
     }
