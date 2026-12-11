@@ -6,8 +6,9 @@ The production bundle compiles directly into [`../src/ui/dist/`](../src/ui/dist/
 
 ## Views (`src/components/views/`)
 
-- `ChatView.tsx` — **Chat Playground** (virtual profiles, custom model ID, `$0` Free Models selector, SSE Markdown streaming)
-- `FinOpsView.tsx` — **FinOps Spend** (monthly cap gauge, 14-day Daily Spend SVG chart, OpenRouter `/api/v1/key` balance sync, Telegram alerts & digest)
+- `ChatView.tsx` — **Chat Playground** (dynamic profiles, bounded Multi-Chat history + Markdown/JSON export, `$0` Free Models selector, SSE Markdown streaming)
+- `FinOpsView.tsx` — **FinOps Spend** (monthly cap gauge, `$ USD`/`₹ INR` toggle, 14-day Daily Spend SVG chart, Request Spend Ledger with `generation_id` + CSV/JSON export + retention prune, OpenRouter `/api/v1/key` balance sync, Telegram alerts & digest)
+- `CatalogBrainView.tsx` — **Model Brain** (categorized OpenRouter catalog: `code`, `chat`, `image`, `audio`, `video`, `free`, USD/INR per-1M pricing, Top-5 weighted Master Brain picks, Urgent Refresh)
 - `ProfilesView.tsx` — **Profiles & Smoke** (`config/profiles.yaml` inspection, UCB1 Bandit rankings, catalog sync, 4-case smoke-test gate)
 - `GuardIdeView.tsx` — **Guard & IDE** (`orp-gateway doctor`, VS Code Roo Code / Continue connection snippets, loop events, metadata-only request logs)
 - `WorkspacesView.tsx` — **Workspaces** (ParaDev-style `.worktrees/<task>` management, per-task FinOps spend, diff preview, `pytest`-gated merge)

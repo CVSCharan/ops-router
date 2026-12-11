@@ -15,7 +15,7 @@ uv run orp-gateway init
 uv run orp-gateway serve
 ```
 
-- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env` (includes Chat Playground, **Free Models (`$0` Chat Only)** selector, FinOps Spend + 14-day Daily Analytics chart, OpenRouter Balance Sync & Telegram Digest, Doctor, Sync Catalog, Smoke Gate, UCB1 Bandit rankings, and **Parallel Workspaces**).
+- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env` (includes Multi-Chat Playground with Markdown/JSON export, **Model Brain** categorized Top-5 ranker + **Best Free Models (`$0`)**, FinOps Spend + **Request Spend Ledger** with `$ USD` / `₹ INR` & CSV/JSON export, 14-day Daily Analytics chart, OpenRouter Balance Sync & Telegram Digest, Doctor, Sync Catalog, Smoke Gate, UCB1 Bandit rankings, and **Parallel Workspaces**).
 - **VS Code Setup:** Point Roo Code / Continue to `http://127.0.0.1:4000/v1` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
 - **Health Check:** Run `uv run orp-gateway doctor` (add `--network` to test OpenRouter reachability).
 
@@ -36,6 +36,7 @@ uv run orp-gateway serve
 | `orp-gateway rank` | Ready | Displays UCB1 outcome-feedback rankings per role from SQLite telemetry. |
 | `orp-gateway digest` | Ready | Prints daily FinOps analytics digest (`--send` pushes to Telegram). |
 | `orp-gateway worktree` | Ready | Manages ParaDev-style isolated `.worktrees/` (`create`, `list`, `diff`, `merge`, `remove`). |
+| `orp-gateway brain` | Ready | Runs Master Brain categorized catalog & Top-5 ranking (`--refresh`, `--category`). |
 
 ---
 
@@ -78,12 +79,13 @@ orp-gateway/
 │   ├── service.py          # Windows/macOS/Linux autostart generator
 │   ├── update.py           # Tagged-release updater with test rollback
 │   ├── worktrees.py        # ParaDev-style isolated git worktree orchestrator
+│   ├── master_brain.py     # Categorized catalog, USD/INR pricing & Top-5 Master Brain ranker
 │   └── ui/dist/            # Compiled shadcn/ui + React static bundle served at /
 ├── web/                    # Vite + React + TypeScript + Tailwind v4 + shadcn/ui source
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (53 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (57 tests, external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```

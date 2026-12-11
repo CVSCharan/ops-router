@@ -72,8 +72,9 @@ Open `http://127.0.0.1:4000/` in your browser, paste your `GATEWAY_API_KEY` from
 
 | Tab | What You Can Do |
 | :--- | :--- |
-| **Chat Playground** | Test any virtual profile (`router/auto`, `router/coding`, `router/plan`, etc.), click **Load Free Models** for `$0` chat-only models, or enter a custom OpenRouter model ID. |
-| **FinOps Spend** | Track monthly spend vs. your \$10 soft alert and \$15 cap, view the **14-day Daily Spend SVG chart**, click **Sync OpenRouter Balance**, or send a **Test Alert / Daily Digest** to Telegram. |
+| **Chat Playground** | Test any profile from `config/profiles.yaml`, switch between bounded **Saved Chats** (exportable as Markdown/JSON), or load `$0` Free Models. |
+| **FinOps Spend** | Track monthly spend vs. \$10 soft alert and \$15 cap in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, search/export/prune the **Request Spend Ledger** (`generation_id`), sync OpenRouter balance, or send Telegram alerts. |
+| **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and run **Urgent Refresh** for weighted **Top-5** picks. |
 | **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
 | **Guard & IDE** | Run **Environment Doctor**, copy your VS Code Base URL/model mapping, and inspect recent loop events & metadata-only request logs. |
 | **Workspaces** | Create isolated `.worktrees/<task>` git workspaces, track per-task spend, preview **Diff**, and **Test & Merge** (`pytest` must pass before merging into `main`). |

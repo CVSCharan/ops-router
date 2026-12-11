@@ -137,4 +137,12 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 ## 6. Daily FinOps Analytics & Parallel Worktree Orchestration (M8)
 
 - **Daily Analytics & Telegram Digest (`src/db.py`, `src/alerts.py`):** Aggregates daily UTC spend, request counts, cached token share, fallbacks, and loop events (`GET /api/analytics/daily`, `orp-gateway digest [--send]`, `POST /api/actions/daily-digest`) and renders a 14-day SVG bar chart in the Web UI.
-- **ParaDev-Style Parallel Worktrees (`src/worktrees.py`):** Isolates concurrent coding tasks in `.worktrees/<task>` on `agent/<task>` branches, correlates per-task FinOps spend via `task_id`, previews diffs (`GET /api/worktrees/{task}/diff`), and runs `pytest` inside the worktree before fast-forward/merging into `main` (`orp-gateway worktree`, Web UI **Parallel Workspaces** tab).
+- **ParaDev-Style Parallel Worktrees (`src/worktrees.py`):** Isolates concurrent coding tasks in `.worktrees/<task>` on `agent/<task>` branches, correlates per-task FinOps spend via `task_id`, previews diffs (`GET /api/worktrees/{task}/diff`), and runs `pytest` inside the worktree before fast-forward/merging into `main` (`orp-gateway worktree`, Web UI **Workspaces** tab).
+
+---
+
+## 7. FinOps Spend Ledger, Bounded Multi-Chat & Master Brain (`v0.4.0`–`v0.5.0`)
+
+- **Penny-Accurate Request Spend Ledger (`src/db.py`, `src/gateway.py`):** Captures OpenRouter `generation_id` and exact `usage.cost` / `usage.total_cost` per request, exposes paginated filtering (`GET /api/ledger`), CSV/JSON export (`GET /api/ledger/export`), and retention cleanup (`DELETE /api/ledger`) without resetting monthly `budget_state` caps. Supports `$ USD` / `₹ INR` conversion via `USD_INR_RATE`.
+- **Bounded Multi-Chat (`chat_sessions` + `chat_messages`):** Persists up to `MAX_CHAT_SESSIONS` (25) and `MAX_MESSAGES_PER_CHAT` (100) in SQLite with auto-pruning, Markdown/JSON export (`GET /api/chats/{id}/export`), and 1-click delete.
+- **Master Brain Intelligence (`src/master_brain.py`):** Categorizes live OpenRouter models (`code`, `chat`, `image`, `audio`, `video`, `free`) with inferred levels (`fast`, `standard`, `architect`, `reasoning`), computes weighted Top-5 rankings (`0.35` paper prior + `0.35` local UCB1/smoke reliability + `0.15` capabilities + `0.15` cost efficiency), and caches snapshots (`orp-gateway brain --refresh`, `POST /api/master-brain/refresh`).

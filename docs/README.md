@@ -6,10 +6,10 @@
 
 ## 1. System Summary
 
-- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage`) alongside the local Web UI (`/`, `/api/spend`, `/api/analytics/daily`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
+- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage` + `generation_id`) alongside the local Web UI (`/`, `/api/spend`, `/api/ledger*`, `/api/chats*`, `/api/analytics/daily`, `/api/master-brain*`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
 - **VS Code + MCP + Harness Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), lean **MCPs** (Context7 + Git), and `NousResearch/hermes-agent`.
-- **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only) tracking 7 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`), \$15/month cap (\$10 buffer), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
-- **Parallel Worktrees & Model Lifecycle (`src/worktrees.py`, `src/sync_models.py`, `src/smoke_test.py`, `src/bandit.py`):** ParaDev-style `.worktrees/<task>` isolation with test-gated merge, OpenRouter catalog diffing (`GET /api/v1/models`), 4-case smoke-test promotion gate, and UCB1 outcome ranking.
+- **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only FinOps) tracking 9 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`, `chat_sessions`, `chat_messages`), \$15/month cap (\$10 buffer), `$ USD` / `₹ INR` conversion, 1–2 month Request Spend Ledger (CSV/JSON export + prune), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
+- **Master Brain, Worktrees & Model Lifecycle (`src/master_brain.py`, `src/worktrees.py`, `src/sync_models.py`, `src/smoke_test.py`, `src/bandit.py`):** Categorized catalog (`code`, `chat`, `image`, `audio`, `video`, `free`) with weighted Top-5 picks, ParaDev-style `.worktrees/<task>` isolation with test-gated merge, OpenRouter catalog diffing, 4-case smoke-test promotion gate, and UCB1 outcome ranking.
 
 ---
 
@@ -34,6 +34,6 @@
 
 ## 3. Current Status
 
-- **Implemented (`v0.3.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M8**, visual user guide ([user-guide.md](./user-guide.md)), and the **`shadcn/ui` + React + Tailwind v4** cockpit (`web/` → `src/ui/dist/`) with Dark/Light theme, `Ctrl+K` command palette, Markdown chat, 14-day Daily Analytics, OpenRouter `/api/v1/key` sync, Telegram alerts/digest, and ParaDev-style `.worktrees/` orchestrator.
-- **Verification:** **53 hermetic tests** passing (`pytest`), `ruff` clean, `web-build` + 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified green, and `main` branch protection enabled on GitHub.
+- **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M8**, plus Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d retention), bounded Multi-Chat (`chat_sessions`/`chat_messages`), and **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`, **Model Brain** tab).
+- **Verification:** **57 hermetic tests** passing (`pytest`), `ruff` clean, `oxlint` 0 errors, `web-build` + 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified.
 - **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
