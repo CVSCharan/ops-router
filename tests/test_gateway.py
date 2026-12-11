@@ -486,11 +486,22 @@ def test_streaming_transient_503_triggers_fallback_retry() -> None:
         attempts.append(body["model"])
         if len(attempts) == 1:
             return httpx.Response(503, text="upstream 503")
-        sse = (
-            'data: {"id":"1","model":"google/gemini-2.5-pro","choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
-            'data: {"id":"1","model":"google/gemini-2.5-pro","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"cost":0.0001}}\n\n'
-            "data: [DONE]\n\n"
-        ).encode("utf-8")
+        c1 = json.dumps(
+            {
+                "id": "1",
+                "model": "google/gemini-2.5-pro",
+                "choices": [{"index": 0, "delta": {"content": "hi"}}],
+            }
+        )
+        c2 = json.dumps(
+            {
+                "id": "1",
+                "model": "google/gemini-2.5-pro",
+                "choices": [],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0001},
+            }
+        )
+        sse = f"data: {c1}\n\ndata: {c2}\n\ndata: [DONE]\n\n".encode("utf-8")
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse)
 
     gateway.app.state.upstream_transport = httpx.MockTransport(handler)
@@ -507,7 +518,7 @@ def test_streaming_transient_503_triggers_fallback_retry() -> None:
     )
     assert resp.status_code == 200
     assert attempts == ["anthropic/claude-sonnet-4", "google/gemini-2.5-pro"]
-    assert '"content":"hi"' in resp.text
+    assert '"content": "hi"' in resp.text
 
     with db.get_connection(gateway.settings.db_path) as conn:
         row = conn.execute(
