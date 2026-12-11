@@ -155,7 +155,7 @@ def handle_rpc_message(
             "result": {
                 "protocolVersion": _PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "orp-gateway", "version": "0.5.0"},
+                "serverInfo": {"name": "orp-gateway", "version": "0.5.1"},
             },
         }
 

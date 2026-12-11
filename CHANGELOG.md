@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
 ### Added
 - **Hermes Agent Chat Runner (`src/hermes_bridge.py`, `src/routes_hermes.py`):** Added `GET /api/hermes/status` and `POST /api/hermes/run` (SSE) plus the **Runner** (`Direct Chat` / `Hermes Agent`) selector in **Chat**, scoped to the active Workspace/Worktree with `OPENROUTER_API_KEY` stripped from child env (`92` Python + `6` Vitest passed).
 

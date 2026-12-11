@@ -89,7 +89,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         _app.state.shared_client = None
 
 
-app = FastAPI(title="ORP Gateway Local AI Gateway", version="0.5.0", lifespan=_lifespan)
+app = FastAPI(title="ORP Gateway Local AI Gateway", version="0.5.1", lifespan=_lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
