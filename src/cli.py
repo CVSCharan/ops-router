@@ -1,4 +1,4 @@
-"""Cross-platform CLI for 9x-ops (init, serve, doctor)."""
+"""Cross-platform CLI for ops-router (init, serve, doctor)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,9 @@ def cmd_init(
         content = content.replace("local-dev-key-change-me", generated_gw_key)
 
         if not non_interactive:
-            entered = getpass.getpass("Enter OPENROUTER_API_KEY (leave blank to set later): ").strip()
+            entered = getpass.getpass(
+                "Enter OPENROUTER_API_KEY (leave blank to set later): "
+            ).strip()
             if entered:
                 content = content.replace("sk-or-v1-replace-me", entered)
 
@@ -123,7 +125,11 @@ def cmd_doctor(
     log_writable = _check_dir_writable(settings.usage_log_path.parent)
 
     checks = [
-        ("python>=3.13", py_ok, f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
+        (
+            "python>=3.13",
+            py_ok,
+            f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        ),
         ("env_file_present", env_exists, str(env_file)),
         ("openrouter_key_set", key_set, "configured" if key_set else "missing/placeholder"),
         (f"port_{port}_free", port_free, "free" if port_free else "in use"),
@@ -152,15 +158,17 @@ def cmd_doctor(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the 9x-ops CLI argument parser."""
-    parser = argparse.ArgumentParser(prog="9x-ops", description="9X Ops Router CLI")
+    """Build the ops-router CLI argument parser."""
+    parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init_p = sub.add_parser("init", help="Initialize .env and data/log directories")
     init_p.add_argument("--non-interactive", action="store_true", help="Skip API key prompt")
 
     serve_p = sub.add_parser("serve", help="Run the local gateway on 127.0.0.1")
-    serve_p.add_argument("--host", default="127.0.0.1", help="Loopback bind host (127.0.0.1 or ::1)")
+    serve_p.add_argument(
+        "--host", default="127.0.0.1", help="Loopback bind host (127.0.0.1 or ::1)"
+    )
     serve_p.add_argument("--port", type=int, default=4000, help="TCP port (default: 4000)")
 
     doc_p = sub.add_parser("doctor", help="Check local environment health")

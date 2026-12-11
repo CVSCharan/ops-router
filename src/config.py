@@ -1,4 +1,4 @@
-"""Configuration and profile loading for the 9x-ops local gateway."""
+"""Configuration and profile loading for the ops-router local gateway."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ DEFAULT_PROFILES_PATH = BASE_DIR / "config" / "profiles.yaml"
 
 def default_data_dir() -> Path:
     """Return OS-appropriate application data directory."""
-    return user_data_path(appname="9x-ops", ensure_exists=False)
+    return user_data_path(appname="ops-router", ensure_exists=False)
 
 
 def default_log_dir() -> Path:
     """Return OS-appropriate application log directory."""
-    return user_log_path(appname="9x-ops", ensure_exists=False)
+    return user_log_path(appname="ops-router", ensure_exists=False)
 
 
 def default_usage_log_path() -> Path:
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     monthly_cap_usd: float = 15.0
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
-    openrouter_app_name: str = "9x-ops-gateway"
+    openrouter_app_name: str = "ops-router-gateway"
     profiles_path: Path = DEFAULT_PROFILES_PATH
     data_dir: Path = Field(default_factory=default_data_dir)
     usage_log_path: Path = Field(default_factory=default_usage_log_path)

@@ -16,13 +16,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from src.config import ProfileConfig, Settings, load_profiles
 
-logger = logging.getLogger("9x-ops-gateway")
+logger = logging.getLogger("ops-router-gateway")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 settings = Settings()
 profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
 
-app = FastAPI(title="9x-ops Local AI Gateway", version="0.1.0")
+app = FastAPI(title="ops-router Local AI Gateway", version="0.1.0")
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
@@ -71,7 +71,9 @@ def _normalize_params(payload: dict[str, Any], profile: ProfileConfig | None) ->
 
     cleaned = dict(payload)
     if profile.allow_params:
-        allowed = set(profile.allow_params) | _REQUIRED_PAYLOAD_KEYS | {"models", "provider", "plugins"}
+        allowed = (
+            set(profile.allow_params) | _REQUIRED_PAYLOAD_KEYS | {"models", "provider", "plugins"}
+        )
         cleaned = {k: v for k, v in cleaned.items() if k in allowed}
 
     for key in profile.deny_params:
@@ -110,9 +112,7 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
         # Apply auto-router allowed_models filter when present
         if profile.allowed_models:
             existing_plugins = list(payload.get("plugins") or [])
-            existing_plugins.append(
-                {"id": "auto-router", "allowed_models": profile.allowed_models}
-            )
+            existing_plugins.append({"id": "auto-router", "allowed_models": profile.allowed_models})
             payload["plugins"] = existing_plugins
     else:
         # Direct passthrough model: still enforce a sane default max_tokens ceiling
@@ -130,7 +130,9 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
 
 def _openrouter_headers() -> dict[str, str]:
     """Build headers for upstream OpenRouter requests."""
-    if not settings.openrouter_api_key or settings.openrouter_api_key.startswith("sk-or-v1-replace"):
+    if not settings.openrouter_api_key or settings.openrouter_api_key.startswith(
+        "sk-or-v1-replace"
+    ):
         raise HTTPException(status_code=500, detail="OPENROUTER_API_KEY is not configured in .env")
     return {
         "Authorization": f"Bearer {settings.openrouter_api_key}",
@@ -193,7 +195,7 @@ def list_models() -> dict[str, Any]:
             "id": name,
             "object": "model",
             "created": now,
-            "owned_by": "9x-ops-router",
+            "owned_by": "ops-router-router",
             "description": cfg.description,
         }
         for name, cfg in profiles.items()

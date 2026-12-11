@@ -1,8 +1,8 @@
-# AGENTS.md — 9X Ops Router
+# AGENTS.md — OPS Router
 
 ## Project Goal
-**9X Ops Router** is a small, self-hosted, cross-platform OpenAI-compatible gateway (`http://127.0.0.1:4000/v1`) that routes coding requests from **VS Code (Roo Code + Continue)** to the right **OpenRouter** model, enforces a **\$15/month** budget, prevents retry loops, and logs spend.
-Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv run 9x-ops init` → `uv run 9x-ops serve` (under 5 minutes).
+**OPS Router** is a small, self-hosted, cross-platform OpenAI-compatible gateway (`http://127.0.0.1:4000/v1`) that routes coding requests from **VS Code (Roo Code + Continue)** to the right **OpenRouter** model, enforces a **\$15/month** budget, prevents retry loops, and logs spend.
+Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv run ops-router init` → `uv run ops-router serve` (under 5 minutes).
 
 ## Tool Split
 - **Antigravity IDE agent:** Builds and maintains this repository (uses its own Gemini quota).
@@ -13,30 +13,30 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 
 ## Non-Negotiables
 1. **Local-only security:** Bind strictly to `127.0.0.1:4000`, require `GATEWAY_API_KEY` Bearer auth, and **never commit secrets** (`.env`, `logs/`, `data/`, `*.db` stay in `.gitignore`).
-2. **Cross-platform portability:** No platform-only scripts (`.ps1`/`.sh`/Makefile). Use the `9x-ops` Python CLI, `uv`, `pathlib` for all paths, UTF-8 everywhere, LF line endings (`.gitattributes`/`.editorconfig`), and OS-appropriate data/log paths. Every feature must pass the CI matrix (Windows, macOS, Ubuntu).
+2. **Cross-platform portability:** No platform-only scripts (`.ps1`/`.sh`/Makefile). Use the `ops-router` Python CLI, `uv`, `pathlib` for all paths, UTF-8 everywhere, LF line endings (`.gitattributes`/`.editorconfig`), and OS-appropriate data/log paths. Every feature must pass the CI matrix (Windows, macOS, Ubuntu).
 3. **Accuracy-first routing:** Never route `coding` or `plan` to weak/tiny models, and never fall back to them. Reserve `fast`/`free` for zero-risk utility tasks.
 4. **Transparent streaming:** Stream SSE `tool_calls` without buffering (`stream_options: {"include_usage": true}`) and normalize unsupported parameters per provider.
 5. **Budget & data guardrails:** Hard monthly cap **\$15/month** (soft alert at **\$10**, last **\$5** reserved as a buffer that halts `reasoning`/`plan` escalations cleanly). Enforce via embedded SQLite (`budget_state`, WAL mode) before every upstream call—no Postgres, Redis, vector DB, or semantic cache. Log metadata only; debug body capture is opt-in with automatic expiry.
 6. **Loop prevention:** Hash the last 3 tool calls / edit diffs per session; escalate once to `router/reasoning` or halt cleanly on repeat.
 
 ## Milestones (Build One at a Time)
-- **M1:** Cross-platform package (`pyproject.toml`, `uv.lock`, `9x-ops` CLI: `init`, `serve`, `doctor`), `config/profiles.yaml`, `/health`, `/v1/models`, `/v1/chat/completions`, devcontainer, optional `Dockerfile` (`127.0.0.1` only), and 3-OS CI matrix.
-- **M2:** SQLite FinOps telemetry (5 tables, metadata-only), prompt caching, reliability-first fallbacks, `router/auto` heuristic, hash-based loop guard, and `9x-ops spend`.
-- **M3:** `9x-ops sync-models` discovery + diff report + 4-case `9x-ops smoke-test` gate (`tool_call`, `diff_edit`, `json_mode`, `reasoning`).
-- **M4:** VS Code IDE config kit (Roo Code + Continue + lean MCPs + `.clineignore`/`.rooignore`), `9x-ops service install` autostart, clean-machine 3-OS acceptance check, and 1-week real-world test.
+- **M1:** Cross-platform package (`pyproject.toml`, `uv.lock`, `ops-router` CLI: `init`, `serve`, `doctor`), `config/profiles.yaml`, `/health`, `/v1/models`, `/v1/chat/completions`, devcontainer, optional `Dockerfile` (`127.0.0.1` only), and 3-OS CI matrix.
+- **M2:** SQLite FinOps telemetry (5 tables, metadata-only), prompt caching, reliability-first fallbacks, `router/auto` heuristic, hash-based loop guard, and `ops-router spend`.
+- **M3:** `ops-router sync-models` discovery + diff report + 4-case `ops-router smoke-test` gate (`tool_call`, `diff_edit`, `json_mode`, `reasoning`).
+- **M4:** VS Code IDE config kit (Roo Code + Continue + lean MCPs + `.clineignore`/`.rooignore`), `ops-router service install` autostart, clean-machine 3-OS acceptance check, and 1-week real-world test.
 - **M5:** GitHub remote workflow (`.github/` templates, labels, branch protection, `CODEOWNERS`, Jules/cloud agent setup, tagged-release updates).
 
 ## Maintenance & Git Rules
-- **Local runtime only:** Do not deploy to a public server. Run locally via `uv run 9x-ops serve` (or `9x-ops service install`).
+- **Local runtime only:** Do not deploy to a public server. Run locally via `uv run ops-router serve` (or `ops-router service install`).
 - **Branching:** `main` is always working. Build each milestone on a short-lived `feat/m<N>-...` branch and merge after acceptance checks pass.
 - **Releases & Rollback:** Tag working milestones as `v0.1.0`, `v0.2.0`, etc., and update `CHANGELOG.md`. If an update breaks your editor, `git checkout <last-tag>` and restart.
-- **Model updates via Git:** Run `9x-ops sync-models` weekly/monthly, review the `config/profiles.yaml` diff in a PR, run `9x-ops smoke-test`, and merge only after it passes.
+- **Model updates via Git:** Run `ops-router sync-models` weekly/monthly, review the `config/profiles.yaml` diff in a PR, run `ops-router smoke-test`, and merge only after it passes.
 - **CI:** Keep GitHub Actions free-tier (3-OS matrix: lint, unit tests, secret scan—no live model calls in CI).
 
 ## Remote Work (Two-Lane GitHub Flow)
 - **Lane A (Desk):** VS Code + Roo Code + Continue → `127.0.0.1:4000/v1` (OpenRouter \$15/month cap).
 - **Lane B (On the Move):** Phone → GitHub Issue (`agent-ok`) → Cloud Agent (Jules default) → CI → Manual PR review & merge.
-- **Safety Rules:** Cloud agents (**Jules** default for Lane B; Copilot/Claude Code as fallbacks) never receive `OPENROUTER_API_KEY` or real secrets; all tests mock network calls. Never auto-merge PRs. Keep remote issues scoped to one small milestone slice. `9x-ops` (`serve` / `update`) pulls only verified **tagged releases** (`v0.x.0`).
+- **Safety Rules:** Cloud agents (**Jules** default for Lane B; Copilot/Claude Code as fallbacks) never receive `OPENROUTER_API_KEY` or real secrets; all tests mock network calls. Never auto-merge PRs. Keep remote issues scoped to one small milestone slice. `ops-router` (`serve` / `update`) pulls only verified **tagged releases** (`v0.x.0`).
 
 ## Context Docs
 - [docs/README.md](./docs/README.md)

@@ -1,4 +1,4 @@
-# 9X Ops — Personal "Cursor-Style" AI Coding Stack (OpenRouter + MCP)
+# OPS — Personal "Cursor-Style" AI Coding Stack (OpenRouter + MCP)
 
 > **Purpose:** Central context-retrieval hub for building a cost-effective, personal Cursor-equivalent coding setup using open-source IDE agents, MCP servers, and a local OpenRouter smart-routing gateway.
 
@@ -6,7 +6,7 @@
 
 ## 1. What We Are Building
 
-Instead of paying \$20+/month for a locked-in AI IDE subscription—or reinventing an IDE from scratch—we are assembling an **industry-standard, cross-platform, personal Cursor-like stack** (`git clone` → `uv sync` → `uv run 9x-ops init` → `uv run 9x-ops serve`):
+Instead of paying \$20+/month for a locked-in AI IDE subscription—or reinventing an IDE from scratch—we are assembling an **industry-standard, cross-platform, personal Cursor-like stack** (`git clone` → `uv sync` → `uv run ops-router init` → `uv run ops-router serve`):
 
 1. **IDE + Agent Layer (VS Code):** Open-source coding agents (**Roo Code / Cline** for multi-file agentic edits & terminal execution + **Continue** for fast inline tab-autocomplete).
 2. **Tooling & Context Layer (MCP):** Model Context Protocol servers giving the agent deep repository, documentation, and web/tool context cleanly.

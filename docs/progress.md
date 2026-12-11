@@ -10,11 +10,11 @@
 | Phase | Name | Goal | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
-| **Phase 1** | Cross-Platform Gateway & Packaging | Package `9x-ops` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
+| **Phase 1** | Cross-Platform Gateway & Packaging | Package `ops-router` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | Add prompt-caching headers, automatic provider fallbacks, zero-cost `router/auto` heuristic, and local token/spend tracking. | `PENDING` |
 | **Phase 3** | Model Discovery & Update Pipeline | Build `sync_models.py` to query `GET /api/v1/models`, diff new releases/price drops/deprecations, and safely update `profiles.yaml`. | `PENDING` |
 | **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `PENDING` |
-| **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `9x-ops` (`serve`/`update`). | `PENDING` |
+| **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `ops-router` (`serve`/`update`). | `PENDING` |
 
 ---
 
@@ -27,12 +27,12 @@
 - [ ] Create OpenRouter account/API key with \$15/month hard limit and add to `.env`.
 
 ### Phase 1: Cross-Platform Gateway & Packaging (M1)
-- [ ] Package project with `uv` (`pyproject.toml`, `uv.lock`, `.gitattributes`, `.editorconfig`, `.env.example`, `.gitignore`) and `9x-ops` CLI entry point (`init`, `serve`, `doctor`).
+- [ ] Package project with `uv` (`pyproject.toml`, `uv.lock`, `.gitattributes`, `.editorconfig`, `.env.example`, `.gitignore`) and `ops-router` CLI entry point (`init`, `serve`, `doctor`).
 - [ ] Implement `/health` and `/v1/models` endpoints exposing virtual coding-role profiles + passthrough models.
 - [ ] Implement `/v1/chat/completions` with transparent async SSE `tool_calls` streaming, `include_usage`, and provider parameter normalization.
 - [ ] Bind strictly to `127.0.0.1:4000` with local `GATEWAY_API_KEY` auth and default `max_tokens` guardrails (using `pathlib` + UTF-8 everywhere).
 - [ ] Add `devcontainer.json`, optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only), pre-commit hooks, and 3-OS GitHub Actions CI matrix (Windows, macOS, Ubuntu).
-- [ ] Verify end-to-end `9x-ops doctor`, `/health`, and streaming + tool-call unit tests across all 3 OSes.
+- [ ] Verify end-to-end `ops-router doctor`, `/health`, and streaming + tool-call unit tests across all 3 OSes.
 
 ### Phase 2: Prompt Caching, Fallbacks & Telemetry
 - [ ] Pass OpenRouter prompt-caching parameters for repeated agent system prompts.
@@ -51,9 +51,9 @@
 - [ ] Point Roo Code / Cline **Plan** mode to `router/plan` and **Act/Code** mode to `router/coding`.
 - [ ] Point Continue tab-autocomplete to `router/autocomplete` (Ollama or fast cloud model).
 - [ ] Configure lean MCP stack (e.g., Context7 + Git, disabling unused MCPs to save tokens).
-- [ ] Add `.clineignore` / `.rooignore`, concise `AGENTS.md` template, and `9x-ops service install` (Task Scheduler / `launchd` / `systemd`).
-- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run 9x-ops init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
-- [ ] Run a 1-week real-world coding test and review `9x-ops spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
+- [ ] Add `.clineignore` / `.rooignore`, concise `AGENTS.md` template, and `ops-router service install` (Task Scheduler / `launchd` / `systemd`).
+- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run ops-router init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
+- [ ] Run a 1-week real-world coding test and review `ops-router spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
 
 ### Phase 5: GitHub Remote Workflow (On-the-Move Lane)
 - [ ] Add `.github/ISSUE_TEMPLATE/` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
@@ -76,4 +76,4 @@
 | 2026-12-11 | Resolved doc inconsistencies: standardized profile names (`autocomplete`, `fast`, `plan`, `coding`, `reasoning`, `free`, `auto`), defined `router/auto` heuristic, hash-based loop detection, budget-aware fallbacks, and smoke-testing of fallback models. | Eliminates ambiguity before Phase 1 implementation. |
 | 2026-12-11 | Locked Phase 0 defaults: Custom Python Gateway, Roo Code + Continue, cloud-only start (Ollama-ready), \$15/mo hard cap (\$10 soft alert / \$5 buffer). | Enables immediate Phase 1 scaffolding with clean, minimal setup overhead. |
 | 2026-12-11 | Adopted two-lane remote workflow (Lane A: local gateway at desk; Lane B: Phone → GitHub Issue → Cloud Agent → PR → tagged release) and added Phase 5. | Enables safe mobile tasking via GitHub without exposing `127.0.0.1:4000` or sharing OpenRouter secrets with cloud agents. |
-| 2026-12-11 | Standardized on cross-platform `uv` + `9x-ops` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
+| 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |

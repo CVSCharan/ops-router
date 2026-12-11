@@ -1,5 +1,5 @@
 [project]
-name = "9x-ops"
+name = "ops-router"
 version = "0.1.0"
 description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
 readme = "docs/README.md"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-9x-ops = "src.cli:main"
+ops-router = "src.cli:main"
 
 [dependency-groups]
 dev = [

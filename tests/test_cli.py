@@ -1,4 +1,4 @@
-"""Unit tests for the 9x-ops cross-platform CLI."""
+"""Unit tests for the ops-router cross-platform CLI."""
 
 from __future__ import annotations
 

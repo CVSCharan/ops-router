@@ -1,4 +1,4 @@
-"""Hermetic unit tests for the 9x-ops M1a local gateway."""
+"""Hermetic unit tests for the ops-router M1a local gateway."""
 
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ TEST_TIMEOUT_SECONDS = 5.0
 def _request(method: str, path: str, **kwargs) -> httpx.Response:
     async def _call() -> httpx.Response:
         transport = httpx.ASGITransport(app=gateway.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:4000") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:4000"
+        ) as client:
             return await asyncio.wait_for(
                 client.request(method, path, **kwargs),
                 timeout=TEST_TIMEOUT_SECONDS,
@@ -206,4 +208,3 @@ def test_socket_guard_blocks_external_connection() -> None:
             sock.connect(("93.184.216.34", 80))
     finally:
         sock.close()
-
