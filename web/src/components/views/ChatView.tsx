@@ -144,6 +144,7 @@ export function ChatView({
   >([]);
   const [dragOver, setDragOver] = useState(false);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
+  const [wsOpen, setWsOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [slugOpen, setSlugOpen] = useState(false);
@@ -802,7 +803,7 @@ export function ChatView({
             value={taskId}
             onValueChange={async (val) => {
               if (val === "ws:__create__") {
-                setWtOpen(true);
+                setWsOpen(true);
                 return;
               }
               if (val.startsWith("ws:")) {
@@ -886,18 +887,37 @@ export function ChatView({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setWtOpen(true)}
+              onClick={() => setWsOpen(true)}
             >
-              <GitBranch className="h-3.5 w-3.5" />
+              <FolderPlus className="h-3.5 w-3.5" />
               Workspaces
-              {((workspace?.workspaces?.length ?? 0) > 0 || worktrees.length > 0) && (
+              {(workspace?.workspaces?.length ?? 0) > 0 && (
                 <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
-                  {(workspace?.workspaces?.length ?? 0) + worktrees.length}
+                  {workspace?.workspaces?.length}
                 </Badge>
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Create, switch, import/export workspaces &amp; manage .worktrees/</TooltipContent>
+          <TooltipContent>Create, open, switch, or import/export .code-workspace</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setWtOpen(true)}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              Worktrees
+              {worktrees.length > 0 && (
+                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
+                  {worktrees.length}
+                </Badge>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Isolate parallel coding branches in .worktrees/&lt;task&gt; &amp; run pytest before merging</TooltipContent>
         </Tooltip>
 
         <Button
@@ -1412,19 +1432,19 @@ export function ChatView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={wtOpen} onOpenChange={setWtOpen}>
+      <Dialog open={wsOpen} onOpenChange={setWsOpen}>
         <DialogContent
-          aria-label="Manage Git Worktrees"
-          className="max-w-4xl max-h-[85vh] overflow-y-auto p-5 space-y-4"
+          aria-label="Manage Workspaces"
+          className="max-w-3xl max-h-[85vh] overflow-y-auto p-5 space-y-4"
         >
           <div className="flex items-center justify-between border-b border-border pb-2">
             <div>
-              <h3 className="text-sm font-semibold">Parallel Git Worktrees</h3>
+              <h3 className="text-sm font-semibold">Workspaces</h3>
               <p className="text-[11px] text-muted-foreground">
-                Isolate parallel coding tasks in .worktrees/&lt;task&gt; and run pytest before merging.
+                Create, switch, add multi-repo folders, or import/export VS Code &amp; Antigravity .code-workspace files.
               </p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setWtOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setWsOpen(false)}>
               Close
             </Button>
           </div>
@@ -1668,6 +1688,25 @@ export function ChatView({
               </Button>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={wtOpen} onOpenChange={setWtOpen}>
+        <DialogContent
+          aria-label="Manage Git Worktrees"
+          className="max-w-4xl max-h-[85vh] overflow-y-auto p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div>
+              <h3 className="text-sm font-semibold">Isolated Worktrees</h3>
+              <p className="text-[11px] text-muted-foreground">
+                Isolate parallel coding branches in .worktrees/&lt;task&gt; and run pytest before merging.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setWtOpen(false)}>
+              Close
+            </Button>
+          </div>
           <WorkspacesView
             apiKey={apiKey}
             worktrees={worktrees}
