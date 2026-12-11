@@ -117,8 +117,10 @@ describe("ModelDetailDialog & ModelCompareDialog", () => {
     );
 
     expect(screen.getByText("Side-by-Side Model Comparison (2/4)")).toBeInTheDocument();
-    expect(screen.getByText("Claude Sonnet 4")).toBeInTheDocument();
-    expect(screen.getByText("Qwen3 Coder Free")).toBeInTheDocument();
+    expect(screen.getByText("Weighted Score Comparison")).toBeInTheDocument();
+    expect(screen.getByText("Context Window & Est. Turn Cost")).toBeInTheDocument();
+    expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Qwen3 Coder Free").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("91.2 / 100")).toBeInTheDocument();
     expect(screen.getByText("79.4 / 100")).toBeInTheDocument();
   });

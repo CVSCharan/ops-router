@@ -37,10 +37,24 @@ export function ModelCompareMatrix({
   if (models.length === 0) return null;
 
   const maxScore = Math.max(...models.map((m) => m.master_score));
-  const maxContext = Math.max(...models.map((m) => m.context_length));
-  const minTurnUsd = Math.min(
-    ...models.map((m) => (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000),
+  const maxContext = Math.max(...models.map((m) => m.context_length), 1);
+  const turnCosts = models.map(
+    (m) => (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000,
   );
+  const minTurnUsd = Math.min(...turnCosts);
+  const maxTurnUsd = Math.max(...turnCosts, 0.0001);
+  const SERIES_COLORS = [
+    "bg-emerald-500",
+    "bg-sky-500",
+    "bg-amber-500",
+    "bg-violet-500",
+  ];
+  const SERIES_DOTS = [
+    "text-emerald-500",
+    "text-sky-500",
+    "text-amber-500",
+    "text-violet-500",
+  ];
 
   function fmtPrice(usd?: number, inr?: number): string {
     const u = usd ?? 0;
@@ -59,7 +73,86 @@ export function ModelCompareMatrix({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold">Weighted Score Comparison</span>
+            <span className="font-mono text-[10px] text-muted-foreground">0 – 100 scale</span>
+          </div>
+          <div className="space-y-2.5">
+            {models.map((m, idx) => (
+              <div key={m.id} className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                    <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${SERIES_COLORS[idx % 4]}`} />
+                    <span className="truncate">{m.name}</span>
+                  </span>
+                  <span className={`font-mono font-semibold tabular-nums ${SERIES_DOTS[idx % 4]}`}>
+                    {m.master_score}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-all ${SERIES_COLORS[idx % 4]}`}
+                    style={{ width: `${Math.min(100, Math.max(4, m.master_score))}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+                  <span>Prior {m.breakdown.paper_prior}</span>
+                  <span>Local {m.breakdown.local_reliability}</span>
+                  <span>Specs {m.breakdown.capability}</span>
+                  <span>Cost {m.breakdown.cost_efficiency}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold">Context Window &amp; Est. Turn Cost</span>
+            <span className="font-mono text-[10px] text-muted-foreground">20k in / 2k out</span>
+          </div>
+          <div className="space-y-2.5">
+            {models.map((m, idx) => {
+              const ctxPct = Math.max(6, Math.round((m.context_length / maxContext) * 100));
+              const est = estTurnCost(m);
+              const costPct = est.usd === 0 ? 3 : Math.max(6, Math.round((est.usd / maxTurnUsd) * 100));
+              return (
+                <div key={m.id} className="space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{m.name}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                      {fmtTokens(m.context_length)} ctx · {est.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted" title={`Context: ${fmtTokens(m.context_length)}`}>
+                      <div
+                        className={`h-full rounded-full ${SERIES_COLORS[idx % 4]}`}
+                        style={{ width: `${ctxPct}%` }}
+                      />
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted" title={`Est. Turn Cost: ${est.label}`}>
+                      <div
+                        className={`h-full rounded-full opacity-75 ${SERIES_COLORS[idx % 4]}`}
+                        style={{ width: `${costPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between border-t border-border/60 pt-2 text-[10px] text-muted-foreground">
+            <span>Left bar: Context capacity (longer = larger)</span>
+            <span>Right bar: Est. turn cost (shorter = cheaper)</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
       <Table>
             <TableHeader>
               <TableRow>
@@ -251,6 +344,7 @@ export function ModelCompareMatrix({
               )}
             </TableBody>
       </Table>
+      </div>
     </div>
   );
 }
