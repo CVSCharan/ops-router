@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -95,3 +96,32 @@ async def send_telegram_alert_once(
     except httpx.HTTPError as exc:
         logger.warning("Async Telegram alert failed: %s", exc)
         return False
+
+
+def build_daily_digest(settings: Settings, date_str: str | None = None) -> str:
+    """Build a concise daily FinOps & reliability digest string."""
+    target_day = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    daily = db.get_daily_analytics(settings.db_path, days=30)
+    day_row = next((d for d in daily if d["date"] == target_day), None)
+    month_spent = db.get_month_spend(
+        settings.db_path,
+        month=target_day[:7],
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
+    remaining = max(0.0, round(settings.monthly_cap_usd - month_spent, 4))
+
+    if day_row is None:
+        return (
+            f"OPS Router Daily Digest ({target_day}): 0 requests, $0.0000 today | "
+            f"Month: ${month_spent:.4f} / ${settings.monthly_cap_usd:.2f} "
+            f"(${remaining:.2f} remaining)"
+        )
+
+    return (
+        f"OPS Router Daily Digest ({target_day}): "
+        f"{day_row['requests']} reqs, ${day_row['cost_usd']:.4f} today, "
+        f"{day_row['cache_hit_pct']}% cached, {day_row['loops']} loops | "
+        f"Month: ${month_spent:.4f} / ${settings.monthly_cap_usd:.2f} "
+        f"(${remaining:.2f} remaining)"
+    )

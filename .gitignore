@@ -14,5 +14,6 @@ venv/
 # Local runtime artifacts
 logs/
 data/
+.worktrees/
 *.db
 *.sqlite3

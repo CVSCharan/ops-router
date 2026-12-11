@@ -17,6 +17,7 @@
 | **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `ops-router update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
 | **Phase 6** | Embedded Local Web UI | Single-file local Web UI (`http://127.0.0.1:4000/`) + `/api/spend`, `/api/events`, `/api/profiles` (`DONE`). | `DONE` |
 | **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
+| **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`ops-router digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
 
 ---
 
@@ -65,6 +66,10 @@
 - [x] Implement pure-Python UCB1 outcome scorer (`src/bandit.py`) over SQLite `requests` and `loop_events`.
 - [x] Expose `ops-router rank` CLI and authenticated `GET /api/bandit` endpoint.
 - [x] Document `NousResearch/hermes-agent` integration in `ide/hermes-agent-setup.md`.
+
+### Phase 8: Daily Analytics & Parallel Worktree Orchestrator (M8 Done)
+- [x] **M8a:** Add 14-day daily FinOps rollups (`db.get_daily_analytics`), `alerts.build_daily_digest`, `ops-router digest [--send]`, `GET /api/analytics/daily`, `POST /api/actions/daily-digest`, and 14-day SVG bar chart in the Web UI.
+- [x] **M8b:** Add ParaDev-style isolated git worktree orchestrator (`src/worktrees.py`), `ops-router worktree create|list|diff|merge|remove`, `/api/worktrees*` endpoints with test-gated merge (`pytest`), and Web UI **Parallel Workspaces** tab.
 
 ---
 

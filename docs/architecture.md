@@ -131,3 +131,10 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 - **UI-vs-CLI Boundary:** Read/eval operations (`spend`, `events`, `profiles`, `bandit`, and optional `doctor` / `sync-models` / `smoke-test` triggers) belong in the authenticated UI; secret-writing (`ops-router init`) and git-mutating (`ops-router update`) commands remain **CLI-only**.
 - **Runtime Hardening:** `GET /` enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and XSS-safe DOM rendering (`textContent`); `httpx.AsyncClient` connection pooling and `X-Request-Id` headers are enabled across `/v1/*`.
 - **Free Models (`$0` Chat Only):** `GET /api/free-models` lists text-capable `$0` / `:free` models for testing and low-risk chat, while `POST /v1/chat/completions` rejects `:free` requests carrying `tools` with `HTTP 400` so agentic coding workflows stay on vetted models.
+
+---
+
+## 6. Daily FinOps Analytics & Parallel Worktree Orchestration (M8)
+
+- **Daily Analytics & Telegram Digest (`src/db.py`, `src/alerts.py`):** Aggregates daily UTC spend, request counts, cached token share, fallbacks, and loop events (`GET /api/analytics/daily`, `ops-router digest [--send]`, `POST /api/actions/daily-digest`) and renders a 14-day SVG bar chart in the Web UI.
+- **ParaDev-Style Parallel Worktrees (`src/worktrees.py`):** Isolates concurrent coding tasks in `.worktrees/<task>` on `agent/<task>` branches, correlates per-task FinOps spend via `task_id`, previews diffs (`GET /api/worktrees/{task}/diff`), and runs `pytest` inside the worktree before fast-forward/merging into `main` (`ops-router worktree`, Web UI **Parallel Workspaces** tab).

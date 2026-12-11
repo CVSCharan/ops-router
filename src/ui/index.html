@@ -144,6 +144,7 @@
     <button class="secondary" data-tab="spend" type="button">FinOps Spend</button>
     <button class="secondary" data-tab="profiles" type="button">Profiles &amp; Smoke Gate</button>
     <button class="secondary" data-tab="ide" type="button">Loop Guard &amp; IDE Connect</button>
+    <button class="secondary" data-tab="worktrees" type="button">Parallel Workspaces</button>
   </nav>
 
   <main>
@@ -194,9 +195,17 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="liveBalanceBtn" class="secondary" type="button">Sync OpenRouter Balance</button>
             <button id="testTelegramBtn" class="secondary" type="button">Send Test Telegram Alert</button>
+            <button id="dailyDigestBtn" class="secondary" type="button">Send Daily Digest</button>
           </div>
         </div>
         <div id="liveBalanceStatus" class="stat-label" style="margin-top:8px;">Click "Sync OpenRouter Balance" to reconcile with OpenRouter /api/v1/key.</div>
+      </div>
+      <div class="card">
+        <h3>Daily Spend (Last 14 Days)</h3>
+        <div id="dailyChartWrap" style="width:100%;overflow-x:auto;margin-bottom:10px;">
+          <svg id="dailyChart" width="640" height="120" viewBox="0 0 640 120" role="img" aria-label="Daily spend chart"></svg>
+        </div>
+        <table id="dailyTable"><thead><tr><th>Date</th><th>Reqs</th><th>Cost (USD)</th><th>Cached %</th><th>Fallbacks</th><th>Loops</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="card">
         <h3>Spend by Role</h3>
@@ -275,6 +284,29 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         <table id="reqTable"><thead><tr><th>Time</th><th>Role</th><th>Model</th><th>Prompt/Comp/Cached</th><th>Cost</th><th>Status</th></tr></thead><tbody></tbody></table>
       </div>
     </section>
+
+    <section id="tab-worktrees" class="hidden">
+      <div class="card">
+        <h3>Create Parallel Workspace (Git Worktree)</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="wtTaskInput" type="text" placeholder="Task slug (e.g. feat-auth)" style="min-width:220px;" />
+          <input id="wtBaseInput" type="text" value="main" placeholder="Base branch" style="width:130px;" />
+          <button id="wtCreateBtn" type="button">Create Worktree</button>
+        </div>
+        <div id="wtStatus" class="stat-label" style="margin-top:8px;">Isolates parallel agent edits in .worktrees/&lt;task&gt; with per-task FinOps spend tracking.</div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h3>Active Task Worktrees</h3>
+          <button id="wtRefreshBtn" class="secondary" type="button">Refresh</button>
+        </div>
+        <table id="wtTable"><thead><tr><th>Task</th><th>Branch</th><th>Dirty</th><th>Reqs</th><th>Cost</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h3 id="wtDiffTitle">Diff Preview</h3>
+        <pre id="wtDiffPre">Select "Diff" on a worktree to inspect changes against base.</pre>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -327,12 +359,14 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         return;
       }
       try {
-        const [spendR, profR, evR, banditR, freeR] = await Promise.all([
+        const [spendR, profR, evR, banditR, freeR, dailyR, wtR] = await Promise.all([
           fetch("/api/spend", { headers: authHeaders() }),
           fetch("/api/profiles", { headers: authHeaders() }),
           fetch("/api/events", { headers: authHeaders() }),
           fetch("/api/bandit", { headers: authHeaders() }),
           fetch("/api/free-models", { headers: authHeaders() }),
+          fetch("/api/analytics/daily?days=14", { headers: authHeaders() }),
+          fetch("/api/worktrees", { headers: authHeaders() }),
         ]);
         if (spendR.status === 401) {
           setAuthBadge("Invalid Key (401)", true);
@@ -411,8 +445,134 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
           const f = await freeR.json();
           populateFreeModels(f.models || []);
         }
+        if (dailyR && dailyR.ok) {
+          const d = await dailyR.json();
+          renderDailyAnalytics(d.days || []);
+        }
+        if (wtR && wtR.ok) {
+          const w = await wtR.json();
+          renderWorktrees(w.worktrees || []);
+        }
       } catch {
         setAuthBadge("Connection error", true);
+      }
+    }
+
+    function renderDailyAnalytics(days) {
+      renderRows("#dailyTable tbody", days.map(d => [
+        d.date,
+        d.requests,
+        "$" + Number(d.cost_usd).toFixed(4),
+        `${d.cache_hit_pct}%`,
+        d.fallbacks,
+        d.loops,
+      ]));
+      const svg = document.getElementById("dailyChart");
+      svg.replaceChildren();
+      const ordered = [...days].reverse();
+      const ns = "http://www.w3.org/2000/svg";
+      if (!ordered.length) {
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", "10");
+        txt.setAttribute("y", "60");
+        txt.setAttribute("fill", "#8b949e");
+        txt.setAttribute("font-size", "12");
+        txt.textContent = "No daily request data yet.";
+        svg.appendChild(txt);
+        return;
+      }
+      const maxCost = Math.max(0.0001, ...ordered.map(x => Number(x.cost_usd) || 0));
+      const slot = 620 / ordered.length;
+      ordered.forEach((d, idx) => {
+        const cost = Number(d.cost_usd) || 0;
+        const barH = Math.max(3, Math.round((cost / maxCost) * 84));
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", String(10 + idx * slot + 2));
+        rect.setAttribute("y", String(94 - barH));
+        rect.setAttribute("width", String(Math.max(8, slot - 6)));
+        rect.setAttribute("height", String(barH));
+        rect.setAttribute("rx", "3");
+        rect.setAttribute("fill", "#58a6ff");
+        const title = document.createElementNS(ns, "title");
+        title.textContent = `${d.date}: $${cost.toFixed(4)} (${d.requests} reqs)`;
+        rect.appendChild(title);
+        svg.appendChild(rect);
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("x", String(10 + idx * slot + 2));
+        lbl.setAttribute("y", "112");
+        lbl.setAttribute("fill", "#8b949e");
+        lbl.setAttribute("font-size", "9");
+        lbl.textContent = String(d.date).slice(5);
+        svg.appendChild(lbl);
+      });
+    }
+
+    function renderWorktrees(items) {
+      const tbody = document.querySelector("#wtTable tbody");
+      tbody.replaceChildren();
+      for (const w of items) {
+        const tr = document.createElement("tr");
+        const cols = [
+          w.task,
+          w.branch,
+          w.dirty ? "yes" : "no",
+          w.requests ?? 0,
+          "$" + Number(w.cost_usd || 0).toFixed(4),
+        ];
+        for (const val of cols) {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        const actTd = document.createElement("td");
+        actTd.style.display = "flex";
+        actTd.style.gap = "6px";
+
+        const diffBtn = document.createElement("button");
+        diffBtn.className = "secondary";
+        diffBtn.type = "button";
+        diffBtn.textContent = "Diff";
+        diffBtn.addEventListener("click", async () => {
+          const r = await fetch(`/api/worktrees/${encodeURIComponent(w.task)}/diff`, { headers: authHeaders() });
+          const d = await r.json();
+          document.getElementById("wtDiffTitle").textContent = `Diff Preview: ${w.task}`;
+          document.getElementById("wtDiffPre").textContent =
+            `${d.diff_stat || "(no committed diff)"}\n\nWorking tree:\n${d.working_tree || "(clean)"}`;
+        });
+
+        const mergeBtn = document.createElement("button");
+        mergeBtn.type = "button";
+        mergeBtn.textContent = "Test & Merge";
+        mergeBtn.addEventListener("click", async () => {
+          const el = document.getElementById("wtStatus");
+          el.textContent = `Running pytest & merging ${w.task}...`;
+          const r = await fetch(`/api/worktrees/${encodeURIComponent(w.task)}/merge`, {
+            method: "POST",
+            headers: authHeaders(),
+          });
+          const d = await r.json();
+          el.textContent = d.detail || (d.ok ? "Merged" : "Failed");
+          await refreshAll();
+        });
+
+        const rmBtn = document.createElement("button");
+        rmBtn.className = "danger";
+        rmBtn.type = "button";
+        rmBtn.textContent = "Remove";
+        rmBtn.addEventListener("click", async () => {
+          const el = document.getElementById("wtStatus");
+          const r = await fetch(`/api/worktrees/${encodeURIComponent(w.task)}`, {
+            method: "DELETE",
+            headers: authHeaders(),
+          });
+          const d = await r.json();
+          el.textContent = d.detail || "Removed";
+          await refreshAll();
+        });
+
+        actTd.append(diffBtn, mergeBtn, rmBtn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
       }
     }
 
@@ -620,6 +780,43 @@ Continue Autocomplete -&gt; router/autocomplete</pre>
         el.textContent = "Telegram error: " + err.message;
       }
     });
+
+    document.getElementById("dailyDigestBtn").addEventListener("click", async () => {
+      const el = document.getElementById("liveBalanceStatus");
+      el.textContent = "Sending daily FinOps digest...";
+      try {
+        const r = await fetch("/api/actions/daily-digest", { method: "POST", headers: authHeaders() });
+        const d = await r.json();
+        el.textContent = d.ok ? "Daily digest sent to Telegram!" : `Digest generated (${d.detail})`;
+      } catch (err) {
+        el.textContent = "Digest error: " + err.message;
+      }
+    });
+
+    document.getElementById("wtCreateBtn").addEventListener("click", async () => {
+      const task = document.getElementById("wtTaskInput").value.trim();
+      const base = document.getElementById("wtBaseInput").value.trim() || "main";
+      const el = document.getElementById("wtStatus");
+      if (!task) { el.textContent = "Enter a task slug (e.g. feat-auth)."; return; }
+      el.textContent = `Creating worktree ${task}...`;
+      try {
+        const r = await fetch("/api/worktrees", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ task, base }),
+        });
+        const d = await r.json();
+        el.textContent = r.ok ? `Created ${d.task} at ${d.path}` : (d.detail || `Error ${r.status}`);
+        if (r.ok) {
+          document.getElementById("wtTaskInput").value = "";
+          await refreshAll();
+        }
+      } catch (err) {
+        el.textContent = "Create failed: " + err.message;
+      }
+    });
+
+    document.getElementById("wtRefreshBtn").addEventListener("click", refreshAll);
 
     document.getElementById("doctorBtn").addEventListener("click", async () => {
       try {

@@ -489,3 +489,75 @@ def record_alert_once(db_path: Path, alert_key: str, message: str) -> bool:
             (alert_key, now_iso, message),
         )
         return cur.rowcount == 1
+
+
+def get_daily_analytics(db_path: Path, days: int = 14) -> list[dict[str, Any]]:
+    """Aggregate daily spend, token counts, cache-hit %, fallbacks, and loop events."""
+    init_db(db_path)
+    safe_days = max(1, min(days, 90))
+    with get_connection(db_path) as conn:
+        req_rows = conn.execute(
+            """
+            SELECT substr(timestamp, 1, 10) AS day,
+                   COUNT(*) AS requests,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS cost_usd,
+                   COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                   COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                   COALESCE(SUM(cached_tokens), 0) AS cached_tokens,
+                   COALESCE(SUM(fallback_used), 0) AS fallbacks
+            FROM requests
+            GROUP BY day
+            ORDER BY day DESC
+            LIMIT ?
+            """,
+            (safe_days,),
+        ).fetchall()
+        loop_rows = conn.execute(
+            """
+            SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS loops
+            FROM loop_events
+            GROUP BY day
+            """
+        ).fetchall()
+
+    loops_by_day = {str(r["day"]): int(r["loops"]) for r in loop_rows}
+    result: list[dict[str, Any]] = []
+    for r in reversed(req_rows):
+        day = str(r["day"])
+        prompt_tok = int(r["prompt_tokens"])
+        cached_tok = int(r["cached_tokens"])
+        cache_pct = round((cached_tok / prompt_tok) * 100.0, 1) if prompt_tok > 0 else 0.0
+        result.append(
+            {
+                "date": day,
+                "requests": int(r["requests"]),
+                "cost_usd": float(r["cost_usd"]),
+                "prompt_tokens": prompt_tok,
+                "completion_tokens": int(r["completion_tokens"]),
+                "cached_tokens": cached_tok,
+                "cache_hit_pct": cache_pct,
+                "fallbacks": int(r["fallbacks"]),
+                "loops": loops_by_day.get(day, 0),
+            }
+        )
+    return result
+
+
+def get_task_spend_map(db_path: Path) -> dict[str, dict[str, Any]]:
+    """Return total requests and spend grouped by task_id for parallel worktrees."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT task_id,
+                   COUNT(*) AS requests,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS cost_usd
+            FROM requests
+            WHERE task_id IS NOT NULL AND task_id != ''
+            GROUP BY task_id
+            """
+        ).fetchall()
+    return {
+        str(r["task_id"]): {"requests": int(r["requests"]), "cost_usd": float(r["cost_usd"])}
+        for r in rows
+    }

@@ -73,11 +73,12 @@ ops-router/
 │   ├── smoke_test.py       # 4-case model promotion gate
 │   ├── service.py          # Windows/macOS/Linux autostart generator
 │   ├── update.py           # Tagged-release updater with test rollback
+│   ├── worktrees.py        # ParaDev-style isolated git worktree orchestrator
 │   └── ui/index.html       # Self-contained local Web UI
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (47 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
 ```
@@ -87,7 +88,7 @@ ops-router/
 ## Documentation
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M6) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M8) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `ops-router doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration

@@ -15,7 +15,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from src import alerts, bandit, db, smoke_test, sync_models
+from src import alerts, bandit, db, smoke_test, sync_models, worktrees
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -441,6 +441,105 @@ async def api_smoke_test(request: Request) -> dict[str, Any]:
         settings,
         transport=app.state.sync_transport,
     )
+
+
+@app.get("/api/analytics/daily", dependencies=[Depends(_verify_auth)])
+def api_daily_analytics(days: int = 14) -> dict[str, Any]:
+    """Return daily spend, token, cache, and reliability rollups."""
+    clamped = max(1, min(days, 90))
+    return {"days": db.get_daily_analytics(settings.db_path, days=clamped)}
+
+
+@app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])
+def api_daily_digest(send: bool = True) -> dict[str, Any]:
+    """Build today's FinOps digest and optionally send it to Telegram."""
+    digest = alerts.build_daily_digest(settings)
+    if not send:
+        return {"ok": True, "detail": "generated", "digest": digest}
+    ok, detail = alerts.send_telegram_message(
+        settings,
+        digest,
+        transport=app.state.sync_transport,
+    )
+    return {"ok": ok, "detail": detail, "digest": digest}
+
+
+def _wt_kwargs() -> dict[str, Any]:
+    """Optional injected subprocess runner for hermetic worktree tests."""
+    runner = getattr(app.state, "worktree_runner", None)
+    return {"runner": runner} if runner is not None else {}
+
+
+@app.get("/api/worktrees", dependencies=[Depends(_verify_auth)])
+def api_list_worktrees() -> dict[str, Any]:
+    """List ParaDev-style isolated git worktrees with per-task FinOps spend."""
+    items = worktrees.list_worktrees(
+        repo_root=BASE_DIR,
+        db_path=settings.db_path,
+        **_wt_kwargs(),
+    )
+    return {"worktrees": items}
+
+
+@app.post("/api/worktrees", dependencies=[Depends(_verify_auth)])
+async def api_create_worktree(request: Request) -> dict[str, Any]:
+    """Create an isolated git worktree + branch for a parallel coding task."""
+    body = await request.json()
+    task = str(body.get("task", "")).strip()
+    base = str(body.get("base", "main")).strip() or "main"
+    try:
+        info = worktrees.create_worktree(
+            task,
+            repo_root=BASE_DIR,
+            base_branch=base,
+            **_wt_kwargs(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return info
+
+
+@app.get("/api/worktrees/{task}/diff", dependencies=[Depends(_verify_auth)])
+def api_diff_worktree(task: str, base: str = "main") -> dict[str, str]:
+    """Return git diff --stat and unified diff for a task worktree."""
+    try:
+        return worktrees.diff_worktree(
+            task,
+            repo_root=BASE_DIR,
+            base_branch=base,
+            **_wt_kwargs(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/worktrees/{task}/merge", dependencies=[Depends(_verify_auth)])
+def api_merge_worktree(task: str, base: str = "main") -> dict[str, Any]:
+    """Run pytest inside the worktree and fast-forward/merge into base if green."""
+    try:
+        ok, detail = worktrees.merge_worktree(
+            task,
+            repo_root=BASE_DIR,
+            base_branch=base,
+            **_wt_kwargs(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": ok, "detail": detail}
+
+
+@app.delete("/api/worktrees/{task}", dependencies=[Depends(_verify_auth)])
+def api_remove_worktree(task: str) -> dict[str, Any]:
+    """Remove an isolated task worktree and its branch."""
+    try:
+        ok, detail = worktrees.remove_worktree(
+            task,
+            repo_root=BASE_DIR,
+            **_wt_kwargs(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": ok, "detail": detail}
 
 
 @app.get("/v1/models", dependencies=[Depends(_verify_auth)])
