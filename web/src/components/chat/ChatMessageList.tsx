@@ -7,26 +7,79 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ChatMsg } from "@/lib/api";
 
-const STARTERS = [
+interface StarterItem {
+  title: string;
+  badge: string;
+  desc: string;
+  model: string;
+  prompt: string;
+  attach?: "diff" | "file" | "workspace";
+}
+
+const GENERAL_STARTERS: StarterItem[] = [
   {
-    title: "Architecture Review",
-    model: "router/plan",
-    prompt: "Review our gateway routing architecture and suggest 3 reliability improvements.",
-  },
-  {
-    title: "Python Refactor",
+    title: "Debug an Error",
+    badge: "router/coding",
+    desc: "Paste a stack trace or error message to find the root cause and fix.",
     model: "router/coding",
-    prompt: "Write a clean, typed Python helper with pytest unit tests for exponential backoff.",
+    prompt: "Analyze this error / stack trace, explain the root cause, and provide a fix:\n\n",
   },
   {
-    title: "Quick Utility ($0)",
+    title: "Write & Test Code",
+    badge: "router/coding",
+    desc: "Generate a clean, typed implementation with unit tests.",
+    model: "router/coding",
+    prompt: "Write a clean, well-typed implementation with unit tests for:\n\n",
+  },
+  {
+    title: "Quick Q&A ($0)",
+    badge: "router/free",
+    desc: "Compare approaches or ask a technical question at zero cost.",
     model: "router/free",
-    prompt: "Explain the difference between git worktree and git clone in 4 bullet points.",
+    prompt: "Explain the tradeoffs and best-practice approach for:\n\n",
   },
   {
-    title: "Auto-Route Check",
-    model: "router/auto",
-    prompt: "Generate a concise conventional commit message for adding a FinOps dashboard.",
+    title: "Open Project Workspace",
+    badge: "Workspace",
+    desc: "Bind a local repo or .code-workspace to unlock @File, @Diff, and Worktrees.",
+    model: "router/coding",
+    prompt: "",
+    attach: "workspace",
+  },
+];
+
+const WORKSPACE_STARTERS: StarterItem[] = [
+  {
+    title: "Review Uncommitted @Diff",
+    badge: "router/plan",
+    desc: "Attaches your live git diff and audits for bugs and edge cases.",
+    model: "router/plan",
+    prompt: "Review these uncommitted changes for bugs, edge cases, and security issues:",
+    attach: "diff",
+  },
+  {
+    title: "Draft Commit Message",
+    badge: "router/fast",
+    desc: "Reads your live git diff and writes a conventional commit message.",
+    model: "router/fast",
+    prompt: "Write a concise conventional commit message (feat/fix/refactor) for these changes:",
+    attach: "diff",
+  },
+  {
+    title: "Write Tests for @File",
+    badge: "router/coding",
+    desc: "Pick a repo file and generate hermetic unit tests for it.",
+    model: "router/coding",
+    prompt: "Write thorough, hermetic unit tests covering happy paths and edge cases for:",
+    attach: "file",
+  },
+  {
+    title: "Refactor & Simplify @Diff",
+    badge: "router/coding",
+    desc: "Attaches your current changes and suggests cleaner structure.",
+    model: "router/coding",
+    prompt: "Suggest clean refactors to reduce duplication and improve readability in these changes:",
+    attach: "diff",
   },
 ];
 
@@ -164,9 +217,14 @@ interface ChatMessageListProps {
   activeModel: string;
   streaming: boolean;
   copiedId: string | null;
+  workspaceName?: string | null;
   onCopy: (m: ChatMsg) => void;
   onRetry: () => void;
-  onSelectStarter: (prompt: string, model: string) => void;
+  onSelectStarter: (opts: {
+    prompt: string;
+    model: string;
+    attach?: "diff" | "file" | "workspace";
+  }) => void;
 }
 
 export function ChatMessageList({
@@ -175,38 +233,45 @@ export function ChatMessageList({
   activeModel,
   streaming,
   copiedId,
+  workspaceName,
   onCopy,
   onRetry,
   onSelectStarter,
 }: ChatMessageListProps) {
+  const starters = workspaceName ? WORKSPACE_STARTERS : GENERAL_STARTERS;
   return (
     <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-4 sm:px-4">
       {messages.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-6 py-8 text-center">
           <div className="space-y-2 max-w-md">
             <OrpLogo className="mx-auto h-11 w-11" />
-            <h2 className="text-base font-semibold tracking-tight">ORP Gateway</h2>
+            <h2 className="text-base font-semibold tracking-tight">
+              {workspaceName ? `ORP Gateway · ${workspaceName}` : "ORP Gateway"}
+            </h2>
             <p className="text-xs text-muted-foreground">
-              Test virtual routing profiles, prompt caching, and $0 free chat models under your
-              local monthly FinOps guardrail.
+              {workspaceName
+                ? "Pick a workspace-grounded template below to fill the composer with live repo context."
+                : "Start a general chat below, or bind a local workspace to attach @File and @Diff."}
             </p>
           </div>
           <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {STARTERS.map((s) => (
+            {starters.map((s) => (
               <Button
                 key={s.title}
                 variant="outline"
-                onClick={() => onSelectStarter(s.prompt, s.model)}
+                onClick={() =>
+                  onSelectStarter({ prompt: s.prompt, model: s.model, attach: s.attach })
+                }
                 className="h-auto flex-col items-start gap-1.5 whitespace-normal bg-background/60 p-3 text-left"
               >
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="text-xs font-medium">{s.title}</span>
                   <Badge variant="secondary" className="font-mono text-[10px]">
-                    {s.model}
+                    {s.badge}
                   </Badge>
                 </div>
                 <span className="line-clamp-2 text-xs font-normal text-muted-foreground">
-                  {s.prompt}
+                  {s.desc}
                 </span>
               </Button>
             ))}

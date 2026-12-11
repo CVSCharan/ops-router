@@ -953,9 +953,20 @@ export function ChatView({
         activeModel={activeModel}
         streaming={streaming}
         copiedId={copiedId}
+        workspaceName={hasWorkspace && workspace ? workspace.name : null}
         onCopy={copyReply}
         onRetry={regenerateLast}
-        onSelectStarter={(p, m) => void sendMessage(p, m)}
+        onSelectStarter={({ prompt: p, model: m, attach }) => {
+          if (attach === "workspace") {
+            setWsOpen(true);
+            return;
+          }
+          setModel(m);
+          setCustomModel("");
+          setPrompt(p);
+          if (attach === "diff" && apiKey) void attachContext("diff");
+          if (attach === "file" && apiKey) void openFilePicker(fileQuery);
+        }}
       />
 
       <div className="mx-auto w-full max-w-3xl shrink-0 space-y-1.5">
