@@ -48,10 +48,11 @@ def test_api_endpoints_require_auth() -> None:
 
 
 def test_local_session_auto_connect_and_cross_site_guard(monkeypatch) -> None:
+    monkeypatch.setattr(gateway.settings, "gateway_api_key", "orp-test-local-key")
     resp = _request("GET", "/api/local-session")
     assert resp.status_code == 200
     assert resp.json()["auto_connect"] is True
-    assert resp.json()["gateway_api_key"] == gateway.settings.gateway_api_key
+    assert resp.json()["gateway_api_key"] == "orp-test-local-key"
 
     cross = _request("GET", "/api/local-session", headers={"Sec-Fetch-Site": "cross-site"})
     assert cross.status_code == 403
