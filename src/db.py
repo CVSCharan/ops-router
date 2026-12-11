@@ -1,0 +1,263 @@
+"""Embedded SQLite (WAL mode) FinOps telemetry and budget state store."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    session_id TEXT,
+    task_id TEXT,
+    repo TEXT,
+    mode TEXT,
+    role TEXT NOT NULL,
+    model TEXT NOT NULL,
+    provider TEXT,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0.0,
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    status INTEGER NOT NULL DEFAULT 200,
+    fallback_used INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_requests_ts ON requests(timestamp);
+CREATE INDEX IF NOT EXISTS idx_requests_role ON requests(role);
+
+CREATE TABLE IF NOT EXISTS loop_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    repeat_hash TEXT NOT NULL,
+    action TEXT NOT NULL,
+    role TEXT,
+    model TEXT
+);
+
+CREATE TABLE IF NOT EXISTS budget_state (
+    month TEXT PRIMARY KEY,
+    spent_usd REAL NOT NULL DEFAULT 0.0,
+    soft_alert_usd REAL NOT NULL DEFAULT 10.0,
+    hard_cap_usd REAL NOT NULL DEFAULT 15.0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS catalog_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    model_count INTEGER NOT NULL,
+    diff_summary TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS profile_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    change_summary TEXT NOT NULL,
+    applied INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS smoke_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    model TEXT NOT NULL,
+    tool_call_ok INTEGER NOT NULL DEFAULT 0,
+    diff_edit_ok INTEGER NOT NULL DEFAULT 0,
+    json_mode_ok INTEGER NOT NULL DEFAULT 0,
+    reasoning_ok INTEGER NOT NULL DEFAULT 0,
+    passed INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def current_utc_month() -> str:
+    """Return current UTC month formatted as YYYY-MM."""
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def get_connection(db_path: Path) -> sqlite3.Connection:
+    """Open an embedded SQLite connection configured with WAL mode."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+def init_db(db_path: Path) -> None:
+    """Create all FinOps tables if they do not exist."""
+    with get_connection(db_path) as conn:
+        conn.executescript(_SCHEMA_SQL)
+
+
+def get_month_spend(
+    db_path: Path,
+    month: str | None = None,
+    soft_alert_usd: float = 10.0,
+    hard_cap_usd: float = 15.0,
+) -> float:
+    """Return current month spend from budget_state, initializing the row if absent."""
+    target_month = month or current_utc_month()
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT spent_usd FROM budget_state WHERE month = ?",
+            (target_month,),
+        ).fetchone()
+        if row is None:
+            conn.execute(
+                """
+                INSERT INTO budget_state (
+                    month, spent_usd, soft_alert_usd, hard_cap_usd, updated_at
+                )
+                VALUES (?, 0.0, ?, ?, ?)
+                """,
+                (target_month, soft_alert_usd, hard_cap_usd, now_iso),
+            )
+            return 0.0
+        return round(float(row["spent_usd"]), 6)
+
+
+def record_request(
+    db_path: Path,
+    *,
+    role: str,
+    model: str,
+    provider: str | None = None,
+    prompt_tokens: int = 0,
+    completion_tokens: int = 0,
+    cached_tokens: int = 0,
+    cost_usd: float = 0.0,
+    latency_ms: int = 0,
+    status: int = 200,
+    fallback_used: bool = False,
+    session_id: str | None = None,
+    task_id: str | None = None,
+    repo: str | None = None,
+    mode: str | None = None,
+    soft_alert_usd: float = 10.0,
+    hard_cap_usd: float = 15.0,
+) -> None:
+    """Insert metadata-only request record and update monthly budget_state."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    month = now_iso[:7]
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO requests (
+                timestamp, session_id, task_id, repo, mode, role, model, provider,
+                prompt_tokens, completion_tokens, cached_tokens, cost_usd,
+                latency_ms, status, fallback_used
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                now_iso,
+                session_id,
+                task_id,
+                repo,
+                mode,
+                role,
+                model,
+                provider,
+                prompt_tokens,
+                completion_tokens,
+                cached_tokens,
+                cost_usd,
+                latency_ms,
+                status,
+                1 if fallback_used else 0,
+            ),
+        )
+        conn.execute(
+            """
+            INSERT INTO budget_state (month, spent_usd, soft_alert_usd, hard_cap_usd, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(month) DO UPDATE SET
+                spent_usd = ROUND(budget_state.spent_usd + excluded.spent_usd, 6),
+                soft_alert_usd = excluded.soft_alert_usd,
+                hard_cap_usd = excluded.hard_cap_usd,
+                updated_at = excluded.updated_at
+            """,
+            (month, cost_usd, soft_alert_usd, hard_cap_usd, now_iso),
+        )
+
+
+def get_spend_summary(
+    db_path: Path,
+    month: str | None = None,
+    soft_alert_usd: float = 10.0,
+    hard_cap_usd: float = 15.0,
+) -> dict[str, Any]:
+    """Return FinOps spend summary and breakdowns by role and model for a month."""
+    target_month = month or current_utc_month()
+    spent = get_month_spend(
+        db_path,
+        month=target_month,
+        soft_alert_usd=soft_alert_usd,
+        hard_cap_usd=hard_cap_usd,
+    )
+    like_prefix = f"{target_month}%"
+    with get_connection(db_path) as conn:
+        totals = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_requests,
+                COALESCE(SUM(prompt_tokens), 0) AS total_prompt_tokens,
+                COALESCE(SUM(completion_tokens), 0) AS total_completion_tokens,
+                COALESCE(SUM(cached_tokens), 0) AS total_cached_tokens
+            FROM requests
+            WHERE timestamp LIKE ?
+            """,
+            (like_prefix,),
+        ).fetchone()
+        by_role = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT role, COUNT(*) AS requests, ROUND(SUM(cost_usd), 6) AS cost_usd,
+                       SUM(cached_tokens) AS cached_tokens
+                FROM requests
+                WHERE timestamp LIKE ?
+                GROUP BY role
+                ORDER BY cost_usd DESC
+                """,
+                (like_prefix,),
+            ).fetchall()
+        ]
+        by_model = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT model, COUNT(*) AS requests, ROUND(SUM(cost_usd), 6) AS cost_usd,
+                       SUM(cached_tokens) AS cached_tokens
+                FROM requests
+                WHERE timestamp LIKE ?
+                GROUP BY model
+                ORDER BY cost_usd DESC
+                """,
+                (like_prefix,),
+            ).fetchall()
+        ]
+
+    return {
+        "month": target_month,
+        "spent_usd": spent,
+        "soft_alert_usd": soft_alert_usd,
+        "hard_cap_usd": hard_cap_usd,
+        "total_requests": int(totals["total_requests"]),
+        "total_prompt_tokens": int(totals["total_prompt_tokens"]),
+        "total_completion_tokens": int(totals["total_completion_tokens"]),
+        "total_cached_tokens": int(totals["total_cached_tokens"]),
+        "by_role": by_role,
+        "by_model": by_model,
+    }

@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 
 import httpx
 import pytest
 
-from src import gateway
+from src import db, gateway
 
 TEST_TIMEOUT_SECONDS = 5.0
 
@@ -99,14 +98,13 @@ def test_static_param_normalization_strips_denied_params() -> None:
     assert "tool_choice" not in ac_payload
 
 
-def test_monthly_cap_blocks_paid_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    usage_file = tmp_path / "cap_usage.jsonl"
-    month_prefix = gateway.datetime.now(gateway.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    usage_file.write_text(
-        json.dumps({"timestamp": month_prefix, "cost_usd": 15.5}) + "\n",
-        encoding="utf-8",
+def test_monthly_cap_blocks_paid_routes() -> None:
+    db.record_request(
+        gateway.settings.db_path,
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        cost_usd=15.5,
     )
-    monkeypatch.setattr(gateway.settings, "usage_log_path", usage_file)
 
     headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
     resp = _request(
@@ -119,6 +117,47 @@ def test_monthly_cap_blocks_paid_routes(tmp_path: Path, monkeypatch: pytest.Monk
     assert "Monthly hard cap reached" in resp.json()["detail"]
 
 
+def test_soft_alert_buffer_halts_escalation_roles_but_allows_coding() -> None:
+    db.record_request(
+        gateway.settings.db_path,
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        cost_usd=10.5,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-ok",
+                "model": "anthropic/claude-sonnet-4",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0001},
+            },
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+
+    for blocked_role in ("router/reasoning", "router/plan"):
+        resp = _request(
+            "POST",
+            "/v1/chat/completions",
+            headers=headers,
+            json={"model": blocked_role, "messages": [{"role": "user", "content": "think"}]},
+        )
+        assert resp.status_code == 429
+        assert "Soft alert buffer reached" in resp.json()["detail"]
+
+    coding_resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/coding", "messages": [{"role": "user", "content": "code"}]},
+    )
+    assert coding_resp.status_code == 200
+
+
 def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
     captured_payload: dict = {}
 
@@ -129,13 +168,24 @@ def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
             json={
                 "id": "chatcmpl-test",
                 "model": "anthropic/claude-sonnet-4",
+                "provider": "Anthropic",
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
-                "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.0005},
+                "usage": {
+                    "prompt_tokens": 120,
+                    "completion_tokens": 30,
+                    "prompt_tokens_details": {"cached_tokens": 80},
+                    "cost": 0.0005,
+                },
             },
         )
 
     gateway.app.state.upstream_transport = httpx.MockTransport(handler)
-    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    headers = {
+        "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
+        "X-Ops-Session-Id": "sess-42",
+        "X-Ops-Repo": "ops-router",
+        "X-Ops-Mode": "plan",
+    }
     resp = _request(
         "POST",
         "/v1/chat/completions",
@@ -144,13 +194,13 @@ def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
     )
     assert resp.status_code == 200
     assert captured_payload["model"] == "anthropic/claude-sonnet-4"
+    assert "metadata" not in captured_payload
     assert resp.json()["choices"][0]["message"]["content"] == "ok"
 
-    log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
-    assert len(log_lines) == 1
-    entry = json.loads(log_lines[0])
-    assert entry["profile"] == "router/plan"
-    assert entry["cost_usd"] == 0.0005
+    summary = db.get_spend_summary(gateway.settings.db_path)
+    assert summary["total_requests"] == 1
+    assert summary["total_cached_tokens"] == 80
+    assert summary["spent_usd"] == 0.0005
 
 
 def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
@@ -229,12 +279,11 @@ def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
     assert '"arguments": "{\\"path\\":\\"a.py\\"}"' in resp.text
     assert "data: [DONE]" in resp.text
 
-    log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
-    assert len(log_lines) == 1
-    entry = json.loads(log_lines[0])
-    assert entry["prompt_tokens"] == 50
-    assert entry["completion_tokens"] == 20
-    assert entry["cost_usd"] == 0.0012
+    summary = db.get_spend_summary(gateway.settings.db_path)
+    assert summary["total_requests"] == 1
+    assert summary["total_prompt_tokens"] == 50
+    assert summary["total_completion_tokens"] == 20
+    assert summary["spent_usd"] == 0.0012
 
 
 def test_socket_guard_blocks_external_connection() -> None:

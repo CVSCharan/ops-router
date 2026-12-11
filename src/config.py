@@ -29,6 +29,11 @@ def default_usage_log_path() -> Path:
     return default_log_dir() / "usage.jsonl"
 
 
+def default_db_path() -> Path:
+    """Return OS-appropriate SQLite database path."""
+    return default_data_dir() / "gateway.db"
+
+
 class Settings(BaseSettings):
     """Runtime settings loaded from environment variables / .env."""
 
@@ -49,6 +54,7 @@ class Settings(BaseSettings):
     openrouter_app_name: str = "ops-router-gateway"
     profiles_path: Path = DEFAULT_PROFILES_PATH
     data_dir: Path = Field(default_factory=default_data_dir)
+    db_path: Path = Field(default_factory=default_db_path)
     usage_log_path: Path = Field(default_factory=default_usage_log_path)
 
 

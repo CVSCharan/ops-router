@@ -57,7 +57,8 @@ def block_real_network() -> None:
 
 @pytest.fixture(autouse=True)
 def reset_gateway_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Isolate usage log path and reset mock upstream transport between tests."""
+    """Isolate SQLite DB, usage log path, and mock upstream transport between tests."""
+    monkeypatch.setattr(gateway.settings, "db_path", tmp_path / "gateway.db")
     monkeypatch.setattr(gateway.settings, "usage_log_path", tmp_path / "usage.jsonl")
     monkeypatch.setattr(gateway.settings, "openrouter_api_key", "sk-or-v1-test-key")
     gateway.app.state.upstream_transport = None
