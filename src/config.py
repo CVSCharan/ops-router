@@ -6,12 +6,27 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from platformdirs import user_data_path, user_log_path
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_PROFILES_PATH = BASE_DIR / "config" / "profiles.yaml"
-DEFAULT_USAGE_LOG_PATH = BASE_DIR / "logs" / "usage.jsonl"
+
+
+def default_data_dir() -> Path:
+    """Return OS-appropriate application data directory."""
+    return user_data_path(appname="9x-ops", ensure_exists=False)
+
+
+def default_log_dir() -> Path:
+    """Return OS-appropriate application log directory."""
+    return user_log_path(appname="9x-ops", ensure_exists=False)
+
+
+def default_usage_log_path() -> Path:
+    """Return OS-appropriate usage telemetry JSONL path."""
+    return default_log_dir() / "usage.jsonl"
 
 
 class Settings(BaseSettings):
@@ -33,7 +48,8 @@ class Settings(BaseSettings):
     openrouter_site_url: str = "http://localhost:4000"
     openrouter_app_name: str = "9x-ops-gateway"
     profiles_path: Path = DEFAULT_PROFILES_PATH
-    usage_log_path: Path = DEFAULT_USAGE_LOG_PATH
+    data_dir: Path = Field(default_factory=default_data_dir)
+    usage_log_path: Path = Field(default_factory=default_usage_log_path)
 
 
 class ProfileConfig(BaseModel):

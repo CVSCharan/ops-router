@@ -1,0 +1,189 @@
+"""Cross-platform CLI for 9x-ops (init, serve, doctor)."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import secrets
+import socket
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import httpx
+import uvicorn
+
+from src.config import BASE_DIR, Settings
+
+LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
+
+
+def _is_loopback(host: str) -> bool:
+    """Allow only strict loopback IP addresses."""
+    return host.strip() in LOOPBACK_HOSTS
+
+
+def _set_secret_file_permissions(env_path: Path) -> str:
+    """Restrict .env file permissions on POSIX; explain Windows NTFS behavior."""
+    if os.name == "posix":
+        os.chmod(env_path, 0o600)
+        return "chmod 600 applied"
+    return "Windows NTFS user-profile ACLs apply (chmod 600 is POSIX-only)"
+
+
+def cmd_init(
+    repo_root: Path | None = None,
+    non_interactive: bool = False,
+) -> int:
+    """Create .env from .env.example and initialize data/log directories."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    env_example = root / ".env.example"
+    env_file = root / ".env"
+
+    if not env_example.exists():
+        print("Error: .env.example not found.", file=sys.stderr)
+        return 1
+
+    if env_file.exists():
+        print(f".env already exists at {env_file} (kept unchanged).")
+    else:
+        content = env_example.read_text(encoding="utf-8")
+        generated_gw_key = f"9x-{secrets.token_urlsafe(24)}"
+        content = content.replace("local-dev-key-change-me", generated_gw_key)
+
+        if not non_interactive:
+            entered = getpass.getpass("Enter OPENROUTER_API_KEY (leave blank to set later): ").strip()
+            if entered:
+                content = content.replace("sk-or-v1-replace-me", entered)
+
+        env_file.write_text(content, encoding="utf-8")
+        perm_note = _set_secret_file_permissions(env_file)
+        print(f"Created {env_file} ({perm_note}).")
+
+    settings = Settings(_env_file=env_file)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.usage_log_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Initialized data dir: {settings.data_dir}")
+    print(f"Initialized log dir:  {settings.usage_log_path.parent}")
+    return 0
+
+
+def cmd_serve(host: str = "127.0.0.1", port: int = 4000) -> int:
+    """Start the local FastAPI gateway strictly on a loopback address."""
+    if not _is_loopback(host):
+        print(
+            f"Refusing non-loopback host '{host}'. Security policy allows only 127.0.0.1 or ::1.",
+            file=sys.stderr,
+        )
+        return 2
+
+    uvicorn.run("src.gateway:app", host=host, port=port, log_level="info")
+    return 0
+
+
+def _check_port_free(host: str, port: int) -> bool:
+    """Return True if TCP port on loopback is currently available."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex((host, port)) != 0
+
+
+def _check_dir_writable(path: Path) -> bool:
+    """Return True if directory exists (or can be created) and is writable."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def cmd_doctor(
+    repo_root: Path | None = None,
+    check_network: bool = False,
+    port: int = 4000,
+) -> int:
+    """Run local environment diagnostics (network check is opt-in via --network)."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    env_file = root / ".env"
+    settings = Settings(_env_file=env_file)
+
+    py_ok = sys.version_info >= (3, 13)
+    env_exists = env_file.exists()
+    key_set = bool(
+        settings.openrouter_api_key
+        and not settings.openrouter_api_key.startswith("sk-or-v1-replace")
+    )
+    port_free = _check_port_free("127.0.0.1", port)
+    data_writable = _check_dir_writable(settings.data_dir)
+    log_writable = _check_dir_writable(settings.usage_log_path.parent)
+
+    checks = [
+        ("python>=3.13", py_ok, f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
+        ("env_file_present", env_exists, str(env_file)),
+        ("openrouter_key_set", key_set, "configured" if key_set else "missing/placeholder"),
+        (f"port_{port}_free", port_free, "free" if port_free else "in use"),
+        ("data_dir_writable", data_writable, str(settings.data_dir)),
+        ("log_dir_writable", log_writable, str(settings.usage_log_path.parent)),
+    ]
+
+    if check_network:
+        try:
+            resp = httpx.get(f"{settings.openrouter_base_url.rstrip('/')}/models", timeout=5.0)
+            net_ok = resp.status_code == 200
+            net_detail = f"HTTP {resp.status_code}"
+        except httpx.HTTPError as exc:
+            net_ok = False
+            net_detail = str(exc)
+        checks.append(("openrouter_reachable", net_ok, net_detail))
+
+    all_ok = True
+    for name, ok, detail in checks:
+        status = "PASS" if ok else "FAIL"
+        if not ok and name not in {"openrouter_key_set", "env_file_present"}:
+            all_ok = False
+        print(f"[{status}] {name}: {detail}")
+
+    return 0 if all_ok else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the 9x-ops CLI argument parser."""
+    parser = argparse.ArgumentParser(prog="9x-ops", description="9X Ops Router CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    init_p = sub.add_parser("init", help="Initialize .env and data/log directories")
+    init_p.add_argument("--non-interactive", action="store_true", help="Skip API key prompt")
+
+    serve_p = sub.add_parser("serve", help="Run the local gateway on 127.0.0.1")
+    serve_p.add_argument("--host", default="127.0.0.1", help="Loopback bind host (127.0.0.1 or ::1)")
+    serve_p.add_argument("--port", type=int, default=4000, help="TCP port (default: 4000)")
+
+    doc_p = sub.add_parser("doctor", help="Check local environment health")
+    doc_p.add_argument("--port", type=int, default=4000, help="Port to check (default: 4000)")
+    doc_p.add_argument(
+        "--network",
+        action="store_true",
+        help="Opt-in check for OpenRouter API reachability",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point."""
+    args = build_parser().parse_args(argv)
+    if args.command == "init":
+        return cmd_init(non_interactive=args.non_interactive)
+    if args.command == "serve":
+        return cmd_serve(host=args.host, port=args.port)
+    if args.command == "doctor":
+        return cmd_doctor(check_network=args.network, port=args.port)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
