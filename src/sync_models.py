@@ -36,6 +36,17 @@ def _prompt_price(model: dict[str, Any]) -> float:
         return -1.0
 
 
+def _is_text_output_model(model: dict[str, Any]) -> bool:
+    """Return True if model supports text output (excludes audio/image-only models)."""
+    arch = model.get("architecture")
+    if not isinstance(arch, dict):
+        return True
+    out_mods = arch.get("output_modalities")
+    if not isinstance(out_mods, list) or not out_mods:
+        return True
+    return "text" in out_mods
+
+
 def _is_free_model(model: dict[str, Any]) -> bool:
     """Return True if model is free-tier ($0 prompt & completion)."""
     mid = str(model.get("id", ""))
@@ -240,7 +251,7 @@ def list_free_models(
     for m in models:
         if not isinstance(m, dict) or not m.get("id"):
             continue
-        if _is_free_model(m):
+        if _is_free_model(m) and _is_text_output_model(m):
             free_list.append(
                 {
                     "id": str(m["id"]),
