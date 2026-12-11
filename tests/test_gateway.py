@@ -58,7 +58,7 @@ def test_models_returns_virtual_profiles() -> None:
 
 
 def test_resolve_payload_enforces_max_tokens_and_allowed_models() -> None:
-    payload, req_model, is_paid = gateway._resolve_payload(
+    payload, req_model, is_paid, fallbacks = gateway._resolve_payload(
         {
             "model": "router/coding",
             "max_tokens": 99999,
@@ -71,11 +71,13 @@ def test_resolve_payload_enforces_max_tokens_and_allowed_models() -> None:
     assert payload["model"] == "openrouter/auto-code"
     assert payload["max_tokens"] == 4096
     assert payload["stream_options"]["include_usage"] is True
+    assert payload["route"] == "fallback"
+    assert len(fallbacks) >= 1
     assert any(p.get("id") == "auto-router" for p in payload["plugins"])
 
 
 def test_static_param_normalization_strips_denied_params() -> None:
-    reasoning_payload, _, _ = gateway._resolve_payload(
+    reasoning_payload, _, _, _ = gateway._resolve_payload(
         {
             "model": "router/reasoning",
             "temperature": 0.7,
@@ -86,7 +88,7 @@ def test_static_param_normalization_strips_denied_params() -> None:
     assert "temperature" not in reasoning_payload
     assert "top_p" not in reasoning_payload
 
-    ac_payload, _, _ = gateway._resolve_payload(
+    ac_payload, _, _, _ = gateway._resolve_payload(
         {
             "model": "router/autocomplete",
             "tools": [{"type": "function", "function": {"name": "read_file"}}],
@@ -401,3 +403,76 @@ def test_gateway_loop_guard_halts_instead_of_escalating_in_budget_buffer() -> No
     r3 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
     assert r3.status_code == 429
     assert "Loop detected" in r3.json()["detail"]
+
+
+def test_prompt_caching_injects_cache_control_for_coding_and_plan() -> None:
+    coding_payload, _, _, _ = gateway._resolve_payload(
+        {
+            "model": "router/coding",
+            "messages": [
+                {"role": "system", "content": "You are a coding agent."},
+                {"role": "user", "content": "hi"},
+            ],
+        }
+    )
+    sys_msg = coding_payload["messages"][0]
+    assert isinstance(sys_msg["content"], list)
+    assert sys_msg["content"][0]["cache_control"] == {"type": "ephemeral"}
+
+    fast_payload, _, _, _ = gateway._resolve_payload(
+        {
+            "model": "router/fast",
+            "messages": [
+                {"role": "system", "content": "Summarize."},
+                {"role": "user", "content": "hi"},
+            ],
+        }
+    )
+    assert isinstance(fast_payload["messages"][0]["content"], str)
+
+
+def test_transient_503_triggers_fallback_and_records_flag() -> None:
+    attempts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        attempts.append(body["model"])
+        if len(attempts) == 1:
+            return httpx.Response(503, json={"error": {"message": "upstream unavailable"}})
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-fb",
+                "model": body["model"],
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 15, "completion_tokens": 5, "cost": 0.0002},
+            },
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/plan", "messages": [{"role": "user", "content": "plan"}]},
+    )
+    assert resp.status_code == 200
+    assert attempts == ["anthropic/claude-sonnet-4", "google/gemini-2.5-pro"]
+
+    with db.get_connection(gateway.settings.db_path) as conn:
+        row = conn.execute(
+            "SELECT model, fallback_used FROM requests ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    assert row["model"] == "google/gemini-2.5-pro"
+    assert row["fallback_used"] == 1
+
+
+def test_coding_and_plan_never_fallback_to_free_models() -> None:
+    for role in ("router/coding", "router/plan", "router/reasoning"):
+        cfg = gateway.profiles[role]
+        assert not cfg.model.endswith(":free")
+        assert cfg.model != "openrouter/free"
+        for fb in cfg.fallbacks:
+            assert not fb.endswith(":free")
+            assert fb != "openrouter/free"

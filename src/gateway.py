@@ -29,6 +29,7 @@ loop_guard = LoopGuard()
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}
+_TRANSIENT_STATUS_CODES = {502, 503, 504}
 
 
 def _verify_auth(authorization: str | None = Header(default=None)) -> None:
@@ -69,7 +70,37 @@ def _normalize_params(payload: dict[str, Any], profile: ProfileConfig | None) ->
     return cleaned
 
 
-def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
+def _apply_prompt_caching(messages: Any) -> Any:
+    """Attach ephemeral cache_control markers to system messages for prompt caching."""
+    if not isinstance(messages, list):
+        return messages
+
+    updated: list[Any] = []
+    for msg in messages:
+        if not isinstance(msg, dict) or msg.get("role") != "system":
+            updated.append(msg)
+            continue
+
+        msg_copy = dict(msg)
+        content = msg_copy.get("content")
+        if isinstance(content, str) and content:
+            msg_copy["content"] = [
+                {
+                    "type": "text",
+                    "text": content,
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ]
+        elif isinstance(content, list) and content:
+            parts = [dict(p) if isinstance(p, dict) else p for p in content]
+            if isinstance(parts[-1], dict) and "cache_control" not in parts[-1]:
+                parts[-1]["cache_control"] = {"type": "ephemeral"}
+            msg_copy["content"] = parts
+        updated.append(msg_copy)
+    return updated
+
+
+def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool, list[str]]:
     """Map virtual router/* model names and apply OpenRouter guardrails."""
     requested_model = str(body.get("model", "")).strip()
     if not requested_model:
@@ -78,17 +109,23 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
     profile = profiles.get(requested_model)
     payload = _normalize_params(dict(body), profile)
     is_paid = True
+    fallbacks: list[str] = []
 
     if profile is not None:
         is_paid = profile.paid
         payload["model"] = profile.model
+        fallbacks = list(profile.fallbacks)
 
         req_max = payload.get("max_tokens")
         if req_max is None or int(req_max) > profile.max_tokens:
             payload["max_tokens"] = profile.max_tokens
 
+        if profile.prompt_caching and "messages" in payload:
+            payload["messages"] = _apply_prompt_caching(payload["messages"])
+
         if profile.fallbacks:
             payload["models"] = [profile.model, *profile.fallbacks]
+            payload.setdefault("route", "fallback")
 
         if profile.provider:
             payload.setdefault("provider", profile.provider)
@@ -107,7 +144,7 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool]:
         stream_opts["include_usage"] = True
         payload["stream_options"] = stream_opts
 
-    return payload, requested_model, is_paid
+    return payload, requested_model, is_paid, fallbacks
 
 
 def _extract_tags(request: Request, body: dict[str, Any]) -> dict[str, str | None]:
@@ -281,7 +318,7 @@ async def chat_completions(request: Request) -> Any:
                     ),
                 )
 
-    payload, requested_model, is_paid = _resolve_payload(routed_body)
+    payload, requested_model, is_paid, fallbacks = _resolve_payload(routed_body)
 
     if is_paid and spend >= settings.monthly_cap_usd:
         raise HTTPException(
@@ -313,6 +350,9 @@ async def chat_completions(request: Request) -> Any:
     if not payload.get("stream"):
         async with _upstream_client() as client:
             resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
+                retry_payload = {**payload, "model": fallbacks[0]}
+                resp = await client.post(url, headers=headers, json=retry_payload)
         latency_ms = int((time.monotonic() - started) * 1000)
         if resp.status_code >= 400:
             _record_usage(
