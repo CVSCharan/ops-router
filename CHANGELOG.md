@@ -7,9 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- Project documentation (`docs/README.md`, `docs/architecture.md`, `docs/progress.md`).
-- Antigravity handoff & release rules (`AGENTS.md`, `.agents/rules/`, `.agents/workflows/`).
-- Phase 1 / M1 gateway scaffold (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`, `tests/test_gateway.py`).
+- **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
+- **M1b:** `pyproject.toml` (Python `>=3.11`), `uv.lock`, `.python-version` (`3.13`), cross-platform `ops-router` CLI (`init`, `serve`, `doctor`), `platformdirs` data/log paths, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml` (`ruff` `0.17.7` + `gitleaks`), and 3-OS GitHub Actions CI matrix + `secret-scan`.
+- Project documentation (`README.md`, `docs/README.md`, `docs/architecture.md`, `docs/progress.md`) and Antigravity rules/workflows (`AGENTS.md`, `.agents/`).
 
 ### Maintenance Chores
-- **Weekly/Monthly:** Run `sync_models.py`, review `config/profiles.yaml` diff, run the 4-case smoke test on any new primary/fallback models, and merge.
+- **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.

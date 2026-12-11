@@ -26,13 +26,10 @@
 - [x] Confirm target monthly OpenRouter budget cap: **\$15/month hard cap** (OpenRouter key limit with auto-top-up off; **\$10** gateway soft alert, **\$5** hard-stop buffer).
 - [ ] Create OpenRouter account/API key with \$15/month hard limit and add to `.env`.
 
-### Phase 1: Cross-Platform Gateway & Packaging (M1)
-- [ ] Package project with `uv` (`pyproject.toml`, `uv.lock`, `.gitattributes`, `.editorconfig`, `.env.example`, `.gitignore`) and `ops-router` CLI entry point (`init`, `serve`, `doctor`).
-- [ ] Implement `/health` and `/v1/models` endpoints exposing virtual coding-role profiles + passthrough models.
-- [ ] Implement `/v1/chat/completions` with transparent async SSE `tool_calls` streaming, `include_usage`, and provider parameter normalization.
-- [ ] Bind strictly to `127.0.0.1:4000` with local `GATEWAY_API_KEY` auth and default `max_tokens` guardrails (using `pathlib` + UTF-8 everywhere).
-- [ ] Add `devcontainer.json`, optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only), pre-commit hooks, and 3-OS GitHub Actions CI matrix (Windows, macOS, Ubuntu).
-- [ ] Verify end-to-end `ops-router doctor`, `/health`, and streaming + tool-call unit tests across all 3 OSes.
+### Phase 1: Cross-Platform Gateway & Packaging (M1a + M1b Done; M1c Deferred)
+- [x] **M1a:** Fix call-time settings lookup, static per-profile `allow_params`/`deny_params` normalization, hermetic `tests/conftest.py` (socket block + timeout + `MockTransport`), and SSE `tool_calls` + `include_usage` tests.
+- [x] **M1b:** Package with `uv` (`pyproject.toml` Python `>=3.11`, `uv.lock`, `.python-version` `3.13`), `ops-router` CLI (`init`, `serve`, `doctor`), `.gitattributes`/`.editorconfig`, pre-commit (`ruff` `0.17.7` + `gitleaks`), and 3-OS CI matrix + `secret-scan` (verified green on PR #1).
+- [ ] **M1c (Deferred):** Add `devcontainer.json` and optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only).
 
 ### Phase 2: Prompt Caching, Fallbacks & Telemetry
 - [ ] Pass OpenRouter prompt-caching parameters for repeated agent system prompts.
@@ -77,3 +74,4 @@
 | 2026-12-11 | Locked Phase 0 defaults: Custom Python Gateway, Roo Code + Continue, cloud-only start (Ollama-ready), \$15/mo hard cap (\$10 soft alert / \$5 buffer). | Enables immediate Phase 1 scaffolding with clean, minimal setup overhead. |
 | 2026-12-11 | Adopted two-lane remote workflow (Lane A: local gateway at desk; Lane B: Phone → GitHub Issue → Cloud Agent → PR → tagged release) and added Phase 5. | Enables safe mobile tasking via GitHub without exposing `127.0.0.1:4000` or sharing OpenRouter secrets with cloud agents. |
 | 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
+| 2026-12-11 | Completed M1a & M1b (PR #1 green across Ubuntu, macOS, Windows + gitleaks); deferred M1c containers until after M2. | Core gateway, CLI, packaging, and 3-OS portability verified before starting M2 SQLite telemetry. |
