@@ -114,7 +114,7 @@ const HELP_SECTIONS: Record<
     ],
   },
   ide: {
-    title: "Guard & IDE",
+    title: "Connect & Guard",
     summary: "Verify local environment health, connect VS Code/Hermes, and audit Loop Guard logs.",
     items: [
       {

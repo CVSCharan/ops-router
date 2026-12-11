@@ -1,0 +1,334 @@
+import { Code2, Copy, Terminal } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const ROO_SNIPPET = `Provider: OpenAI Compatible
+Base URL: http://127.0.0.1:4000/v1
+API Key:  <GATEWAY_API_KEY from .env>
+
+Mode Mapping:
+  Architect -> router/plan
+  Code      -> router/coding
+  Ask       -> router/fast (or router/free)`;
+
+const CONTINUE_SNIPPET = `# ~/.continue/config.yaml
+models:
+  - name: ORP Coding
+    provider: openai
+    model: router/coding
+    apiBase: http://127.0.0.1:4000/v1
+    apiKey: <GATEWAY_API_KEY>
+
+tabAutocompleteModel:
+  name: ORP Autocomplete
+  provider: openai
+  model: router/autocomplete
+  apiBase: http://127.0.0.1:4000/v1
+  apiKey: <GATEWAY_API_KEY>`;
+
+const HERMES_SNIPPET = `export OPENAI_BASE_URL="http://127.0.0.1:4000/v1"
+export OPENAI_API_KEY="<GATEWAY_API_KEY from .env>"
+
+# Run Hermes against ORP Gateway (shares $15 cap & Loop Guard)
+hermes --model router/coding`;
+
+const SDK_SNIPPET = `curl http://127.0.0.1:4000/v1/chat/completions \\
+  -H "Authorization: Bearer <GATEWAY_API_KEY>" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"router/auto","messages":[{"role":"user","content":"Hello"}]}'`;
+
+function copyText(text: string, label: string) {
+  navigator.clipboard.writeText(text);
+  toast.success(`Copied ${label}`);
+}
+
+function StepRow({ num, title, body }: { num: string; title: string; body: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 flex h-5 w-6 shrink-0 items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 font-mono text-[10px] font-semibold text-emerald-500">
+        {num}
+      </span>
+      <div className="space-y-0.5 text-xs">
+        <div className="font-medium text-foreground">{title}</div>
+        <div className="text-muted-foreground">{body}</div>
+      </div>
+    </div>
+  );
+}
+
+export function ConnectGuide() {
+  return (
+    <Card>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle>How to Connect Any Client</CardTitle>
+          <CardDescription>
+            Every IDE, CLI harness, and SDK shares your local $15/mo budget cap and Loop Guard.
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => copyText("http://127.0.0.1:4000/v1", "Base URL")}
+            className="font-mono text-xs"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            http://127.0.0.1:4000/v1
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => copyText("grep GATEWAY_API_KEY .env", "key lookup command")}
+            className="font-mono text-xs"
+          >
+            <Terminal className="h-3.5 w-3.5" />
+            grep GATEWAY_API_KEY .env
+          </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-5">
+        <div className="overflow-x-auto rounded-lg border border-border/70 bg-muted/25 p-3">
+          <svg
+            viewBox="0 0 760 120"
+            className="mx-auto h-auto w-full max-w-3xl"
+            role="img"
+            aria-label="ORP Gateway routing flow diagram"
+          >
+            <rect x="10" y="16" width="190" height="88" rx="10" className="fill-card stroke-border" />
+            <text x="26" y="42" className="fill-foreground text-[12px] font-semibold">
+              Your Clients
+            </text>
+            <text x="26" y="62" className="fill-muted-foreground text-[10px] font-mono">
+              • VS Code (Roo / Continue)
+            </text>
+            <text x="26" y="78" className="fill-muted-foreground text-[10px] font-mono">
+              • Hermes Agent CLI
+            </text>
+            <text x="26" y="94" className="fill-muted-foreground text-[10px] font-mono">
+              • cURL / OpenAI SDK
+            </text>
+
+            <path
+              d="M204 60 H266"
+              stroke="#10b981"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+              strokeLinecap="round"
+            />
+            <circle cx="266" cy="60" r="3.5" fill="#10b981" />
+
+            <rect
+              x="272"
+              y="12"
+              width="228"
+              height="96"
+              rx="10"
+              className="fill-card"
+              stroke="#10b981"
+              strokeOpacity="0.6"
+              strokeWidth="1.5"
+            />
+            <text x="290" y="38" className="fill-foreground text-[12px] font-semibold">
+              ORP Gateway (127.0.0.1:4000)
+            </text>
+            <text x="290" y="57" className="fill-muted-foreground text-[10px] font-mono">
+              1. Bearer Auth (GATEWAY_API_KEY)
+            </text>
+            <text x="290" y="73" className="fill-muted-foreground text-[10px] font-mono">
+              2. Budget ($10 / $15) + Loop Guard
+            </text>
+            <text x="290" y="89" className="fill-muted-foreground text-[10px] font-mono">
+              3. Prompt Cache + SQLite Ledger
+            </text>
+
+            <path
+              d="M504 60 H564"
+              stroke="#10b981"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <circle cx="564" cy="60" r="3.5" fill="#10b981" />
+
+            <rect x="570" y="20" width="180" height="80" rx="10" className="fill-card stroke-border" />
+            <text x="588" y="48" className="fill-foreground text-[12px] font-semibold">
+              OpenRouter API
+            </text>
+            <text x="588" y="67" className="fill-muted-foreground text-[10px] font-mono">
+              Vetted Coding &amp; Reasoning
+            </text>
+            <text x="588" y="83" className="fill-muted-foreground text-[10px] font-mono">
+              + $0 Free Tier Models
+            </text>
+          </svg>
+        </div>
+
+        <Tabs defaultValue="roo">
+          <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="roo">VS Code · Roo Code</TabsTrigger>
+            <TabsTrigger value="continue">VS Code · Continue</TabsTrigger>
+            <TabsTrigger value="hermes">Hermes Agent</TabsTrigger>
+            <TabsTrigger value="sdk">cURL / OpenAI SDK</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="roo" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <StepRow
+                num="01"
+                title="Open Roo Code / Cline API Settings"
+                body="Set API Provider to OpenAI Compatible."
+              />
+              <StepRow
+                num="02"
+                title="Enter Local Gateway URL & Key"
+                body="Use http://127.0.0.1:4000/v1 and your GATEWAY_API_KEY from .env."
+              />
+              <StepRow
+                num="03"
+                title="Assign Mode Profiles"
+                body="Map Architect → router/plan, Code → router/coding, Ask → router/fast."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  <Code2 className="mr-1 h-3 w-3" />
+                  Roo Code Settings
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(ROO_SNIPPET, "Roo Code settings")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {ROO_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="continue" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <StepRow
+                num="01"
+                title="Open Continue Config"
+                body="Edit ~/.continue/config.yaml in VS Code."
+              />
+              <StepRow
+                num="02"
+                title="Point Tab Autocomplete to router/autocomplete"
+                body="Keeps inline FIM completions fast and separated from multi-file coding."
+              />
+              <StepRow
+                num="03"
+                title="Save & Reload Window"
+                body="Requests appear automatically in FinOps Spend."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  ~/.continue/config.yaml
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(CONTINUE_SNIPPET, "Continue config")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {CONTINUE_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="hermes" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <StepRow
+                num="01"
+                title="Export Local Gateway Env"
+                body="Hermes only ever sees GATEWAY_API_KEY—your OpenRouter key stays in .env."
+              />
+              <StepRow
+                num="02"
+                title="Launch Inside a Worktree (Recommended)"
+                body="Create a branch in Chat → Worktrees, cd .worktrees/<task>, then run Hermes."
+              />
+              <StepRow
+                num="03"
+                title="Review & Merge via pytest"
+                body="Inspect diff and run Test & Merge from Chat → Worktrees."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  Hermes CLI
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(HERMES_SNIPPET, "Hermes commands")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {HERMES_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="sdk" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <StepRow
+                num="01"
+                title="Use Any OpenAI-Compatible Client"
+                body="Works with OpenAI Python/JS SDKs, Aider, OpenCode, or cURL."
+              />
+              <StepRow
+                num="02"
+                title="Pass Optional Attribution Headers"
+                body="Add X-Orp-Session-Id, X-Orp-Task-Id, or X-Orp-Mode for per-tool FinOps breakdowns."
+              />
+              <StepRow
+                num="03"
+                title="Verify with Doctor"
+                body="Run Environment Doctor below if you see connection or auth errors."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  cURL / SDK
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(SDK_SNIPPET, "cURL snippet")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {SDK_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}

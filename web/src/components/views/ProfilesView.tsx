@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, type EventsResponse, type ProfileEntry } from "@/lib/api";
@@ -78,7 +79,11 @@ export function ProfilesView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <PageHeader
+        title="Profiles & Smoke"
+        description="Inspect virtual routing profiles, run the 4-case smoke gate, and review UCB1 bandit rankings."
+      />
       <Card>
         <CardHeader>
           <CardTitle>Virtual Routing Profiles (config/profiles.yaml)</CardTitle>

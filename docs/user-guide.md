@@ -76,7 +76,7 @@ Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configur
 | **FinOps Spend** | Track monthly spend vs. \$10 soft alert and \$15 cap in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate & model reliability insights, search/export/prune the **Request Spend Ledger**, or sync OpenRouter balance. |
 | **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and click **Refresh Catalog** for weighted **Top-5** picks. |
 | **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
-| **Guard & IDE** | Run **Environment Doctor**, copy your VS Code Base URL/model mapping, and inspect recent loop events & metadata-only request logs. |
+| **Connect & Guard** | Run **Environment Doctor**, follow the visual **How to Connect** guide (Roo Code, Continue, Hermes, cURL/SDK), and inspect recent loop events & metadata-only request logs. |
 
 ---
 

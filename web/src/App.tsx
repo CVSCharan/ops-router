@@ -51,7 +51,7 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
   { id: "spend", label: "FinOps Spend", icon: Activity },
   { id: "brain", label: "Model Brain", icon: Brain },
   { id: "profiles", label: "Profiles & Smoke", icon: Layers },
-  { id: "ide", label: "Guard & IDE", icon: ShieldCheck },
+  { id: "ide", label: "Connect & Guard", icon: ShieldCheck },
 ];
 
 export default function App() {

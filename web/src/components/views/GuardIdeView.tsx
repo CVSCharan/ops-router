@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Copy, Stethoscope } from "lucide-react";
+import { Stethoscope } from "lucide-react";
 import { toast } from "sonner";
+import { ConnectGuide } from "@/components/ConnectGuide";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, type EventsResponse } from "@/lib/api";
@@ -18,14 +20,6 @@ interface GuardIdeViewProps {
   apiKey: string;
   events: EventsResponse | null;
 }
-
-const IDE_SNIPPET = `Base URL: http://127.0.0.1:4000/v1
-API Key:  <your GATEWAY_API_KEY from .env>
-
-Roo Code Architect    -> router/plan
-Roo Code Code         -> router/coding
-Roo Code Ask          -> router/fast (or router/free)
-Continue Autocomplete -> router/autocomplete`;
 
 export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   const [checks, setChecks] = useState<DoctorCheck[]>([]);
@@ -52,76 +46,56 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Environment Doctor</CardTitle>
-              <CardDescription>Verify Python, .env key, and SQLite directories.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
-              <Stethoscope className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} />
-              {busy ? "Checking..." : "Run Doctor"}
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {checks.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Click Run Doctor to inspect local environment health.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Detail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {checks.map((c) => (
-                    <TableRow key={c.name}>
-                      <TableCell className="font-mono">{c.name}</TableCell>
-                      <TableCell>
-                        <Badge variant={c.ok ? "success" : "destructive"}>
-                          {c.ok ? "PASS" : "FAIL"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-muted-foreground">{c.detail}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+    <div className="space-y-6">
+      <PageHeader
+        title="Connect &amp; Guard"
+        description="Step-by-step client setup, local environment diagnostics, Loop Guard events, and metadata-only telemetry."
+        actions={
+          <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
+            <Stethoscope className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} />
+            {busy ? "Checking..." : "Run Doctor"}
+          </Button>
+        }
+      />
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Connect VS Code & Agent Harnesses</CardTitle>
-              <CardDescription>Roo Code, Continue, Cline, Aider, and Hermes Agent.</CardDescription>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigator.clipboard.writeText("http://127.0.0.1:4000/v1");
-                toast.success("Copied Base URL to clipboard");
-              }}
-            >
-              <Copy className="h-3.5 w-3.5" />
-              Copy Base URL
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-background/70 p-3 font-mono text-xs leading-relaxed">
-              {IDE_SNIPPET}
-            </pre>
-          </CardContent>
-        </Card>
-      </div>
+      <ConnectGuide />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Environment Doctor</CardTitle>
+          <CardDescription>Verify Python &gt;= 3.11, .env keys, port 4000, and writable SQLite directories.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {checks.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Click <strong>Run Doctor</strong> above to inspect local environment health.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Check</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Detail</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {checks.map((c) => (
+                  <TableRow key={c.name}>
+                    <TableCell className="font-mono">{c.name}</TableCell>
+                    <TableCell>
+                      <Badge variant={c.ok ? "success" : "destructive"}>
+                        {c.ok ? "PASS" : "FAIL"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-muted-foreground">{c.detail}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

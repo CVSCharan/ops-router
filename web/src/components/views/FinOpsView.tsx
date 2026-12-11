@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   apiFetch,
@@ -124,7 +125,11 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
   const maxDayCost = Math.max(0.0001, ...orderedDays.map((d) => d.cost_usd || 0));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <PageHeader
+        title="FinOps Spend"
+        description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
