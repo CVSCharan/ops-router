@@ -1,0 +1,58 @@
+"""Unit tests for the ops-router cross-platform CLI."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from src import cli
+
+
+def test_serve_refuses_non_loopback_host(capsys: pytest.CaptureFixture[str]) -> None:
+    rc = cli.main(["serve", "--host", "0.0.0.0"])
+    assert rc == 2
+    captured = capsys.readouterr()
+    assert "Refusing non-loopback host" in captured.err
+
+
+def test_init_creates_env_without_printing_secrets(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / ".env.example").write_text(
+        "OPENROUTER_API_KEY=sk-or-v1-replace-me\nGATEWAY_API_KEY=local-dev-key-change-me\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg_data"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg_state"))
+
+    rc = cli.cmd_init(repo_root=tmp_path, non_interactive=True)
+    assert rc == 0
+    env_text = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "local-dev-key-change-me" not in env_text
+    assert "opskey-" in env_text
+
+    out = capsys.readouterr().out
+    assert "sk-or-v1-" not in out
+    assert "opskey-" not in out
+
+
+def test_doctor_runs_offline_and_reports_checks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / ".env").write_text("OPENROUTER_API_KEY=sk-or-v1-fake\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "_check_port_free", lambda host, port: True)
+    monkeypatch.setattr(cli, "_check_dir_writable", lambda path: True)
+
+    rc = cli.cmd_doctor(repo_root=tmp_path, check_network=False, port=4000)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "[PASS] python>=3.11" in out
+    assert "[PASS] env_file_present" in out
+    assert "[PASS] port_4000_free" in out
+    assert "openrouter_reachable" not in out

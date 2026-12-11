@@ -1,4 +1,4 @@
-"""Hermetic unit tests for the 9x-ops M1a local gateway."""
+"""Hermetic unit tests for the ops-router M1a local gateway."""
 
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ TEST_TIMEOUT_SECONDS = 5.0
 def _request(method: str, path: str, **kwargs) -> httpx.Response:
     async def _call() -> httpx.Response:
         transport = httpx.ASGITransport(app=gateway.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:4000") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:4000"
+        ) as client:
             return await asyncio.wait_for(
                 client.request(method, path, **kwargs),
                 timeout=TEST_TIMEOUT_SECONDS,
@@ -153,12 +155,53 @@ def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
 
 def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
     captured_payload: dict = {}
-    sse_body = (
-        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"edit_file","arguments":""}}]}}]}\n\n'
-        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"path\\":\\"a.py\\"}"}}]}}]}\n\n'
-        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[],"usage":{"prompt_tokens":50,"completion_tokens":20,"cost":0.0012}}\n\n'
-        "data: [DONE]\n\n"
-    ).encode("utf-8")
+    chunk_1 = json.dumps(
+        {
+            "id": "1",
+            "model": "anthropic/claude-sonnet-4",
+            "choices": [
+                {
+                    "index": 0,
+                    "delta": {
+                        "role": "assistant",
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "id": "call_1",
+                                "type": "function",
+                                "function": {"name": "edit_file", "arguments": ""},
+                            }
+                        ],
+                    },
+                }
+            ],
+        }
+    )
+    chunk_2 = json.dumps(
+        {
+            "id": "1",
+            "model": "anthropic/claude-sonnet-4",
+            "choices": [
+                {
+                    "index": 0,
+                    "delta": {
+                        "tool_calls": [{"index": 0, "function": {"arguments": '{"path":"a.py"}'}}]
+                    },
+                }
+            ],
+        }
+    )
+    chunk_3 = json.dumps(
+        {
+            "id": "1",
+            "model": "anthropic/claude-sonnet-4",
+            "choices": [],
+            "usage": {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0012},
+        }
+    )
+    sse_body = f"data: {chunk_1}\n\ndata: {chunk_2}\n\ndata: {chunk_3}\n\ndata: [DONE]\n\n".encode(
+        "utf-8"
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured_payload.update(json.loads(request.content.decode("utf-8")))
@@ -183,7 +226,7 @@ def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
     assert resp.status_code == 200
     assert captured_payload["stream_options"]["include_usage"] is True
     assert "edit_file" in resp.text
-    assert '"arguments":"{\\"path\\":\\"a.py\\"}"' in resp.text
+    assert '"arguments": "{\\"path\\":\\"a.py\\"}"' in resp.text
     assert "data: [DONE]" in resp.text
 
     log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
@@ -206,4 +249,3 @@ def test_socket_guard_blocks_external_connection() -> None:
             sock.connect(("93.184.216.34", 80))
     finally:
         sock.close()
-

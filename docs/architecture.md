@@ -1,7 +1,7 @@
 # System Architecture — Personal Cursor-Style Stack (OpenRouter + MCP)
 
 > **Role Perspective:** Principal AI Developer-Tooling & Platform Architect  
-> **Target:** Cross-platform ("clone, 3 commands, running in <5 minutes" on Windows, macOS, and Linux via `uv` + `9x-ops` CLI).  
+> **Target:** Cross-platform ("clone, 3 commands, running in <5 minutes" on Windows, macOS, and Linux via `uv` + `ops-router` CLI).  
 > **Principle:** Don't rebuild an IDE from scratch. Combine best-in-class open-source VS Code agents + MCP + a local cost-optimizing OpenRouter gateway.
 
 ---
@@ -89,11 +89,11 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
    - Ignore `node_modules/`, `dist/`, `.venv/`, lockfiles, and build artifacts so the agent never wastes tokens indexing or reading them.
 7. **Security & Cross-Platform Ergonomics:**
    - Bind gateway strictly to `127.0.0.1:4000` (including any optional Docker port mapping), require a local `GATEWAY_API_KEY`, and enforce `.gitignore` for `.env`/`logs/`/`data/`/`*.db`.
-   - Ship as a single Python package (`pyproject.toml`, `uv.lock`) with one cross-platform CLI (`9x-ops`: `init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`)—no OS-only `.ps1`/`.sh`/Makefile scripts.
+   - Ship as a single Python package (`pyproject.toml`, `uv.lock`) with one cross-platform CLI (`ops-router`: `init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`)—no OS-only `.ps1`/`.sh`/Makefile scripts.
    - Use `pathlib` for all paths, UTF-8 everywhere, `.gitattributes`/`.editorconfig` (LF line endings), and OS-appropriate data/log directories.
    - Provide a `devcontainer.json` (shared by local VS Code, Jules, and CI) and an optional `Dockerfile` / `compose.yaml`.
-   - `9x-ops doctor` validates Python version, `.env` key, port 4000 availability, OpenRouter reachability, and SQLite DB writability.
-   - `9x-ops service install` generates the native autostart unit per OS (Task Scheduler on Windows, `launchd` on macOS, `systemd` user unit on Linux).
+   - `ops-router doctor` validates Python version, `.env` key, port 4000 availability, OpenRouter reachability, and SQLite DB writability.
+   - `ops-router service install` generates the native autostart unit per OS (Task Scheduler on Windows, `launchd` on macOS, `systemd` user unit on Linux).
 8. **Smoke-Test Gate for Primary & Fallback Models:**
    - Before promoting *any* new primary or fallback model from `sync_models.py` into `router/coding` or `router/plan`, run a quick 4-case smoke test (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) to verify it won't break tool-call formatting or cause loops.
 9. **Hard Monthly Cap (Below \$20/mo Subscription Benchmark):**
