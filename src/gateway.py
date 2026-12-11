@@ -376,11 +376,8 @@ def api_doctor(network: bool = False) -> dict[str, Any]:
     ]
     if network:
         try:
-            resp = httpx.get(
-                f"{settings.openrouter_base_url.rstrip('/')}/models",
-                timeout=5.0,
-                transport=app.state.sync_transport,
-            )
+            with httpx.Client(timeout=5.0, transport=app.state.sync_transport) as client:
+                resp = client.get(f"{settings.openrouter_base_url.rstrip('/')}/models")
             checks.append(
                 {
                     "name": "openrouter_reachable",
