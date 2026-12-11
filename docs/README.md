@@ -18,6 +18,7 @@
 | Document | Purpose |
 | :--- | :--- |
 | [../README.md](../README.md) | Quickstart (<5 min), CLI reference, Web UI, profiles, and repo layout. |
+| [user-guide.md](./user-guide.md) | Visual end-to-end user guide (architecture diagrams, Web UI, VS Code, guardrails, daily routine). |
 | [architecture.md](./architecture.md) | System diagram, role-based routing, `router/auto` rules, guardrails, and SQLite schema. |
 | [progress.md](./progress.md) | Milestone tracker (M0–M8), checklists, and decision log. |
 | [troubleshooting.md](./troubleshooting.md) | `ops-router doctor`-driven diagnostics and runtime fixes. |
