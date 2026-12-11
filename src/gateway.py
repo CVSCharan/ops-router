@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import hmac
+import io
 import json
 import logging
 import time
@@ -13,7 +15,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from src import alerts, bandit, db, smoke_test, sync_models, worktrees
@@ -238,13 +240,15 @@ def _record_usage(
     latency_ms: int,
     status: int,
     tags: dict[str, str | None],
+    generation_id: str | None = None,
 ) -> None:
     """Persist metadata-only FinOps telemetry in SQLite."""
     usage = usage or {}
     prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
     completion_tokens = int(usage.get("completion_tokens", 0) or 0)
     cached_tokens = _extract_cached_tokens(usage)
-    cost_usd = float(usage.get("cost", 0.0) or 0.0)
+    raw_cost = usage.get("cost") if usage.get("cost") is not None else usage.get("total_cost", 0.0)
+    cost_usd = float(raw_cost or 0.0)
 
     if prompt_tokens > 32000:
         logger.warning(
@@ -274,6 +278,7 @@ def _record_usage(
         task_id=tags.get("task_id"),
         repo=tags.get("repo"),
         mode=tags.get("mode"),
+        generation_id=generation_id,
         soft_alert_usd=settings.soft_alert_usd,
         hard_cap_usd=settings.monthly_cap_usd,
     )
@@ -455,6 +460,179 @@ def api_daily_analytics(days: int = 14) -> dict[str, Any]:
     """Return daily spend, token, cache, and reliability rollups."""
     clamped = max(1, min(days, 90))
     return {"days": db.get_daily_analytics(settings.db_path, days=clamped)}
+
+
+@app.get("/api/ledger", dependencies=[Depends(_verify_auth)])
+def api_get_ledger(
+    limit: int = 100,
+    offset: int = 0,
+    days: int = 60,
+    role: str | None = None,
+    search: str | None = None,
+) -> dict[str, Any]:
+    """Return paginated per-request FinOps ledger with INR conversion rate."""
+    data = db.get_request_ledger(
+        settings.db_path,
+        limit=limit,
+        offset=offset,
+        days=days,
+        role=role,
+        search=search,
+    )
+    return {**data, "usd_inr_rate": settings.usd_inr_rate, "retention_days": days}
+
+
+@app.get("/api/ledger/export", dependencies=[Depends(_verify_auth)])
+def api_export_ledger(format: str = "csv", days: int = 60) -> Response:
+    """Export per-request FinOps ledger as CSV or JSON."""
+    rows = db.export_request_ledger(settings.db_path, days=days)
+    if format.lower() == "json":
+        return Response(
+            content=json.dumps({"days": days, "items": rows}, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="orp-spend-ledger.json"'},
+        )
+    buf = io.StringIO()
+    fieldnames = [
+        "id",
+        "timestamp",
+        "generation_id",
+        "role",
+        "model",
+        "provider",
+        "prompt_tokens",
+        "completion_tokens",
+        "cached_tokens",
+        "cost_usd",
+        "latency_ms",
+        "status",
+        "fallback_used",
+        "session_id",
+        "task_id",
+    ]
+    writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(row)
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="orp-spend-ledger.csv"'},
+    )
+
+
+@app.delete("/api/ledger", dependencies=[Depends(_verify_auth)])
+async def api_delete_ledger(request: Request) -> dict[str, Any]:
+    """Delete selected ledger rows or prune entries older than N days."""
+    ids: list[int] | None = None
+    older_than_days: int | None = None
+    raw_body = await request.body()
+    if raw_body:
+        body = json.loads(raw_body.decode("utf-8"))
+        if isinstance(body.get("ids"), list):
+            ids = [int(i) for i in body["ids"]]
+        if body.get("older_than_days") is not None:
+            older_than_days = int(body["older_than_days"])
+    elif request.query_params.get("older_than_days") is not None:
+        older_than_days = int(request.query_params["older_than_days"])
+    deleted = db.delete_request_rows(
+        settings.db_path,
+        ids=ids,
+        older_than_days=older_than_days,
+    )
+    return {"deleted": deleted}
+
+
+@app.get("/api/chats", dependencies=[Depends(_verify_auth)])
+def api_list_chats() -> dict[str, Any]:
+    """List bounded local chat sessions."""
+    return {
+        "max_sessions": settings.max_chat_sessions,
+        "chats": db.list_chat_sessions(settings.db_path, limit=settings.max_chat_sessions),
+    }
+
+
+@app.post("/api/chats", dependencies=[Depends(_verify_auth)])
+async def api_create_chat(request: Request) -> dict[str, Any]:
+    """Create or update a bounded chat session."""
+    body = await request.json()
+    session_id = str(body.get("id") or f"chat-{uuid.uuid4().hex[:10]}").strip()
+    title = str(body.get("title") or "New Chat").strip()
+    model = str(body.get("model") or "router/auto").strip()
+    return db.upsert_chat_session(
+        settings.db_path,
+        session_id=session_id,
+        title=title,
+        model=model,
+        max_sessions=settings.max_chat_sessions,
+    )
+
+
+@app.get("/api/chats/{session_id}", dependencies=[Depends(_verify_auth)])
+def api_get_chat(session_id: str) -> dict[str, Any]:
+    """Retrieve a persisted chat session and its messages."""
+    chat = db.get_chat_session(settings.db_path, session_id)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    return chat
+
+
+@app.post("/api/chats/{session_id}/messages", dependencies=[Depends(_verify_auth)])
+async def api_append_chat_message(session_id: str, request: Request) -> dict[str, Any]:
+    """Persist a chat message turn with bounded per-session storage."""
+    body = await request.json()
+    role = str(body.get("role", "")).strip()
+    content = str(body.get("content", ""))
+    if role not in {"user", "assistant"}:
+        raise HTTPException(status_code=400, detail="role must be 'user' or 'assistant'")
+    return db.append_chat_message(
+        settings.db_path,
+        session_id=session_id,
+        role=role,
+        content=content,
+        meta=body.get("meta"),
+        model=str(body.get("model") or "router/auto"),
+        title=body.get("title"),
+        max_sessions=settings.max_chat_sessions,
+        max_messages=settings.max_messages_per_chat,
+    )
+
+
+@app.get("/api/chats/{session_id}/export", dependencies=[Depends(_verify_auth)])
+def api_export_chat(session_id: str, format: str = "md") -> Response:
+    """Export a chat session as Markdown or JSON."""
+    chat = db.get_chat_session(settings.db_path, session_id)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    if format.lower() == "json":
+        return Response(
+            content=json.dumps(chat, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{session_id}.json"'},
+        )
+    lines = [f"# {chat['title']}", f"- Model: `{chat['model']}`", f"- Session: `{session_id}`", ""]
+    for msg in chat["messages"]:
+        heading = "User" if msg["role"] == "user" else "Assistant"
+        lines.append(f"## {heading}")
+        if msg.get("meta"):
+            lines.append(f"*{msg['meta']}*")
+        lines.append("")
+        lines.append(msg["content"])
+        lines.append("")
+    return Response(
+        content="\n".join(lines),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{session_id}.md"'},
+    )
+
+
+@app.delete("/api/chats/{session_id}", dependencies=[Depends(_verify_auth)])
+def api_delete_chat(session_id: str) -> dict[str, Any]:
+    """Delete a persisted chat session."""
+    deleted = db.delete_chat_session(settings.db_path, session_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    return {"deleted": True, "id": session_id}
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])
@@ -714,6 +892,7 @@ async def chat_completions(request: Request) -> Any:
             latency_ms=latency_ms,
             status=resp.status_code,
             tags=tags,
+            generation_id=data.get("id"),
         )
         resp_headers: dict[str, str] = {"X-Request-Id": req_id}
         if loop_action_header:
@@ -724,6 +903,7 @@ async def chat_completions(request: Request) -> Any:
         actual_model = payload["model"]
         actual_provider: str | None = None
         final_usage: dict[str, Any] | None = None
+        generation_id: str | None = None
         status_code = 200
         recorded = False
         try:
@@ -747,6 +927,8 @@ async def chat_completions(request: Request) -> Any:
                                     try:
                                         chunk = json.loads(line[6:])
                                         actual_model = chunk.get("model", actual_model)
+                                        if chunk.get("id"):
+                                            generation_id = str(chunk["id"])
                                         if chunk.get("provider"):
                                             actual_provider = str(chunk["provider"])
                                         if chunk.get("usage"):
@@ -765,6 +947,8 @@ async def chat_completions(request: Request) -> Any:
                                 try:
                                     chunk = json.loads(line[6:])
                                     actual_model = chunk.get("model", actual_model)
+                                    if chunk.get("id"):
+                                        generation_id = str(chunk["id"])
                                     if chunk.get("provider"):
                                         actual_provider = str(chunk["provider"])
                                     if chunk.get("usage"):
@@ -782,6 +966,7 @@ async def chat_completions(request: Request) -> Any:
                 latency_ms=int((time.monotonic() - started) * 1000),
                 status=status_code,
                 tags=tags,
+                generation_id=generation_id,
             )
         finally:
             if not recorded:
@@ -794,6 +979,7 @@ async def chat_completions(request: Request) -> Any:
                     latency_ms=int((time.monotonic() - started) * 1000),
                     status=499 if status_code == 200 else status_code,
                     tags=tags,
+                    generation_id=generation_id,
                 )
 
     resp_headers: dict[str, str] = {"X-Request-Id": req_id}

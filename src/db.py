@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS requests (
     cost_usd REAL NOT NULL DEFAULT 0.0,
     latency_ms INTEGER NOT NULL DEFAULT 0,
     status INTEGER NOT NULL DEFAULT 200,
-    fallback_used INTEGER NOT NULL DEFAULT 0
+    fallback_used INTEGER NOT NULL DEFAULT 0,
+    generation_id TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_requests_ts ON requests(timestamp);
@@ -79,6 +80,25 @@ CREATE TABLE IF NOT EXISTS alert_events (
     timestamp TEXT NOT NULL,
     message TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    meta TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id, id);
 """
 
 
@@ -99,10 +119,18 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, col_type: str) -> None:
+    """Safely add a missing column to an existing SQLite table."""
+    cols = {str(r["name"]) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
+
+
 def init_db(db_path: Path) -> None:
-    """Create all FinOps tables if they do not exist."""
+    """Create all FinOps and chat tables if they do not exist."""
     with get_connection(db_path) as conn:
         conn.executescript(_SCHEMA_SQL)
+        _ensure_column(conn, "requests", "generation_id", "TEXT")
 
 
 def get_month_spend(
@@ -151,6 +179,7 @@ def record_request(
     task_id: str | None = None,
     repo: str | None = None,
     mode: str | None = None,
+    generation_id: str | None = None,
     soft_alert_usd: float = 10.0,
     hard_cap_usd: float = 15.0,
 ) -> None:
@@ -164,8 +193,8 @@ def record_request(
             INSERT INTO requests (
                 timestamp, session_id, task_id, repo, mode, role, model, provider,
                 prompt_tokens, completion_tokens, cached_tokens, cost_usd,
-                latency_ms, status, fallback_used
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                latency_ms, status, fallback_used, generation_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 now_iso,
@@ -183,6 +212,7 @@ def record_request(
                 latency_ms,
                 status,
                 1 if fallback_used else 0,
+                generation_id,
             ),
         )
         conn.execute(
@@ -561,3 +591,255 @@ def get_task_spend_map(db_path: Path) -> dict[str, dict[str, Any]]:
         str(r["task_id"]): {"requests": int(r["requests"]), "cost_usd": float(r["cost_usd"])}
         for r in rows
     }
+
+
+def _ledger_where(
+    *,
+    days: int | None = 60,
+    role: str | None = None,
+    search: str | None = None,
+) -> tuple[str, list[Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if days is not None and days > 0:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        clauses.append("timestamp >= ?")
+        params.append(cutoff)
+    if role:
+        clauses.append("role = ?")
+        params.append(role)
+    if search:
+        like = f"%{search.strip()}%"
+        clauses.append("(model LIKE ? OR role LIKE ? OR COALESCE(generation_id, '') LIKE ?)")
+        params.extend([like, like, like])
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where_sql, params
+
+
+def get_request_ledger(
+    db_path: Path,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    days: int | None = 60,
+    role: str | None = None,
+    search: str | None = None,
+) -> dict[str, Any]:
+    """Return paginated per-request FinOps ledger rows and window totals."""
+    init_db(db_path)
+    safe_limit = max(1, min(limit, 500))
+    safe_offset = max(0, offset)
+    where_sql, params = _ledger_where(days=days, role=role, search=search)
+    with get_connection(db_path) as conn:
+        agg = conn.execute(
+            f"""
+            SELECT COUNT(*) AS total,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS window_cost_usd,
+                   COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                   COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                   COALESCE(SUM(cached_tokens), 0) AS cached_tokens
+            FROM requests {where_sql}
+            """,
+            params,
+        ).fetchone()
+        rows = conn.execute(
+            f"""
+            SELECT id, timestamp, session_id, task_id, role, model, provider,
+                   prompt_tokens, completion_tokens, cached_tokens, cost_usd,
+                   latency_ms, status, fallback_used, generation_id
+            FROM requests {where_sql}
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            [*params, safe_limit, safe_offset],
+        ).fetchall()
+    return {
+        "total": int(agg["total"]),
+        "window_cost_usd": float(agg["window_cost_usd"]),
+        "prompt_tokens": int(agg["prompt_tokens"]),
+        "completion_tokens": int(agg["completion_tokens"]),
+        "cached_tokens": int(agg["cached_tokens"]),
+        "items": [dict(r) for r in rows],
+    }
+
+
+def export_request_ledger(db_path: Path, *, days: int | None = 60) -> list[dict[str, Any]]:
+    """Return all ledger rows in the retention window for CSV/JSON export."""
+    return get_request_ledger(db_path, limit=500, offset=0, days=days)["items"]
+
+
+def delete_request_rows(
+    db_path: Path,
+    *,
+    ids: list[int] | None = None,
+    older_than_days: int | None = None,
+) -> int:
+    """Delete selected or expired request rows while keeping budget_state intact."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        if ids:
+            clean_ids = [int(i) for i in ids]
+            placeholders = ",".join("?" for _ in clean_ids)
+            cur = conn.execute(f"DELETE FROM requests WHERE id IN ({placeholders})", clean_ids)
+            return cur.rowcount
+        if older_than_days is not None and older_than_days >= 0:
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=older_than_days)).isoformat()
+            cur = conn.execute("DELETE FROM requests WHERE timestamp < ?", (cutoff,))
+            return cur.rowcount
+    return 0
+
+
+def list_chat_sessions(db_path: Path, *, limit: int = 25) -> list[dict[str, Any]]:
+    """List persisted chat sessions ordered by most recently updated."""
+    init_db(db_path)
+    safe_limit = max(1, min(limit, 100))
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT s.id, s.title, s.model, s.created_at, s.updated_at,
+                   COUNT(m.id) AS message_count
+            FROM chat_sessions s
+            LEFT JOIN chat_messages m ON m.session_id = s.id
+            GROUP BY s.id
+            ORDER BY s.updated_at DESC
+            LIMIT ?
+            """,
+            (safe_limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_chat_session(db_path: Path, session_id: str) -> dict[str, Any] | None:
+    """Return a single chat session with its ordered messages."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        session = conn.execute(
+            "SELECT id, title, model, created_at, updated_at FROM chat_sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if session is None:
+            return None
+        messages = conn.execute(
+            """
+            SELECT id, role, content, meta, created_at
+            FROM chat_messages
+            WHERE session_id = ?
+            ORDER BY id ASC
+            """,
+            (session_id,),
+        ).fetchall()
+    return {**dict(session), "messages": [dict(m) for m in messages]}
+
+
+def upsert_chat_session(
+    db_path: Path,
+    *,
+    session_id: str,
+    title: str,
+    model: str,
+    max_sessions: int = 25,
+) -> dict[str, Any]:
+    """Create or update a chat session and prune oldest sessions beyond max_sessions."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    clean_title = (title or "New Chat").strip()[:80] or "New Chat"
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO chat_sessions (id, title, model, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                model = excluded.model,
+                updated_at = excluded.updated_at
+            """,
+            (session_id, clean_title, model, now_iso, now_iso),
+        )
+        if max_sessions > 0:
+            conn.execute(
+                """
+                DELETE FROM chat_sessions
+                WHERE id NOT IN (
+                    SELECT id FROM chat_sessions ORDER BY updated_at DESC LIMIT ?
+                )
+                """,
+                (max_sessions,),
+            )
+    return get_chat_session(db_path, session_id) or {"id": session_id, "title": clean_title}
+
+
+def append_chat_message(
+    db_path: Path,
+    *,
+    session_id: str,
+    role: str,
+    content: str,
+    meta: str | None = None,
+    model: str = "router/auto",
+    title: str | None = None,
+    max_sessions: int = 25,
+    max_messages: int = 100,
+) -> dict[str, Any]:
+    """Append a message to a chat session, auto-creating and bounding storage."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        existing = conn.execute(
+            "SELECT id, title FROM chat_sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if existing is None:
+            auto_title = (title or content.strip().splitlines()[0] if content else "New Chat")[:60]
+            conn.execute(
+                """
+                INSERT INTO chat_sessions (id, title, model, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (session_id, auto_title or "New Chat", model, now_iso, now_iso),
+            )
+        else:
+            conn.execute(
+                "UPDATE chat_sessions SET model = ?, updated_at = ? WHERE id = ?",
+                (model, now_iso, session_id),
+            )
+        cur = conn.execute(
+            """
+            INSERT INTO chat_messages (session_id, role, content, meta, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (session_id, role, content, meta, now_iso),
+        )
+        msg_id = cur.lastrowid
+        if max_messages > 0:
+            conn.execute(
+                """
+                DELETE FROM chat_messages
+                WHERE session_id = ?
+                  AND id NOT IN (
+                      SELECT id FROM chat_messages
+                      WHERE session_id = ?
+                      ORDER BY id DESC
+                      LIMIT ?
+                  )
+                """,
+                (session_id, session_id, max_messages),
+            )
+        if max_sessions > 0:
+            conn.execute(
+                """
+                DELETE FROM chat_sessions
+                WHERE id NOT IN (
+                    SELECT id FROM chat_sessions ORDER BY updated_at DESC LIMIT ?
+                )
+                """,
+                (max_sessions,),
+            )
+    return {"id": msg_id, "session_id": session_id, "role": role, "created_at": now_iso}
+
+
+def delete_chat_session(db_path: Path, session_id: str) -> bool:
+    """Delete a persisted chat session and its messages."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        cur = conn.execute("DELETE FROM chat_sessions WHERE id = ?", (session_id,))
+        return cur.rowcount > 0

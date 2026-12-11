@@ -106,6 +106,81 @@ export function authHeaders(key: string): Record<string, string> {
   };
 }
 
+export interface LedgerItem {
+  id: number;
+  timestamp: string;
+  session_id?: string | null;
+  task_id?: string | null;
+  role: string;
+  model: string;
+  provider?: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cached_tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+  status: number;
+  fallback_used: number;
+  generation_id?: string | null;
+}
+
+export interface LedgerResponse {
+  total: number;
+  window_cost_usd: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cached_tokens: number;
+  usd_inr_rate: number;
+  retention_days: number;
+  items: LedgerItem[];
+}
+
+export interface ChatSessionSummary {
+  id: string;
+  title: string;
+  model: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface ChatSessionDetail extends ChatSessionSummary {
+  messages: Array<{
+    id: number;
+    role: "user" | "assistant";
+    content: string;
+    meta?: string | null;
+    created_at: string;
+  }>;
+}
+
+export type CurrencyCode = "USD" | "INR";
+
+export function formatCost(usd: number, currency: CurrencyCode, usdInrRate = 84.5): string {
+  if (currency === "INR") {
+    return `₹${(usd * usdInrRate).toFixed(4)}`;
+  }
+  return `$${usd.toFixed(6)}`;
+}
+
+export async function downloadWithAuth(path: string, key: string, filename: string): Promise<void> {
+  const res = await fetch(path, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Export failed (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function apiFetch<T>(
   path: string,
   key: string,

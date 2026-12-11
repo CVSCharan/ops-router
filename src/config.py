@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     gateway_port: int = 4000
     soft_alert_usd: float = 10.0
     monthly_cap_usd: float = 15.0
+    usd_inr_rate: float = 84.5
+    ledger_retention_days: int = 60
+    max_chat_sessions: int = 25
+    max_messages_per_chat: int = 100
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
     openrouter_app_name: str = "orp-gateway"

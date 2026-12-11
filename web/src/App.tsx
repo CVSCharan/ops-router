@@ -253,12 +253,15 @@ export default function App() {
           {tab === "chat" && (
             <ChatView
               apiKey={apiKey}
+              profiles={profiles}
               freeModels={freeModels}
               onRefreshFree={refreshFreeModels}
               onAfterTurn={() => refreshAll()}
             />
           )}
-          {tab === "spend" && <FinOpsView apiKey={apiKey} spend={spend} daily={daily} />}
+          {tab === "spend" && (
+            <FinOpsView apiKey={apiKey} spend={spend} daily={daily} onRefresh={() => refreshAll()} />
+          )}
           {tab === "profiles" && (
             <ProfilesView
               apiKey={apiKey}

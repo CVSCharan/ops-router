@@ -1,7 +1,20 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, Check, Copy, Loader2, Plus, Send, Sparkles, Square, User } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +30,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { authHeaders, type FreeModel } from "@/lib/api";
+import {
+  apiFetch,
+  authHeaders,
+  downloadWithAuth,
+  type ChatSessionDetail,
+  type ChatSessionSummary,
+  type FreeModel,
+  type ProfileEntry,
+} from "@/lib/api";
 
 interface ChatMsg {
   id: string;
@@ -28,6 +49,7 @@ interface ChatMsg {
 
 interface ChatViewProps {
   apiKey: string;
+  profiles: Record<string, ProfileEntry>;
   freeModels: FreeModel[];
   onRefreshFree: () => Promise<void>;
   onAfterTurn: () => Promise<void>;
@@ -56,7 +78,13 @@ const STARTERS = [
   },
 ];
 
-export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: ChatViewProps) {
+export function ChatView({
+  apiKey,
+  profiles,
+  freeModels,
+  onRefreshFree,
+  onAfterTurn,
+}: ChatViewProps) {
   const [model, setModel] = useState("router/auto");
   const [customModel, setCustomModel] = useState("");
   const [sessionId, setSessionId] = useState("web-ui-1");
@@ -65,10 +93,68 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
   const [streaming, setStreaming] = useState(false);
   const [loadingFree, setLoadingFree] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [chats, setChats] = useState<ChatSessionSummary[]>([]);
+  const [maxSessions, setMaxSessions] = useState(25);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeModel = customModel.trim() || model;
+
+  const loadChats = useCallback(async () => {
+    if (!apiKey) return;
+    try {
+      const res = await apiFetch<{ max_sessions: number; chats: ChatSessionSummary[] }>(
+        "/api/chats",
+        apiKey,
+      );
+      setChats(res.chats || []);
+      setMaxSessions(res.max_sessions || 25);
+    } catch {
+      // ignore if disconnected
+    }
+  }, [apiKey]);
+
+  useEffect(() => {
+    void loadChats();
+  }, [loadChats]);
+
+  async function selectChat(id: string) {
+    if (!apiKey || streaming) return;
+    try {
+      const detail = await apiFetch<ChatSessionDetail>(`/api/chats/${encodeURIComponent(id)}`, apiKey);
+      setSessionId(detail.id);
+      setModel(detail.model || "router/auto");
+      setCustomModel("");
+      setMessages(
+        (detail.messages || []).map((m) => ({
+          id: String(m.id),
+          role: m.role,
+          content: m.content,
+          meta: m.meta ?? undefined,
+        })),
+      );
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
+
+  async function persistTurn(
+    targetSession: string,
+    role: "user" | "assistant",
+    content: string,
+    chosenModel: string,
+    meta?: string,
+  ) {
+    if (!apiKey || !content) return;
+    try {
+      await apiFetch(`/api/chats/${encodeURIComponent(targetSession)}/messages`, apiKey, {
+        method: "POST",
+        body: JSON.stringify({ role, content, meta, model: chosenModel }),
+      });
+    } catch {
+      // non-fatal persistence failure
+    }
+  }
 
   async function sendMessage(overridePrompt?: string, overrideModel?: string) {
     const text = (overridePrompt ?? prompt).trim();
@@ -94,11 +180,13 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    const activeSession = sessionId.trim() || "web-ui-1";
+    void persistTurn(activeSession, "user", text, chosenModel);
 
     try {
       const resp = await fetch("/v1/chat/completions", {
         method: "POST",
-        headers: { ...authHeaders(apiKey), "X-Orp-Session-Id": sessionId || "web-ui-1" },
+        headers: { ...authHeaders(apiKey), "X-Orp-Session-Id": activeSession },
         body: JSON.stringify({ model: chosenModel, messages: historyPayload, stream: true }),
         signal: ctrl.signal,
       });
@@ -155,6 +243,8 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, content: "(empty response)" } : m)),
         );
+      } else {
+        await persistTurn(activeSession, "assistant", acc, chosenModel, meta || undefined);
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") {
@@ -167,6 +257,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
     } finally {
       abortRef.current = null;
       setStreaming(false);
+      await loadChats();
       await onAfterTurn();
     }
   }
@@ -190,7 +281,96 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
   }
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col gap-3">
+    <div className="flex h-[calc(100vh-8.5rem)] gap-3">
+      <Card className="hidden w-60 shrink-0 flex-col p-2.5 lg:flex">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <span className="text-xs font-semibold">Saved Chats</span>
+          <Badge variant="outline" className="font-mono text-[10px]">
+            {chats.length}/{maxSessions}
+          </Badge>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mb-2 w-full justify-start gap-1.5 text-xs"
+          onClick={() => {
+            setSessionId(`chat-${crypto.randomUUID().slice(0, 8)}`);
+            setMessages([]);
+            toast.info("Started new chat session");
+          }}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Chat
+        </Button>
+        <div className="flex-1 space-y-1 overflow-y-auto">
+          {chats.length === 0 ? (
+            <p className="px-1 py-4 text-center text-[11px] text-muted-foreground">
+              Send a message to save bounded chat history here.
+            </p>
+          ) : (
+            chats.map((c) => (
+              <div
+                key={c.id}
+                className={`group flex items-center gap-1 rounded-md px-1.5 py-1 ${
+                  sessionId === c.id ? "bg-accent" : "hover:bg-accent/50"
+                }`}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void selectChat(c.id)}
+                  className="h-7 flex-1 justify-start gap-1.5 overflow-hidden px-1.5 text-left text-xs font-normal"
+                >
+                  <MessageSquare className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{c.title}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0 opacity-70 hover:opacity-100"
+                  aria-label={`Export ${c.title}`}
+                  onClick={async () => {
+                    try {
+                      await downloadWithAuth(
+                        `/api/chats/${encodeURIComponent(c.id)}/export?format=md`,
+                        apiKey,
+                        `${c.id}.md`,
+                      );
+                      toast.success("Exported chat as Markdown");
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    }
+                  }}
+                >
+                  <Download className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0 opacity-70 hover:text-destructive hover:opacity-100"
+                  aria-label={`Delete ${c.title}`}
+                  onClick={async () => {
+                    try {
+                      await apiFetch(`/api/chats/${encodeURIComponent(c.id)}`, apiKey, {
+                        method: "DELETE",
+                      });
+                      if (sessionId === c.id) setMessages([]);
+                      await loadChats();
+                      toast.success("Deleted chat");
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+
+      <div className="flex flex-1 flex-col gap-3 min-w-0">
       <Card className="flex flex-wrap items-center gap-2 p-3">
         <Select value={model} onValueChange={setModel}>
           <SelectTrigger className="w-60">
@@ -199,12 +379,22 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
           <SelectContent>
             <SelectGroup>
               <SelectLabel>Virtual Routing Profiles</SelectLabel>
-              <SelectItem value="router/auto">router/auto (Heuristic)</SelectItem>
-              <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
-              <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
-              <SelectItem value="router/coding">router/coding (Code Edit)</SelectItem>
-              <SelectItem value="router/reasoning">router/reasoning (Deep Debug)</SelectItem>
-              <SelectItem value="router/free">router/free ($0 Free Tier)</SelectItem>
+              {Object.keys(profiles).length > 0 ? (
+                Object.entries(profiles).map(([name, cfg]) => (
+                  <SelectItem key={name} value={name}>
+                    {name} ({cfg.model})
+                  </SelectItem>
+                ))
+              ) : (
+                <>
+                  <SelectItem value="router/auto">router/auto (Heuristic)</SelectItem>
+                  <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
+                  <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
+                  <SelectItem value="router/coding">router/coding (Code Edit)</SelectItem>
+                  <SelectItem value="router/reasoning">router/reasoning (Deep Debug)</SelectItem>
+                  <SelectItem value="router/free">router/free ($0 Free Tier)</SelectItem>
+                </>
+              )}
             </SelectGroup>
             {freeModels.length > 0 && (
               <SelectGroup>
@@ -242,6 +432,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
           variant="secondary"
           size="sm"
           onClick={() => {
+            setSessionId(`chat-${crypto.randomUUID().slice(0, 8)}`);
             setMessages([]);
             toast.info("Started new chat session");
           }}
@@ -373,6 +564,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
           )}
         </div>
       </Card>
+      </div>
     </div>
   );
 }

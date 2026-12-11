@@ -1,23 +1,62 @@
-import { useState } from "react";
-import { Activity, Bell, Coins, Database, RefreshCw, Send } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Activity, Bell, Coins, Database, Download, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { apiFetch, type DailyMetric, type SpendResponse } from "@/lib/api";
+import {
+  apiFetch,
+  downloadWithAuth,
+  formatCost,
+  type CurrencyCode,
+  type DailyMetric,
+  type LedgerResponse,
+  type SpendResponse,
+} from "@/lib/api";
 
 interface FinOpsViewProps {
   apiKey: string;
   spend: SpendResponse | null;
   daily: DailyMetric[];
+  onRefresh?: () => Promise<void>;
 }
 
-export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
+export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps) {
   const [liveStatus, setLiveStatus] = useState<string>(
     "Click 'Sync OpenRouter Balance' to reconcile local SQLite spend with OpenRouter /api/v1/key.",
   );
   const [busy, setBusy] = useState(false);
+  const [currency, setCurrency] = useState<CurrencyCode>("USD");
+  const [days, setDays] = useState("60");
+  const [search, setSearch] = useState("");
+  const [ledger, setLedger] = useState<LedgerResponse | null>(null);
+
+  const loadLedger = useCallback(async () => {
+    if (!apiKey) return;
+    try {
+      const qs = new URLSearchParams({ days, limit: "100" });
+      if (search.trim()) qs.set("search", search.trim());
+      const res = await apiFetch<LedgerResponse>(`/api/ledger?${qs.toString()}`, apiKey);
+      setLedger(res);
+    } catch {
+      // ignore if disconnected
+    }
+  }, [apiKey, days, search]);
+
+  useEffect(() => {
+    void loadLedger();
+  }, [loadLedger]);
+
+  const rate = ledger?.usd_inr_rate ?? 84.5;
 
   const spent = spend?.spent_usd ?? 0;
   const soft = spend?.soft_alert_usd ?? 10;
@@ -80,7 +119,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
             <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold font-mono">${spent.toFixed(4)}</div>
+            <div className="text-2xl font-bold font-mono">{formatCost(spent, currency, rate)}</div>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary">
               <div
                 className={`h-full transition-all ${spent >= soft ? "bg-amber-500" : "bg-emerald-500"}`}
@@ -88,7 +127,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
               />
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              Soft ${soft.toFixed(2)} · Hard Cap ${cap.toFixed(2)}
+              Soft {formatCost(soft, currency, rate)} · Hard Cap {formatCost(cap, currency, rate)}
             </p>
           </CardContent>
         </Card>
@@ -215,7 +254,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Requests</TableHead>
-                <TableHead>Cost (USD)</TableHead>
+                <TableHead>Cost ({currency})</TableHead>
                 <TableHead>Cached %</TableHead>
                 <TableHead>Fallbacks</TableHead>
                 <TableHead>Loops</TableHead>
@@ -226,7 +265,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                 <TableRow key={d.date}>
                   <TableCell className="font-mono">{d.date}</TableCell>
                   <TableCell>{d.requests}</TableCell>
-                  <TableCell className="font-mono">${d.cost_usd.toFixed(4)}</TableCell>
+                  <TableCell className="font-mono">{formatCost(d.cost_usd, currency, rate)}</TableCell>
                   <TableCell>{d.cache_hit_pct}%</TableCell>
                   <TableCell>{d.fallbacks}</TableCell>
                   <TableCell>{d.loops}</TableCell>
@@ -248,7 +287,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                 <TableRow>
                   <TableHead>Role</TableHead>
                   <TableHead>Reqs</TableHead>
-                  <TableHead>Cost</TableHead>
+                  <TableHead>Cost ({currency})</TableHead>
                   <TableHead>Cached</TableHead>
                 </TableRow>
               </TableHeader>
@@ -257,7 +296,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                   <TableRow key={r.role}>
                     <TableCell className="font-mono">{r.role}</TableCell>
                     <TableCell>{r.requests}</TableCell>
-                    <TableCell className="font-mono">${r.cost_usd.toFixed(4)}</TableCell>
+                    <TableCell className="font-mono">{formatCost(r.cost_usd, currency, rate)}</TableCell>
                     <TableCell>{r.cached_tokens}</TableCell>
                   </TableRow>
                 ))}
@@ -276,7 +315,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                 <TableRow>
                   <TableHead>Model</TableHead>
                   <TableHead>Reqs</TableHead>
-                  <TableHead>Cost</TableHead>
+                  <TableHead>Cost ({currency})</TableHead>
                   <TableHead>Cached</TableHead>
                 </TableRow>
               </TableHeader>
@@ -285,7 +324,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                   <TableRow key={m.model}>
                     <TableCell className="font-mono">{m.model}</TableCell>
                     <TableCell>{m.requests}</TableCell>
-                    <TableCell className="font-mono">${m.cost_usd.toFixed(4)}</TableCell>
+                    <TableCell className="font-mono">{formatCost(m.cost_usd, currency, rate)}</TableCell>
                     <TableCell>{m.cached_tokens}</TableCell>
                   </TableRow>
                 ))}
@@ -294,6 +333,183 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
           </CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle>Request Spend Ledger (1–2 Month Live Data)</CardTitle>
+            <CardDescription>
+              Penny-accurate per-call tokens, OpenRouter generation IDs, export, and retention cleanup.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+              <SelectTrigger className="h-8 w-24">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USD">$ USD</SelectItem>
+                <SelectItem value="INR">₹ INR</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={days} onValueChange={setDays}>
+              <SelectTrigger className="h-8 w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="30">Last 30d</SelectItem>
+                <SelectItem value="60">Last 60d</SelectItem>
+                <SelectItem value="0">All Rows</SelectItem>
+              </SelectContent>
+            </Select>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter model / gen ID..."
+              className="h-8 w-44 text-xs"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!apiKey}
+              onClick={async () => {
+                try {
+                  await downloadWithAuth(`/api/ledger/export?format=csv&days=${days}`, apiKey, "orp-spend-ledger.csv");
+                  toast.success("Exported CSV ledger");
+                } catch (err) {
+                  toast.error((err as Error).message);
+                }
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!apiKey}
+              onClick={async () => {
+                try {
+                  await downloadWithAuth(`/api/ledger/export?format=json&days=${days}`, apiKey, "orp-spend-ledger.json");
+                  toast.success("Exported JSON ledger");
+                } catch (err) {
+                  toast.error((err as Error).message);
+                }
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              JSON
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!apiKey || busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const res = await apiFetch<{ deleted: number }>("/api/ledger?older_than_days=60", apiKey, {
+                    method: "DELETE",
+                  });
+                  toast.success(`Pruned ${res.deleted} rows older than 60 days`);
+                  await loadLedger();
+                  if (onRefresh) await onRefresh();
+                } catch (err) {
+                  toast.error((err as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Prune &gt;60d
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="secondary" className="font-mono">
+              {ledger?.total ?? 0} calls
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              Window Total: {formatCost(ledger?.window_cost_usd ?? 0, currency, rate)}
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              Tokens: {(ledger?.prompt_tokens ?? 0) + (ledger?.completion_tokens ?? 0)}
+            </Badge>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Time (UTC)</TableHead>
+                <TableHead>Gen ID</TableHead>
+                <TableHead>Role / Model</TableHead>
+                <TableHead>Tokens (In / Out / Cache)</TableHead>
+                <TableHead>Cost ({currency})</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(ledger?.items ?? []).length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    No ledger entries in this window.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                (ledger?.items ?? []).map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-mono text-[11px]">{row.timestamp.slice(0, 19)}</TableCell>
+                    <TableCell className="font-mono text-[11px]" title={row.generation_id ?? ""}>
+                      {row.generation_id ? row.generation_id.slice(0, 14) : "—"}
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px]">
+                      <div>{row.role}</div>
+                      <div className="text-muted-foreground">{row.model}</div>
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px]">
+                      {row.prompt_tokens} / {row.completion_tokens} / {row.cached_tokens}
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px]">
+                      {formatCost(row.cost_usd, currency, rate)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={row.status >= 400 ? "destructive" : "success"}>
+                        {row.status} · {row.latency_ms}ms
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Delete ledger row ${row.id}`}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await apiFetch("/api/ledger", apiKey, {
+                              method: "DELETE",
+                              body: JSON.stringify({ ids: [row.id] }),
+                            });
+                            toast.success("Deleted ledger entry");
+                            await loadLedger();
+                            if (onRefresh) await onRefresh();
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }
