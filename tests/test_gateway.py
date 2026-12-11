@@ -226,7 +226,7 @@ def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
     assert resp.status_code == 200
     assert captured_payload["stream_options"]["include_usage"] is True
     assert "edit_file" in resp.text
-    assert '"arguments":"{\\"path\\":\\"a.py\\"}"' in resp.text
+    assert '"arguments": "{\\"path\\":\\"a.py\\"}"' in resp.text
     assert "data: [DONE]" in resp.text
 
     log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
