@@ -105,9 +105,11 @@ def score_model(
     pricing = raw.get("pricing") if isinstance(raw.get("pricing"), dict) else {}
     prompt_usd_1m = _price_per_million(pricing.get("prompt"))
     completion_usd_1m = _price_per_million(pricing.get("completion"))
+    cache_read_usd_1m = _price_per_million(pricing.get("input_cache_read"))
     context_len = int(raw.get("context_length") or 0)
     params = [str(p) for p in (raw.get("supported_parameters") or [])]
     arch = raw.get("architecture") if isinstance(raw.get("architecture"), dict) else {}
+    top_provider = raw.get("top_provider") if isinstance(raw.get("top_provider"), dict) else {}
     in_mods = [str(m).lower() for m in (arch.get("input_modalities") or ["text"])]
     out_mods = [str(m).lower() for m in (arch.get("output_modalities") or ["text"])]
 
@@ -141,16 +143,23 @@ def score_model(
     return {
         "id": mid,
         "name": str(raw.get("name") or mid),
+        "description": str(raw.get("description") or "").strip(),
+        "created": int(raw.get("created") or 0) or None,
         "categories": cats,
         "level": level,
         "context_length": context_len,
+        "max_completion_tokens": int(top_provider.get("max_completion_tokens") or 0) or None,
+        "is_moderated": bool(top_provider.get("is_moderated", False)),
+        "tokenizer": str(arch.get("tokenizer") or "").strip() or None,
         "input_modalities": in_mods,
         "output_modalities": out_mods,
         "supported_parameters": params,
         "prompt_usd_1m": prompt_usd_1m,
         "completion_usd_1m": completion_usd_1m,
+        "cache_read_usd_1m": cache_read_usd_1m,
         "prompt_inr_1m": round(prompt_usd_1m * usd_inr_rate, 2),
         "completion_inr_1m": round(completion_usd_1m * usd_inr_rate, 2),
+        "cache_read_inr_1m": round(cache_read_usd_1m * usd_inr_rate, 2),
         "is_free": "free" in cats,
         "master_score": total_score,
         "breakdown": {
@@ -158,6 +167,13 @@ def score_model(
             "local_reliability": round(local_rel * 100, 1),
             "capability": round(cap * 100, 1),
             "cost_efficiency": round(cost_eff * 100, 1),
+        },
+        "local_telemetry": {
+            "pulls": int(stat.get("pulls", 0)) if stat else 0,
+            "successes": int(stat.get("successes", 0)) if stat else 0,
+            "fallbacks": int(stat.get("fallbacks", 0)) if stat else 0,
+            "loops": int(stat.get("loops", 0)) if stat else 0,
+            "smoke_passed": mid in smoke_passed,
         },
     }
 

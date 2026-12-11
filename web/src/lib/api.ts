@@ -226,16 +226,23 @@ export type CurrencyCode = "USD" | "INR";
 export interface MasterBrainModel {
   id: string;
   name: string;
+  description?: string;
+  created?: number | null;
   categories: string[];
   level: string;
   context_length: number;
+  max_completion_tokens?: number | null;
+  is_moderated?: boolean;
+  tokenizer?: string | null;
   input_modalities?: string[];
   output_modalities?: string[];
   supported_parameters: string[];
   prompt_usd_1m: number;
   completion_usd_1m: number;
+  cache_read_usd_1m?: number;
   prompt_inr_1m: number;
   completion_inr_1m: number;
+  cache_read_inr_1m?: number;
   is_free: boolean;
   master_score: number;
   breakdown: {
@@ -243,6 +250,13 @@ export interface MasterBrainModel {
     local_reliability: number;
     capability: number;
     cost_efficiency: number;
+  };
+  local_telemetry?: {
+    pulls: number;
+    successes: number;
+    fallbacks: number;
+    loops: number;
+    smoke_passed: boolean;
   };
 }
 

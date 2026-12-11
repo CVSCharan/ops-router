@@ -1,0 +1,302 @@
+import { CheckCircle2, MessageSquare, Scale, Sparkles, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { MasterBrainModel } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
+
+interface ModelCompareDialogProps {
+  models: MasterBrainModel[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onRemoveModel: (modelId: string) => void;
+  onClearAll: () => void;
+  onUseInChat?: (modelId: string) => void;
+}
+
+function fmtTokens(count?: number | null): string {
+  if (!count || count <= 0) return "—";
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1000) return `${Math.round(count / 1000)}k`;
+  return String(count);
+}
+
+export function ModelCompareDialog({
+  models,
+  open,
+  onOpenChange,
+  onRemoveModel,
+  onClearAll,
+  onUseInChat,
+}: ModelCompareDialogProps) {
+  const { currency, masterBrain } = useGateway();
+  const usdInrRate = masterBrain?.usd_inr_rate ?? 84.5;
+
+  if (models.length === 0) return null;
+
+  const maxScore = Math.max(...models.map((m) => m.master_score));
+  const maxContext = Math.max(...models.map((m) => m.context_length));
+  const minTurnUsd = Math.min(
+    ...models.map((m) => (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000),
+  );
+
+  function fmtPrice(usd?: number, inr?: number): string {
+    const u = usd ?? 0;
+    const i = inr ?? 0;
+    if (u === 0) return "$0 / ₹0";
+    return currency === "INR" ? `₹${i.toFixed(2)}` : `$${u.toFixed(2)}`;
+  }
+
+  function estTurnCost(m: MasterBrainModel): { usd: number; label: string } {
+    // Typical coding turn: 20k input tokens, 2k output tokens
+    const usd = (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000;
+    if (usd === 0) return { usd: 0, label: "$0 / ₹0" };
+    if (currency === "INR") {
+      return { usd, label: `₹${(usd * usdInrRate).toFixed(3)}` };
+    }
+    return { usd, label: `$${usd.toFixed(4)}` };
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-label="Side-by-side model comparison"
+        className="top-10 max-h-[88vh] max-w-5xl overflow-y-auto p-0"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Scale className="h-4 w-4 text-emerald-500" />
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">
+                Side-by-Side Model Comparison ({models.length}/4)
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Compare Master Brain scores, FinOps pricing ({currency}), capabilities, and local
+                gateway reliability.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClearAll();
+                onOpenChange(false);
+              }}
+            >
+              Clear All
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Close model comparison"
+              onClick={() => onOpenChange(false)}
+              className="h-8 w-8"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto p-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-44">Metric</TableHead>
+                {models.map((m) => (
+                  <TableHead key={m.id} className="min-w-44">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 font-semibold text-foreground">
+                          {m.is_free && <Sparkles className="h-3 w-3 shrink-0 text-emerald-500" />}
+                          <span className="truncate">{m.name}</span>
+                        </div>
+                        <div className="truncate font-mono text-[10px] font-normal text-muted-foreground">
+                          {m.id}
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${m.id} from comparison`}
+                        onClick={() => onRemoveModel(m.id)}
+                        className="h-6 w-6 shrink-0"
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody className="text-xs">
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Master Score</TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id}>
+                    <Badge
+                      variant={m.master_score === maxScore ? "success" : "secondary"}
+                      className="font-mono"
+                    >
+                      {m.master_score} / 100
+                    </Badge>
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Coding Level</TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id}>
+                    <Badge variant="outline" className="font-mono">
+                      {m.level}
+                    </Badge>
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Context Window</TableCell>
+                {models.map((m) => (
+                  <TableCell
+                    key={m.id}
+                    className={`font-mono ${
+                      m.context_length === maxContext
+                        ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                        : ""
+                    }`}
+                  >
+                    {fmtTokens(m.context_length)}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Max Output</TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id} className="font-mono">
+                    {fmtTokens(m.max_completion_tokens)}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">
+                  Input / Output (1M · {currency})
+                </TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id} className="font-mono">
+                    {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)} /{" "}
+                    {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">
+                  Est. Coding Turn (20k/2k)
+                </TableCell>
+                {models.map((m) => {
+                  const est = estTurnCost(m);
+                  const best = Math.abs(est.usd - minTurnUsd) < 1e-9;
+                  return (
+                    <TableCell
+                      key={m.id}
+                      className={`font-mono ${
+                        best ? "font-semibold text-emerald-600 dark:text-emerald-400" : ""
+                      }`}
+                    >
+                      {est.label}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">
+                  Cache Read (1M · {currency})
+                </TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id} className="font-mono">
+                    {(m.cache_read_usd_1m ?? 0) > 0
+                      ? fmtPrice(m.cache_read_usd_1m, m.cache_read_inr_1m)
+                      : "—"}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Modalities</TableCell>
+                {models.map((m) => (
+                  <TableCell key={m.id} className="font-mono text-[11px]">
+                    {(m.input_modalities ?? ["text"]).join("+")} →{" "}
+                    {(m.output_modalities ?? ["text"]).join("+")}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Capabilities</TableCell>
+                {models.map((m) => {
+                  const params = new Set(m.supported_parameters);
+                  const caps = ["tools", "reasoning", "structured_outputs"].filter((c) =>
+                    params.has(c),
+                  );
+                  return (
+                    <TableCell key={m.id}>
+                      <div className="flex flex-wrap gap-1">
+                        {caps.length > 0 ? (
+                          caps.map((c) => (
+                            <Badge key={c} variant="secondary" className="font-mono text-[10px]">
+                              {c}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">standard</span>
+                        )}
+                      </div>
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium text-muted-foreground">Local Telemetry</TableCell>
+                {models.map((m) => {
+                  const pulls = m.local_telemetry?.pulls ?? 0;
+                  const ok = m.local_telemetry?.successes ?? 0;
+                  const smoke = m.local_telemetry?.smoke_passed ?? false;
+                  return (
+                    <TableCell key={m.id} className="space-y-1 font-mono text-[11px]">
+                      <div>
+                        {pulls > 0 ? `${pulls} calls · ${Math.round((ok / pulls) * 100)}% ok` : "No local calls"}
+                      </div>
+                      {smoke && (
+                        <Badge variant="success" className="gap-1 text-[10px]">
+                          <CheckCircle2 className="h-3 w-3" /> Smoke Passed
+                        </Badge>
+                      )}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+              {onUseInChat && (
+                <TableRow>
+                  <TableCell className="font-medium text-muted-foreground">Action</TableCell>
+                  {models.map((m) => (
+                    <TableCell key={m.id}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onUseInChat(m.id);
+                        }}
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        Use in Chat
+                      </Button>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

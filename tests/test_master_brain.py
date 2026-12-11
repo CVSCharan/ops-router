@@ -103,3 +103,53 @@ def test_cli_brain_reads_cached_snapshot(
     assert (
         json.loads((settings.data_dir / "master_brain_cache.json").read_text())["total_models"] == 3
     )
+
+
+def test_score_model_includes_detail_and_telemetry_metadata() -> None:
+    """score_model exposes OpenRouter spec metadata and local telemetry."""
+    raw = {
+        "id": "anthropic/claude-sonnet-4",
+        "name": "Claude Sonnet 4",
+        "description": "Fast frontier coding model.",
+        "created": 1747872000,
+        "context_length": 200000,
+        "architecture": {
+            "tokenizer": "Claude",
+            "input_modalities": ["text", "image"],
+            "output_modalities": ["text"],
+        },
+        "top_provider": {"max_completion_tokens": 64000, "is_moderated": True},
+        "supported_parameters": ["tools", "reasoning"],
+        "pricing": {
+            "prompt": "0.000003",
+            "completion": "0.000015",
+            "input_cache_read": "0.0000003",
+        },
+    }
+    scored = master_brain.score_model(
+        raw,
+        local_stats={
+            "anthropic/claude-sonnet-4": {
+                "pulls": 10.0,
+                "successes": 9.0,
+                "fallbacks": 1.0,
+                "loops": 0.0,
+            }
+        },
+        smoke_passed={"anthropic/claude-sonnet-4"},
+        usd_inr_rate=85.0,
+    )
+    assert scored["description"] == "Fast frontier coding model."
+    assert scored["created"] == 1747872000
+    assert scored["max_completion_tokens"] == 64000
+    assert scored["is_moderated"] is True
+    assert scored["tokenizer"] == "Claude"
+    assert scored["cache_read_usd_1m"] == 0.3
+    assert scored["cache_read_inr_1m"] == 25.5
+    assert scored["local_telemetry"] == {
+        "pulls": 10,
+        "successes": 9,
+        "fallbacks": 1,
+        "loops": 0,
+        "smoke_passed": True,
+    }
