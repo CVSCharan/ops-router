@@ -26,6 +26,9 @@ def test_web_ui_serves_html() -> None:
     assert resp.status_code == 200
     assert "OPS Router" in resp.text
     assert "127.0.0.1:4000/v1" in resp.text
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "DENY"
+    assert "default-src 'self'" in resp.headers.get("content-security-policy", "")
 
 
 def test_api_endpoints_require_auth() -> None:

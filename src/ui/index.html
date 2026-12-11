@@ -43,7 +43,12 @@
       color: var(--accent);
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
-    .auth-bar { display: flex; gap: 8px; align-items: center; }
+    .badge.err {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    .auth-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     input, select, textarea, button {
       background: #0b1220;
       color: var(--text);
@@ -64,15 +69,20 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
+    button.danger {
+      background: var(--danger);
+      color: #fff;
+    }
     nav {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
       padding: 10px 20px;
       border-bottom: 1px solid var(--border);
       background: #131c31;
     }
     nav button.active { background: var(--accent); color: #082f49; }
-    main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+    main { max-width: 1120px; margin: 20px auto; padding: 0 16px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -80,7 +90,7 @@
       padding: 16px;
       margin-bottom: 16px;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .stat-label { color: var(--muted); font-size: 0.8rem; }
     .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
     .bar-wrap { height: 10px; background: #0b1220; border-radius: 999px; overflow: hidden; margin-top: 8px; }
@@ -100,7 +110,8 @@
     .msg { padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; max-width: 85%; }
     .msg.user { align-self: flex-end; background: #1d4ed8; }
     .msg.assistant { align-self: flex-start; background: #1e293b; border: 1px solid var(--border); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .msg-meta { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
     pre {
@@ -109,8 +120,9 @@
       border-radius: 8px;
       padding: 12px;
       overflow-x: auto;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .hidden { display: none; }
   </style>
 </head>
@@ -119,23 +131,24 @@
     <div style="display:flex;align-items:center;gap:10px;">
       <h1>OPS Router</h1>
       <span class="badge" id="healthBadge">127.0.0.1:4000</span>
+      <span class="badge" id="authBadge">Not connected</span>
     </div>
     <div class="auth-bar">
       <input id="apiKeyInput" type="password" placeholder="GATEWAY_API_KEY (opskey-...)" size="28" />
-      <button onclick="saveKey()">Connect</button>
+      <button id="connectBtn" type="button">Connect</button>
     </div>
   </header>
 
   <nav>
-    <button class="secondary active" data-tab="chat" onclick="showTab('chat', this)">Chat Playground</button>
-    <button class="secondary" data-tab="spend" onclick="showTab('spend', this)">FinOps Spend</button>
-    <button class="secondary" data-tab="profiles" onclick="showTab('profiles', this)">Profiles &amp; Smoke Gate</button>
-    <button class="secondary" data-tab="ide" onclick="showTab('ide', this)">Loop Guard &amp; IDE Connect</button>
+    <button class="secondary active" data-tab="chat" type="button">Chat Playground</button>
+    <button class="secondary" data-tab="spend" type="button">FinOps Spend</button>
+    <button class="secondary" data-tab="profiles" type="button">Profiles &amp; Smoke Gate</button>
+    <button class="secondary" data-tab="ide" type="button">Loop Guard &amp; IDE Connect</button>
   </nav>
 
   <main>
     <section id="tab-chat" class="card">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
         <select id="modelSelect">
           <option value="router/auto">router/auto (Heuristic)</option>
           <option value="router/fast">router/fast (Utility)</option>
@@ -144,12 +157,15 @@
           <option value="router/reasoning">router/reasoning (Deep Debug)</option>
           <option value="router/free">router/free ($0 Free Tier)</option>
         </select>
-        <input id="customModelInput" type="text" placeholder="Optional override (e.g. anthropic/claude-sonnet-4)" style="flex:1;min-width:220px;" />
+        <input id="customModelInput" type="text" placeholder="Optional override (e.g. anthropic/claude-sonnet-4)" style="flex:1;min-width:200px;" />
+        <input id="sessionInput" type="text" value="web-ui-1" placeholder="Session ID" style="width:130px;" />
+        <button id="newChatBtn" class="secondary" type="button">New Chat</button>
       </div>
       <div class="chat-box" id="chatBox"></div>
       <div style="display:flex;gap:8px;">
-        <textarea id="promptInput" rows="2" style="flex:1;" placeholder="Ask anything or test a route..."></textarea>
-        <button onclick="sendChat()">Send</button>
+        <textarea id="promptInput" rows="2" style="flex:1;" placeholder="Ask anything... (Enter to send, Shift+Enter for newline)"></textarea>
+        <button id="sendBtn" type="button">Send</button>
+        <button id="stopBtn" class="danger hidden" type="button">Stop</button>
       </div>
     </section>
 
@@ -166,13 +182,17 @@
           <div class="stat-val" id="reqCount">0</div>
         </div>
         <div class="card">
-          <div class="stat-label">Cached Tokens Saved</div>
-          <div class="stat-val" id="cachedCount">0</div>
+          <div class="stat-label">Cached Tokens (Share)</div>
+          <div class="stat-val" id="cachedCount">0 (0%)</div>
         </div>
       </div>
       <div class="card">
         <h3>Spend by Role</h3>
         <table id="roleTable"><thead><tr><th>Role</th><th>Reqs</th><th>Cost (USD)</th><th>Cached</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h3>Spend by Model</h3>
+        <table id="modelTable"><thead><tr><th>Model</th><th>Reqs</th><th>Cost (USD)</th><th>Cached</th></tr></thead><tbody></tbody></table>
       </div>
     </section>
 
@@ -185,150 +205,267 @@
         <h3>Recent Smoke Runs</h3>
         <table id="smokeTable"><thead><tr><th>Model</th><th>Tool</th><th>Diff</th><th>JSON</th><th>Reasoning</th><th>Result</th></tr></thead><tbody></tbody></table>
       </div>
+      <div class="card">
+        <h3>Recent Catalog Syncs</h3>
+        <table id="snapshotTable"><thead><tr><th>Time</th><th>Models</th><th>Diff Summary</th></tr></thead><tbody></tbody></table>
+      </div>
     </section>
 
     <section id="tab-ide" class="hidden">
       <div class="card">
-        <h3>Connect VS Code (Roo Code / Continue / Cline / Aider)</h3>
-        <pre>Base URL: http://127.0.0.1:4000/v1
+        <div class="row-between">
+          <h3>Connect VS Code (Roo Code / Continue / Cline / Aider)</h3>
+          <button id="copyIdeBtn" class="secondary" type="button">Copy Base URL</button>
+        </div>
+        <pre id="ideSnippet">Base URL: http://127.0.0.1:4000/v1
 API Key:  &lt;your GATEWAY_API_KEY from .env&gt;
 
-Roo Code Architect -&gt; router/plan
-Roo Code Code      -&gt; router/coding
+Roo Code Architect    -&gt; router/plan
+Roo Code Code         -&gt; router/coding
+Roo Code Ask          -&gt; router/fast (or router/free)
 Continue Autocomplete -&gt; router/autocomplete</pre>
       </div>
       <div class="card">
         <h3>Recent Loop Guard Events</h3>
         <table id="loopTable"><thead><tr><th>Time</th><th>Session</th><th>Action</th><th>Role</th><th>Hash</th></tr></thead><tbody></tbody></table>
       </div>
+      <div class="card">
+        <h3>Recent Requests (Metadata Only)</h3>
+        <table id="reqTable"><thead><tr><th>Time</th><th>Role</th><th>Model</th><th>Prompt/Comp/Cached</th><th>Cost</th><th>Status</th></tr></thead><tbody></tbody></table>
+      </div>
     </section>
   </main>
 
   <script>
     const keyInput = document.getElementById("apiKeyInput");
+    const authBadge = document.getElementById("authBadge");
     keyInput.value = localStorage.getItem("ops_router_key") || "";
-    const chatHistory = [];
-
-    function saveKey() {
-      localStorage.setItem("ops_router_key", keyInput.value.trim());
-      refreshAll();
-    }
+    let chatHistory = [];
+    let abortCtrl = null;
 
     function authHeaders() {
       const k = localStorage.getItem("ops_router_key") || "";
       return { "Authorization": "Bearer " + k, "Content-Type": "application/json" };
     }
 
-    function showTab(name, btn) {
-      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
-      document.getElementById("tab-" + name).classList.remove("hidden");
-      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      refreshAll();
+    function setAuthBadge(text, isErr) {
+      authBadge.textContent = text;
+      authBadge.classList.toggle("err", Boolean(isErr));
+    }
+
+    function renderRows(tbodySelector, rows) {
+      const tbody = document.querySelector(tbodySelector);
+      tbody.replaceChildren();
+      for (const cols of rows) {
+        const tr = document.createElement("tr");
+        for (const val of cols) {
+          const td = document.createElement("td");
+          td.textContent = String(val ?? "");
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
     }
 
     async function refreshHealth() {
       try {
         const r = await fetch("/health");
         const d = await r.json();
-        document.getElementById("healthBadge").textContent = `OK · $${d.month_spend_usd.toFixed(4)} / $${d.monthly_cap_usd}`;
-      } catch {}
+        document.getElementById("healthBadge").textContent =
+          `OK · $${Number(d.month_spend_usd).toFixed(4)} / $${d.monthly_cap_usd}`;
+      } catch {
+        document.getElementById("healthBadge").textContent = "Offline";
+      }
     }
 
     async function refreshAll() {
       await refreshHealth();
-      if (!localStorage.getItem("ops_router_key")) return;
+      const key = localStorage.getItem("ops_router_key");
+      if (!key) {
+        setAuthBadge("Not connected", false);
+        return;
+      }
       try {
         const [spendR, profR, evR] = await Promise.all([
           fetch("/api/spend", { headers: authHeaders() }),
           fetch("/api/profiles", { headers: authHeaders() }),
           fetch("/api/events", { headers: authHeaders() }),
         ]);
+        if (spendR.status === 401) {
+          setAuthBadge("Invalid Key (401)", true);
+          return;
+        }
+        setAuthBadge("Connected", false);
         if (spendR.ok) {
           const s = await spendR.json();
-          document.getElementById("spendVal").textContent = "$" + s.spent_usd.toFixed(4);
-          document.getElementById("reqCount").textContent = s.total_requests;
-          document.getElementById("cachedCount").textContent = s.total_cached_tokens;
+          document.getElementById("spendVal").textContent = "$" + Number(s.spent_usd).toFixed(4);
+          document.getElementById("reqCount").textContent = String(s.total_requests);
+          const share = s.total_prompt_tokens > 0
+            ? Math.round((s.total_cached_tokens / s.total_prompt_tokens) * 100)
+            : 0;
+          document.getElementById("cachedCount").textContent = `${s.total_cached_tokens} (${share}%)`;
+          document.getElementById("spendCapLabel").textContent =
+            `Soft: $${Number(s.soft_alert_usd).toFixed(2)} | Cap: $${Number(s.hard_cap_usd).toFixed(2)}`;
           const pct = Math.min(100, (s.spent_usd / s.hard_cap_usd) * 100);
           const bar = document.getElementById("spendBar");
           bar.style.width = pct + "%";
           bar.style.background = s.spent_usd >= s.soft_alert_usd ? "var(--warn)" : "var(--ok)";
-          document.querySelector("#roleTable tbody").innerHTML = s.by_role
-            .map(r => `<tr><td>${r.role}</td><td>${r.requests}</td><td>$${Number(r.cost_usd).toFixed(4)}</td><td>${r.cached_tokens}</td></tr>`)
-            .join("");
+          renderRows("#roleTable tbody", s.by_role.map(
+            r => [r.role, r.requests, "$" + Number(r.cost_usd).toFixed(4), r.cached_tokens]
+          ));
+          renderRows("#modelTable tbody", s.by_model.map(
+            m => [m.model, m.requests, "$" + Number(m.cost_usd).toFixed(4), m.cached_tokens]
+          ));
         }
         if (profR.ok) {
           const p = await profR.json();
-          document.querySelector("#profileTable tbody").innerHTML = Object.entries(p.profiles)
-            .map(([k, v]) => `<tr><td>${k}</td><td>${v.model}</td><td>${(v.fallbacks || []).join(", ")}</td><td>${v.max_tokens}</td></tr>`)
-            .join("");
+          renderRows("#profileTable tbody", Object.entries(p.profiles).map(
+            ([k, v]) => [k, v.model, (v.fallbacks || []).join(", "), v.max_tokens]
+          ));
         }
         if (evR.ok) {
           const e = await evR.json();
-          document.querySelector("#smokeTable tbody").innerHTML = e.smoke_runs
-            .map(r => `<tr><td>${r.model}</td><td>${r.tool_call_ok ? "PASS" : "FAIL"}</td><td>${r.diff_edit_ok ? "PASS" : "FAIL"}</td><td>${r.json_mode_ok ? "PASS" : "FAIL"}</td><td>${r.reasoning_ok ? "PASS" : "FAIL"}</td><td>${r.passed ? "PASS" : "FAIL"}</td></tr>`)
-            .join("");
-          document.querySelector("#loopTable tbody").innerHTML = e.loop_events
-            .map(l => `<tr><td>${l.timestamp}</td><td>${l.session_id}</td><td>${l.action}</td><td>${l.role || ""}</td><td>${l.repeat_hash}</td></tr>`)
-            .join("");
+          renderRows("#smokeTable tbody", e.smoke_runs.map(r => [
+            r.model,
+            r.tool_call_ok ? "PASS" : "FAIL",
+            r.diff_edit_ok ? "PASS" : "FAIL",
+            r.json_mode_ok ? "PASS" : "FAIL",
+            r.reasoning_ok ? "PASS" : "FAIL",
+            r.passed ? "PASS" : "FAIL",
+          ]));
+          renderRows("#snapshotTable tbody", e.catalog_snapshots.map(
+            s => [s.timestamp, s.model_count, s.diff_summary]
+          ));
+          renderRows("#loopTable tbody", e.loop_events.map(
+            l => [l.timestamp, l.session_id, l.action, l.role || "", l.repeat_hash]
+          ));
+          renderRows("#reqTable tbody", e.requests.map(r => [
+            r.timestamp,
+            r.role,
+            r.model,
+            `${r.prompt_tokens}/${r.completion_tokens}/${r.cached_tokens}`,
+            "$" + Number(r.cost_usd).toFixed(4),
+            r.status,
+          ]));
         }
-      } catch {}
+      } catch {
+        setAuthBadge("Connection error", true);
+      }
+    }
+
+    function appendMsg(role, text) {
+      const box = document.getElementById("chatBox");
+      const wrap = document.createElement("div");
+      wrap.className = "msg " + role;
+      const body = document.createElement("div");
+      body.textContent = text;
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+      wrap.appendChild(body);
+      wrap.appendChild(meta);
+      box.appendChild(wrap);
+      box.scrollTop = box.scrollHeight;
+      return { body, meta };
     }
 
     async function sendChat() {
       const promptEl = document.getElementById("promptInput");
       const text = promptEl.value.trim();
-      if (!text) return;
+      if (!text || abortCtrl) return;
       promptEl.value = "";
-      const model = document.getElementById("customModelInput").value.trim() || document.getElementById("modelSelect").value;
+      const model = document.getElementById("customModelInput").value.trim()
+        || document.getElementById("modelSelect").value;
+      const sessionId = document.getElementById("sessionInput").value.trim() || "web-ui-1";
       chatHistory.push({ role: "user", content: text });
       appendMsg("user", text);
-      const replyDiv = appendMsg("assistant", "...");
+      const reply = appendMsg("assistant", "...");
 
-      const resp = await fetch("/v1/chat/completions", {
-        method: "POST",
-        headers: { ...authHeaders(), "X-Ops-Session-Id": "web-ui", "X-Ops-Mode": "chat" },
-        body: JSON.stringify({ model, messages: chatHistory, stream: true }),
-      });
+      abortCtrl = new AbortController();
+      document.getElementById("sendBtn").classList.add("hidden");
+      document.getElementById("stopBtn").classList.remove("hidden");
 
-      if (!resp.ok) {
-        replyDiv.textContent = "Error " + resp.status + ": " + await resp.text();
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let full = "";
-      replyDiv.textContent = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const lines = decoder.decode(value, { stream: true }).split("\n");
-        for (const line of lines) {
-          if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
-          try {
-            const chunk = JSON.parse(line.slice(6));
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (delta) {
-              full += delta;
-              replyDiv.textContent = full;
-            }
-          } catch {}
+      try {
+        const resp = await fetch("/v1/chat/completions", {
+          method: "POST",
+          signal: abortCtrl.signal,
+          headers: { ...authHeaders(), "X-Ops-Session-Id": sessionId, "X-Ops-Mode": "chat" },
+          body: JSON.stringify({ model, messages: chatHistory, stream: true }),
+        });
+        if (!resp.ok) {
+          reply.body.textContent = "Error " + resp.status + ": " + await resp.text();
+          return;
         }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let full = "";
+        reply.body.textContent = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const lines = decoder.decode(value, { stream: true }).split("\n");
+          for (const line of lines) {
+            if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+            try {
+              const chunk = JSON.parse(line.slice(6));
+              const delta = chunk.choices?.[0]?.delta?.content;
+              if (delta) {
+                full += delta;
+                reply.body.textContent = full;
+              }
+              if (chunk.usage) {
+                const u = chunk.usage;
+                reply.meta.textContent =
+                  `${chunk.model || model} · prompt=${u.prompt_tokens || 0} comp=${u.completion_tokens || 0} cost=$${Number(u.cost || 0).toFixed(5)}`;
+              }
+            } catch {}
+          }
+        }
+        chatHistory.push({ role: "assistant", content: full });
+      } catch (err) {
+        if (err.name === "AbortError") {
+          reply.meta.textContent = "Stopped by user";
+        } else {
+          reply.body.textContent = "Request failed: " + err.message;
+        }
+      } finally {
+        abortCtrl = null;
+        document.getElementById("sendBtn").classList.remove("hidden");
+        document.getElementById("stopBtn").classList.add("hidden");
+        refreshAll();
       }
-      chatHistory.push({ role: "assistant", content: full });
-      refreshHealth();
     }
 
-    function appendMsg(role, text) {
-      const box = document.getElementById("chatBox");
-      const div = document.createElement("div");
-      div.className = "msg " + role;
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-      return div;
-    }
+    document.getElementById("connectBtn").addEventListener("click", () => {
+      localStorage.setItem("ops_router_key", keyInput.value.trim());
+      refreshAll();
+    });
+    document.querySelectorAll("nav button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+        document.getElementById("tab-" + btn.dataset.tab).classList.remove("hidden");
+        document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        refreshAll();
+      });
+    });
+    document.getElementById("sendBtn").addEventListener("click", sendChat);
+    document.getElementById("stopBtn").addEventListener("click", () => { if (abortCtrl) abortCtrl.abort(); });
+    document.getElementById("newChatBtn").addEventListener("click", () => {
+      chatHistory = [];
+      document.getElementById("chatBox").replaceChildren();
+      document.getElementById("sessionInput").value = "web-ui-" + Date.now().toString(36);
+    });
+    document.getElementById("promptInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+    document.getElementById("copyIdeBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText("http://127.0.0.1:4000/v1");
+      document.getElementById("copyIdeBtn").textContent = "Copied!";
+      setTimeout(() => { document.getElementById("copyIdeBtn").textContent = "Copy Base URL"; }, 1500);
+    });
 
     refreshAll();
   </script>

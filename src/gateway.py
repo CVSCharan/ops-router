@@ -243,7 +243,21 @@ def web_ui() -> HTMLResponse:
     """Serve the embedded local Web UI dashboard and chat playground."""
     if not _UI_HTML_PATH.exists():
         raise HTTPException(status_code=404, detail="UI bundle not found")
-    return HTMLResponse(content=_UI_HTML_PATH.read_text(encoding="utf-8"))
+    security_headers = {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": (
+            "default-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'"
+        ),
+    }
+    return HTMLResponse(
+        content=_UI_HTML_PATH.read_text(encoding="utf-8"),
+        headers=security_headers,
+    )
 
 
 @app.get("/health")
