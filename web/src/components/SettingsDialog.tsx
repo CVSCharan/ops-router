@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  KeyRound,
+  Plug,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -168,8 +177,11 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-label="Gateway settings" className="max-w-2xl max-h-[85vh] overflow-y-auto p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
+      <DialogContent
+        aria-label="Gateway settings"
+        className="flex h-[82vh] max-h-[680px] max-w-3xl flex-col gap-0 overflow-hidden p-0"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold">ORP Gateway Settings</h2>
             <p className="text-xs text-muted-foreground">
@@ -181,16 +193,35 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
           </Button>
         </div>
 
-        <Tabs defaultValue="general">
-          <TabsList className="flex-wrap h-auto">
-            <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="budget">Budget &amp; Retention</TabsTrigger>
-            <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
-            <TabsTrigger value="integrations">Integrations &amp; Keys</TabsTrigger>
-            <TabsTrigger value="mcp">MCP Servers</TabsTrigger>
+        <Tabs
+          defaultValue="general"
+          orientation="vertical"
+          className="flex min-h-0 flex-1 flex-col sm:flex-row"
+        >
+          <TabsList className="flex h-auto w-full shrink-0 flex-row flex-wrap items-stretch justify-start gap-1 rounded-none border-b border-border bg-muted/20 p-2.5 sm:w-52 sm:flex-col sm:flex-nowrap sm:border-b-0 sm:border-r">
+            {[
+              { value: "general", label: "General", icon: SlidersHorizontal },
+              { value: "budget", label: "Budget & Retention", icon: Wallet },
+              { value: "guardrails", label: "Guardrails", icon: ShieldAlert },
+              { value: "integrations", label: "Integrations & Keys", icon: KeyRound },
+              { value: "mcp", label: "MCP Servers", icon: Plug },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  className="w-auto justify-start gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-emerald-500/25 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-foreground data-[state=active]:shadow-none sm:w-full"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
 
-          <TabsContent value="general" className="space-y-4 pt-2">
+          <div className="flex-1 overflow-y-auto p-5">
+            <TabsContent value="general" className="mt-0 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -267,7 +298,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
             </div>
           </TabsContent>
 
-          <TabsContent value="budget" className="space-y-4 pt-2">
+          <TabsContent value="budget" className="mt-0 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -337,7 +368,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
             </div>
           </TabsContent>
 
-          <TabsContent value="guardrails" className="space-y-4 pt-2">
+          <TabsContent value="guardrails" className="mt-0 space-y-4">
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
               <div className="space-y-1">
                 <div className="text-xs font-medium">Outbound Secret-Redaction Firewall</div>
@@ -387,7 +418,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
             </div>
           </TabsContent>
 
-          <TabsContent value="integrations" className="space-y-4 pt-2">
+          <TabsContent value="integrations" className="mt-0 space-y-4">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -573,7 +604,7 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
             </div>
           </TabsContent>
 
-          <TabsContent value="mcp" className="space-y-4 pt-2">
+          <TabsContent value="mcp" className="mt-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
               <div className="flex items-center gap-2 text-xs">
                 <Plug className="h-3.5 w-3.5 text-emerald-500" />
@@ -799,9 +830,10 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
               </div>
             </div>
           </TabsContent>
+          </div>
         </Tabs>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-muted/10 px-5 py-3">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
