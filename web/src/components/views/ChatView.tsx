@@ -214,7 +214,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
           value={customModel}
           onChange={(e) => setCustomModel(e.target.value)}
           placeholder="Optional override (e.g. anthropic/claude-sonnet-4)"
-          className="h-9 flex-1 min-w-[200px] text-xs"
+          className="h-9 flex-1 min-w-50 text-xs"
         />
 
         <Input

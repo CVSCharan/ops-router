@@ -179,7 +179,7 @@ export function FinOpsView({ apiKey, spend, daily }: FinOpsViewProps) {
                 No daily request telemetry recorded yet.
               </p>
             ) : (
-              <svg viewBox="0 0 680 130" className="h-32 w-full min-w-[460px]">
+              <svg viewBox="0 0 680 130" className="h-32 w-full min-w-115">
                 {orderedDays.map((d, idx) => {
                   const slot = 660 / orderedDays.length;
                   const h = Math.max(4, Math.round((d.cost_usd / maxDayCost) * 90));
