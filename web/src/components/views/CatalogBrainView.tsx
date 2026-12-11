@@ -17,6 +17,7 @@ import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api
 
 interface CatalogBrainViewProps {
   apiKey: string;
+  onUpdated?: (data: MasterBrainResponse) => void;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,7 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   free: "Best Free Models ($0)",
 };
 
-export function CatalogBrainView({ apiKey }: CatalogBrainViewProps) {
+export function CatalogBrainView({ apiKey, onUpdated }: CatalogBrainViewProps) {
   const [data, setData] = useState<MasterBrainResponse | null>(null);
   const [category, setCategory] = useState("code");
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
@@ -56,6 +57,7 @@ export function CatalogBrainView({ apiKey }: CatalogBrainViewProps) {
         method: "POST",
       });
       setData(res);
+      if (onUpdated) onUpdated(res);
       toast.success(`Master Brain scored ${res.total_models} live OpenRouter models`);
     } catch (err) {
       toast.error((err as Error).message);

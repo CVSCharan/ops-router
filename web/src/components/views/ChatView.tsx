@@ -26,6 +26,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -37,6 +38,7 @@ import {
   type ChatSessionDetail,
   type ChatSessionSummary,
   type FreeModel,
+  type MasterBrainResponse,
   type ProfileEntry,
   type WorktreeItem,
 } from "@/lib/api";
@@ -45,6 +47,7 @@ interface ChatViewProps {
   apiKey: string;
   profiles: Record<string, ProfileEntry>;
   freeModels: FreeModel[];
+  masterBrain: MasterBrainResponse | null;
   worktrees: WorktreeItem[];
   sessionId: string;
   onSessionIdChange: (id: string) => void;
@@ -91,6 +94,7 @@ export function ChatView({
   apiKey,
   profiles,
   freeModels,
+  masterBrain,
   worktrees,
   sessionId,
   onSessionIdChange,
@@ -115,6 +119,38 @@ export function ChatView({
   const activeModel = customModel.trim() || model;
   const messages = chatBuffers[sessionId] ?? [];
   const streaming = Boolean(streamingSessions[sessionId]);
+
+  const codeTop = masterBrain?.categories?.code?.top ?? [];
+  const seenIds = new Set(codeTop.map((m) => m.id));
+  const chatTop = (masterBrain?.categories?.chat?.top ?? []).filter((m) => {
+    if (seenIds.has(m.id)) return false;
+    seenIds.add(m.id);
+    return true;
+  });
+  const imageTop = (masterBrain?.categories?.image?.top ?? []).filter((m) => {
+    if (seenIds.has(m.id)) return false;
+    seenIds.add(m.id);
+    return true;
+  });
+  const audioTop = (masterBrain?.categories?.audio?.top ?? []).filter((m) => {
+    if (seenIds.has(m.id)) return false;
+    seenIds.add(m.id);
+    return true;
+  });
+  const mergedFree: Array<{ id: string; context_length?: number }> = [];
+  const freeSeen = new Set<string>();
+  for (const m of masterBrain?.categories?.free?.top ?? []) {
+    if (!freeSeen.has(m.id)) {
+      freeSeen.add(m.id);
+      mergedFree.push({ id: m.id, context_length: m.context_length });
+    }
+  }
+  for (const fm of freeModels) {
+    if (!freeSeen.has(fm.id)) {
+      freeSeen.add(fm.id);
+      mergedFree.push(fm);
+    }
+  }
 
   const loadChats = useCallback(async () => {
     if (!apiKey) return;
@@ -295,12 +331,12 @@ export function ChatView({
       <div className="flex flex-1 flex-col gap-3 min-w-0 min-h-0">
       <Card className="flex shrink-0 flex-wrap items-center gap-2 p-2.5 sm:p-3">
         <Select value={model} onValueChange={setModel}>
-          <SelectTrigger className="w-full sm:w-56">
-            <SelectValue placeholder="Select routing profile" />
+          <SelectTrigger className="w-full sm:w-64">
+            <SelectValue placeholder="Select routing profile or model" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectLabel>Virtual Routing Profiles</SelectLabel>
+              <SelectLabel>Smart Routing Profiles</SelectLabel>
               {Object.keys(profiles).length > 0 ? (
                 Object.entries(profiles).map(([name, cfg]) => (
                   <SelectItem key={name} value={name}>
@@ -310,23 +346,78 @@ export function ChatView({
               ) : (
                 <>
                   <SelectItem value="router/auto">router/auto (Heuristic)</SelectItem>
-                  <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
-                  <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
                   <SelectItem value="router/coding">router/coding (Code Edit)</SelectItem>
+                  <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
                   <SelectItem value="router/reasoning">router/reasoning (Deep Debug)</SelectItem>
+                  <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
                   <SelectItem value="router/free">router/free ($0 Free Tier)</SelectItem>
                 </>
               )}
             </SelectGroup>
-            {freeModels.length > 0 && (
-              <SelectGroup>
-                <SelectLabel>Free Models ($0 Chat Only)</SelectLabel>
-                {freeModels.map((fm) => (
-                  <SelectItem key={fm.id} value={fm.id}>
-                    {fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
-                  </SelectItem>
-                ))}
-              </SelectGroup>
+            {codeTop.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Code &amp; Engineering (Top Picks)</SelectLabel>
+                  {codeTop.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.id} [{m.level} · ${m.prompt_usd_1m}/1M]
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
+            )}
+            {chatTop.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>General Chat &amp; Writing</SelectLabel>
+                  {chatTop.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.id} [${m.prompt_usd_1m}/1M]
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
+            )}
+            {imageTop.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Image &amp; Vision</SelectLabel>
+                  {imageTop.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.id}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
+            )}
+            {audioTop.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Audio &amp; Speech</SelectLabel>
+                  {audioTop.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.id}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
+            )}
+            {mergedFree.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Free Models ($0 Chat Only)</SelectLabel>
+                  {mergedFree.map((fm) => (
+                    <SelectItem key={fm.id} value={fm.id}>
+                      {fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
             )}
           </SelectContent>
         </Select>

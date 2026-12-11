@@ -39,6 +39,7 @@ import {
   type EventsResponse,
   type FreeModel,
   type HealthResponse,
+  type MasterBrainResponse,
   type ProfileEntry,
   type SpendResponse,
   type TabId,
@@ -72,6 +73,7 @@ export default function App() {
   const [events, setEvents] = useState<EventsResponse | null>(null);
   const [rankings, setRankings] = useState<Record<string, Array<{ model: string; ucb_score: number; mean_reward: number; pulls: number }>>>({});
   const [freeModels, setFreeModels] = useState<FreeModel[]>([]);
+  const [masterBrain, setMasterBrain] = useState<MasterBrainResponse | null>(null);
   const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
   const [activeChatId, setActiveChatId] = useState("web-ui-1");
   const [notifOpen, setNotifOpen] = useState(false);
@@ -113,7 +115,7 @@ export default function App() {
       }
       setConnecting(true);
       try {
-        const [sp, prof, ev, ban, fm, dy, wt] = await Promise.all([
+        const [sp, prof, ev, ban, fm, dy, wt, mb] = await Promise.all([
           apiFetch<SpendResponse>("/api/spend", k),
           apiFetch<{ profiles: Record<string, ProfileEntry> }>("/api/profiles", k),
           apiFetch<EventsResponse>("/api/events", k),
@@ -121,6 +123,7 @@ export default function App() {
           apiFetch<{ models: FreeModel[] }>("/api/free-models", k),
           apiFetch<{ days: DailyMetric[] }>("/api/analytics/daily?days=14", k),
           apiFetch<{ worktrees: WorktreeItem[] }>("/api/worktrees", k),
+          apiFetch<MasterBrainResponse>("/api/master-brain", k),
         ]);
         setSpend(sp);
         setProfiles(prof.profiles || {});
@@ -129,6 +132,7 @@ export default function App() {
         setFreeModels(fm.models || []);
         setDaily(dy.days || []);
         setWorktrees(wt.worktrees || []);
+        setMasterBrain(mb);
         setConnected(true);
       } catch (err) {
         setConnected(false);
@@ -346,6 +350,7 @@ export default function App() {
               apiKey={apiKey}
               profiles={profiles}
               freeModels={freeModels}
+              masterBrain={masterBrain}
               worktrees={worktrees}
               sessionId={activeChatId}
               onSessionIdChange={setActiveChatId}
@@ -361,7 +366,9 @@ export default function App() {
           {tab === "spend" && (
             <FinOpsView apiKey={apiKey} spend={spend} daily={daily} onRefresh={() => refreshAll()} />
           )}
-          {tab === "brain" && <CatalogBrainView apiKey={apiKey} />}
+          {tab === "brain" && (
+            <CatalogBrainView apiKey={apiKey} onUpdated={(mb) => setMasterBrain(mb)} />
+          )}
           {tab === "profiles" && (
             <ProfilesView
               apiKey={apiKey}
