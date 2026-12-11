@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
 ### Added
 - **v0.4.0-a:** Penny-accurate FinOps Request Spend Ledger (`generation_id`, 1–2 month retention, CSV/JSON export, row delete/prune without resetting `budget_state`), `$ USD` / `₹ INR` currency toggle across FinOps tables, and bounded Multi-Chat persistence (`MAX_CHAT_SESSIONS=25`, Markdown/JSON export, delete).
 - **v0.4.0-b & v0.5.0:** Master Brain Model Intelligence (`src/master_brain.py`, `orp-gateway brain`, `/api/master-brain*`) and **Model Brain** Web UI tab with categorized catalog (`code`, `chat`, `image`, `audio`, `video`, `free`), coding levels, USD/INR per-1M pricing, Best Free Models (`$0`) ranking, and urgent live OpenRouter refresh.
