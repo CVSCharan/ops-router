@@ -16,6 +16,7 @@ import {
 import { Toaster, toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ChatView } from "@/components/views/ChatView";
 import { FinOpsView } from "@/components/views/FinOpsView";
@@ -160,19 +161,20 @@ export default function App() {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
-                <button
+                <Button
                   key={item.id}
-                  type="button"
+                  variant={active ? "secondary" : "ghost"}
+                  size="sm"
                   onClick={() => setTab(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  className={
                     active
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                  }`}
+                      ? "w-full justify-start gap-2.5 text-xs font-medium"
+                      : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  }
                 >
                   <Icon className="h-4 w-4" />
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </nav>
@@ -184,17 +186,18 @@ export default function App() {
                 ${(health?.month_spend_usd ?? 0).toFixed(4)} / ${health?.monthly_cap_usd ?? 15}
               </span>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setCmdOpen(true)}
-              className="flex w-full items-center justify-between rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="w-full justify-between px-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Search className="h-3.5 w-3.5" />
                 Quick Jump
               </span>
               <kbd className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono">Ctrl K</kbd>
-            </button>
+            </Button>
           </div>
         </aside>
       )}
@@ -272,55 +275,47 @@ export default function App() {
         </main>
       </div>
 
-      {cmdOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24"
-          onClick={() => setCmdOpen(false)}
-        >
-          <div
-            className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Command className="w-full">
-              <Command.Input
-                autoFocus
-                placeholder="Jump to view or action..."
-                className="w-full border-b border-border bg-transparent px-4 py-3 text-sm outline-none"
-              />
-              <Command.List className="max-h-64 overflow-y-auto p-2">
-                <Command.Empty className="py-6 text-center text-xs text-muted-foreground">
-                  No matching commands.
-                </Command.Empty>
-                {NAV_ITEMS.map((item) => (
-                  <Command.Item
-                    key={item.id}
-                    value={item.label}
-                    onSelect={() => {
-                      setTab(item.id);
-                      setCmdOpen(false);
-                    }}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
-                  >
-                    <item.icon className="h-4 w-4" />
-                    {item.label}
-                  </Command.Item>
-                ))}
+      <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
+        <DialogContent aria-label="Command palette">
+          <Command className="w-full">
+            <Command.Input
+              autoFocus
+              placeholder="Jump to view or action..."
+              className="w-full border-b border-border bg-transparent px-4 py-3 text-sm outline-none"
+            />
+            <Command.List className="max-h-64 overflow-y-auto p-2">
+              <Command.Empty className="py-6 text-center text-xs text-muted-foreground">
+                No matching commands.
+              </Command.Empty>
+              {NAV_ITEMS.map((item) => (
                 <Command.Item
-                  value="Toggle Theme"
+                  key={item.id}
+                  value={item.label}
                   onSelect={() => {
-                    setDark((d) => !d);
+                    setTab(item.id);
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
                 >
-                  {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                  Toggle Light / Dark Theme
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
                 </Command.Item>
-              </Command.List>
-            </Command>
-          </div>
-        </div>
-      )}
+              ))}
+              <Command.Item
+                value="Toggle Theme"
+                onSelect={() => {
+                  setDark((d) => !d);
+                  setCmdOpen(false);
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+              >
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                Toggle Light / Dark Theme
+              </Command.Item>
+            </Command.List>
+          </Command>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

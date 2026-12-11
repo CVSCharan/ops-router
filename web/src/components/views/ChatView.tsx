@@ -7,6 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { authHeaders, type FreeModel } from "@/lib/api";
 
@@ -183,27 +192,32 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
   return (
     <div className="flex h-[calc(100vh-8.5rem)] flex-col gap-3">
       <Card className="flex flex-wrap items-center gap-2 p-3">
-        <select
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          <option value="router/auto">router/auto (Heuristic)</option>
-          <option value="router/fast">router/fast (Utility)</option>
-          <option value="router/plan">router/plan (Architect)</option>
-          <option value="router/coding">router/coding (Code Edit)</option>
-          <option value="router/reasoning">router/reasoning (Deep Debug)</option>
-          <option value="router/free">router/free ($0 Free Tier)</option>
-          {freeModels.length > 0 && (
-            <optgroup label="Free Models ($0 Chat Only)">
-              {freeModels.map((fm) => (
-                <option key={fm.id} value={fm.id}>
-                  {fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+        <Select value={model} onValueChange={setModel}>
+          <SelectTrigger className="w-60">
+            <SelectValue placeholder="Select routing profile" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectLabel>Virtual Routing Profiles</SelectLabel>
+              <SelectItem value="router/auto">router/auto (Heuristic)</SelectItem>
+              <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
+              <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
+              <SelectItem value="router/coding">router/coding (Code Edit)</SelectItem>
+              <SelectItem value="router/reasoning">router/reasoning (Deep Debug)</SelectItem>
+              <SelectItem value="router/free">router/free ($0 Free Tier)</SelectItem>
+            </SelectGroup>
+            {freeModels.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Free Models ($0 Chat Only)</SelectLabel>
+                {freeModels.map((fm) => (
+                  <SelectItem key={fm.id} value={fm.id}>
+                    {fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+          </SelectContent>
+        </Select>
 
         <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
           {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -252,20 +266,22 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
             </div>
             <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
               {STARTERS.map((s) => (
-                <button
+                <Button
                   key={s.title}
-                  type="button"
+                  variant="outline"
                   onClick={() => sendMessage(s.prompt, s.model)}
-                  className="flex flex-col items-start gap-1.5 rounded-lg border border-border bg-background/60 p-3 text-left transition-colors hover:bg-accent cursor-pointer"
+                  className="h-auto flex-col items-start gap-1.5 whitespace-normal bg-background/60 p-3 text-left"
                 >
-                  <div className="flex w-full items-center justify-between">
+                  <div className="flex w-full items-center justify-between gap-2">
                     <span className="text-xs font-medium">{s.title}</span>
                     <Badge variant="secondary" className="font-mono text-[10px]">
                       {s.model}
                     </Badge>
                   </div>
-                  <span className="line-clamp-2 text-xs text-muted-foreground">{s.prompt}</span>
-                </button>
+                  <span className="line-clamp-2 text-xs font-normal text-muted-foreground">
+                    {s.prompt}
+                  </span>
+                </Button>
               ))}
             </div>
           </div>
@@ -301,10 +317,11 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
                     <div className="mt-2 flex items-center justify-between gap-3 border-t border-border/50 pt-1.5 text-[11px] text-muted-foreground">
                       <span className="font-mono">{m.meta || activeModel}</span>
                       {m.role === "assistant" && m.content && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => copyReply(m)}
-                          className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+                          className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                         >
                           {copiedId === m.id ? (
                             <Check className="h-3 w-3 text-emerald-500" />
@@ -312,7 +329,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
                             <Copy className="h-3 w-3" />
                           )}
                           Copy
-                        </button>
+                        </Button>
                       )}
                     </div>
                   )}
