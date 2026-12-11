@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Hermes Agent Chat Runner (`src/hermes_bridge.py`, `src/routes_hermes.py`):** Added `GET /api/hermes/status` and `POST /api/hermes/run` (SSE) plus the **Runner** (`Direct Chat` / `Hermes Agent`) selector in **Chat**, scoped to the active Workspace/Worktree with `OPENROUTER_API_KEY` stripped from child env (`92` Python + `6` Vitest passed).
+
+### Changed
+- **Two-Pane Settings & Plain-English Navigation:** Switched `SettingsDialog.tsx` to a vertical sidebar modal, renamed sidebar sections to **Chat**, **Usage & Budget** (`Overview`, `Request Log`, `Analytics`), **Models** (`Top Picks`, `All Models`), **Smart Routes** (`Route Rules`, `Model Testing`), and **Setup & Health** (`IDE Setup`, `Doctor & Logs`), and synced `⌘K` + `HelpDialog`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

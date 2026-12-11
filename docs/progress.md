@@ -110,7 +110,11 @@
 
 ### Phase 14: Live Profiles & Navigation Polish (Completed)
 - [x] **M14a (Live Editable & Promotable Profiles):** Added `save_profile_update`, `PUT /api/profiles/{role:path}`, `POST /api/profiles/auto-pick`, live Profile Editor + **Auto-Pick Best** + plain-English copy in `ProfilesView.tsx`, and 1-click **Set for Profile** in `ModelDetailDialog.tsx` (`tests/test_profiles_api.py`, **89 passed** in `pytest`).
-- [x] **M14b (Clean Naming, 2-Sub-Page Connect & Logs, Collapsible Sub-Menus):** Standardized sidebar & `PageHeader` titles (`Chat`, `FinOps`, `Models`, `Routing Profiles`, `Connect & Logs`), split `GuardIdeView.tsx` into `Setup Guide` (`#ide` / `#ide/setup`) and `Diagnostics & Logs` (`#ide/logs`) with `⌘K` entries, and added collapsible `ChevronRight`/`ChevronDown` sidebar sub-menu indicators (`aria-expanded`).
+- [x] **M14b (Clean Naming, 2-Sub-Page Connect & Logs, Collapsible Sub-Menus):** Standardized sidebar & `PageHeader` titles, added collapsible `ChevronRight`/`ChevronDown` sidebar sub-menu indicators (`aria-expanded`), and split `Models` (`Top Picks` / `All Models`) and `Smart Routes` (`Route Rules` / `Model Testing`).
+
+### Phase 15: `v0.5.0` Release, Settings Sidebar & Hermes Chat Runner (Completed)
+- [x] **M15a (`v0.5.0` Release & Settings Sidebar):** Bumped version to `0.5.0` (`pyproject.toml`, `uv.lock`, `gateway.py`, `mcp_server.py`), published GitHub Release `v0.5.0`, and converted `SettingsDialog.tsx` to a two-pane vertical sidebar layout.
+- [x] **M15b (Hermes Agent Chat Runner):** Added `src/hermes_bridge.py`, `src/routes_hermes.py` (`GET /api/hermes/status`, `POST /api/hermes/run` SSE), and **Runner** (`Direct Chat` / `Hermes Agent`) selector in `ChatView.tsx` (`tests/test_hermes_bridge.py`, **92 passed** in `pytest`).
 
 ---
 

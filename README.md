@@ -98,6 +98,8 @@ uv run orp-gateway serve
 orp-gateway/
 ├── src/
 │   ├── gateway.py          # FastAPI proxy (/v1/chat/completions, /v1/messages), /api/*, & Web UI
+│   ├── hermes_bridge.py    # Hermes Agent CLI detection & sanitized SSE subprocess bridge
+│   ├── routes_hermes.py    # APIRouter for /api/hermes/status and /api/hermes/run
 │   ├── routes_workspace.py # APIRouter for /api/workspaces*, /api/context/*, and /api/worktrees*
 │   ├── anthropic_adapter.py # Anthropic Messages API <-> OpenAI translator for Claude Code
 │   ├── secret_guard.py     # Outbound credential/secret-redaction firewall
@@ -124,7 +126,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (89 tests, external sockets blocked) + web Vitest suite (6 tests)
+├── tests/                  # Hermetic pytest suite (92 tests, external sockets blocked) + web Vitest suite (6 tests)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```
@@ -136,7 +138,7 @@ orp-gateway/
 - [docs/user-guide.md](./docs/user-guide.md) — **Start here:** visual end-to-end user guide (diagrams, Web UI, VS Code, guardrails, daily routine)
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M14) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M15) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `orp-gateway doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration
