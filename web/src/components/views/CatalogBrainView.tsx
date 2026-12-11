@@ -84,20 +84,25 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Model Brain"
+        badge="WEIGHTED RANKER"
+        icon={<Brain className="h-4 w-4" />}
         description="Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
+        actions={
+          <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
+            <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+            {busy ? "Refreshing..." : "Refresh Catalog"}
+          </Button>
+        }
       />
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2">
-              <Brain className="h-4 w-4" />
-              Master Brain Model Intelligence &amp; Catalog
-            </CardTitle>
+            <CardTitle>Categorized Model Catalog</CardTitle>
             <CardDescription>
-              Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%).
+              Filter live OpenRouter models by capability category, currency, or slug.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -137,10 +142,6 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
               placeholder="Filter models..."
               className="h-8 w-40 text-xs"
             />
-            <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
-              <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-              {busy ? "Refreshing..." : "Refresh Catalog"}
-            </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">

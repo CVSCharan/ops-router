@@ -126,10 +126,23 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
   const maxDayCost = Math.max(0.0001, ...orderedDays.map((d) => d.cost_usd || 0));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="FinOps Spend"
+        badge="$15/MO CAP"
+        icon={<Activity className="h-4 w-4" />}
         description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
+        actions={
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
+                <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                Sync OpenRouter Balance
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
+          </Tooltip>
+        }
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -212,15 +225,6 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
             <CardDescription className="mt-1 font-mono">{liveStatus}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Sync OpenRouter Balance
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
-            </Tooltip>
             <Button
               variant="outline"
               size="sm"

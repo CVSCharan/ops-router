@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlaskConical, RefreshCw } from "lucide-react";
+import { FlaskConical, Layers, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,9 +80,11 @@ export function ProfilesView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Profiles & Smoke"
+        badge="ROUTING & GATES"
+        icon={<Layers className="h-4 w-4" />}
         description="Inspect virtual routing profiles, run the 4-case smoke gate, and review UCB1 bandit rankings."
       />
       <Card>
