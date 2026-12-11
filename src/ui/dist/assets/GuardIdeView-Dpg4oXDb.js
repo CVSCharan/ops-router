@@ -1,4 +1,4 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{A as t,G as n,l as r,q as i,s as a,st as o}from"./icons-vendor-sh3S-UaM.js";import{A as s,E as c,F as l,I as u,M as d,N as f,P as p,_ as m,a as h,c as g,g as _,h as v,i as y,j as b,k as x,m as S,n as C,o as w,p as T,r as E,t as D,v as O,y as k}from"./index-Bf9VS2Jl.js";import{r as A}from"./markdown-vendor-CdnXONwf.js";import{n as j,t as M}from"./pagination-bar-uuQMG8JM.js";var N=e(o(),1),P=A(),F=`Provider: OpenAI Compatible
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{A as t,G as n,l as r,q as i,s as a,st as o}from"./icons-vendor-sh3S-UaM.js";import{A as s,E as c,F as l,I as u,M as d,N as f,P as p,_ as m,a as h,c as g,g as _,h as v,i as y,j as b,k as x,m as S,n as C,o as w,p as T,r as E,t as D,v as O,y as k}from"./index-Cwsv-c4E.js";import{r as A}from"./markdown-vendor-CdnXONwf.js";import{n as j,t as M}from"./pagination-bar-BPzWJC0M.js";var N=e(o(),1),P=A(),F=`Provider: OpenAI Compatible
 Base URL: http://127.0.0.1:4000/v1
 API Key:  <GATEWAY_API_KEY from .env>
 

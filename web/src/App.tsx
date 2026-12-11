@@ -146,11 +146,9 @@ function GatewayShell() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showKeyEdit, setShowKeyEdit] = useState(false);
-  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(() => ({
-    spend: tab === "spend",
-    brain: tab === "brain",
-    profiles: tab === "profiles",
-  }));
+  const [expandedMenu, setExpandedMenu] = useState<TabId | null>(() =>
+    tab === "spend" || tab === "brain" || tab === "profiles" ? tab : null,
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -225,7 +223,7 @@ function GatewayShell() {
                       : item.id === "profiles"
                         ? PROFILES_SUB_ITEMS
                         : null;
-                const isExpanded = Boolean(subItems && expandedMenus[item.id]);
+                const isExpanded = Boolean(subItems && expandedMenu === item.id);
                 return (
                   <div key={item.id} className="space-y-1">
                     <Button
@@ -235,17 +233,15 @@ function GatewayShell() {
                       onClick={() => {
                         if (subItems) {
                           if (active) {
-                            setExpandedMenus((prev) => ({
-                              ...prev,
-                              [item.id]: !prev[item.id],
-                            }));
+                            setExpandedMenu((prev) => (prev === item.id ? null : item.id));
                           } else {
                             setTab(item.id);
-                            setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                            setExpandedMenu(item.id);
                             if (window.innerWidth < 768) setSidebarOpen(false);
                           }
                         } else {
                           setTab(item.id);
+                          setExpandedMenu(null);
                           if (window.innerWidth < 768) setSidebarOpen(false);
                         }
                       }}
@@ -282,7 +278,7 @@ function GatewayShell() {
                               size="sm"
                               onClick={() => {
                                 setTab(item.id);
-                                setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                                setExpandedMenu(item.id);
                                 if (item.id === "spend") {
                                   setSpendSubTab(sub.id as SpendSubTab);
                                 } else if (item.id === "brain") {
@@ -762,6 +758,11 @@ function GatewayShell() {
                   value={item.label}
                   onSelect={() => {
                     setTab(item.id);
+                    setExpandedMenu(
+                      item.id === "spend" || item.id === "brain" || item.id === "profiles"
+                        ? item.id
+                        : null,
+                    );
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
@@ -776,7 +777,7 @@ function GatewayShell() {
                   value={`Usage Budget ${sub.label}`}
                   onSelect={() => {
                     setSpendSubTab(sub.id);
-                    setExpandedMenus((prev) => ({ ...prev, spend: true }));
+                    setExpandedMenu("spend");
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
@@ -791,7 +792,7 @@ function GatewayShell() {
                   value={`Models ${sub.label}`}
                   onSelect={() => {
                     setBrainSubTab(sub.id);
-                    setExpandedMenus((prev) => ({ ...prev, brain: true }));
+                    setExpandedMenu("brain");
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
@@ -806,7 +807,7 @@ function GatewayShell() {
                   value={`Smart Routes ${sub.label}`}
                   onSelect={() => {
                     setProfilesSubTab(sub.id);
-                    setExpandedMenus((prev) => ({ ...prev, profiles: true }));
+                    setExpandedMenu("profiles");
                     setCmdOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
