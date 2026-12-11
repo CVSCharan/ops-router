@@ -19,6 +19,7 @@
 | **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `orp-gateway rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
 | **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`orp-gateway digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `orp-gateway worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
 | **Phase 9** | Spend Ledger, Multi-Chat, Master Brain & Parallel UX | Penny-accurate Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d prune), bounded Multi-Chat, **Master Brain** Top-5 ranker (`src/master_brain.py`), `shadcn/ui` refactor, and Parallel Multi-Stream + In-App Notification Center (`DONE`). | `DONE` |
+| **Phase 10** | Product Design System, Connect & Guard, Hardening & Multimodal Chat | Unified `<PageHeader />` & polished `<Table />`, visual **Connect & Guard** SVG guide (`ConnectGuide.tsx`), rotating logger + `RATE_LIMIT_RPM` + 2 MB guard + Vite chunk splitting, Radix `<Tooltip>`/`<InfoTip>` audit, and model-aware File/Image uploads + capability pills + Retry (`DONE`). | `DONE` |
 
 ---
 
@@ -77,6 +78,11 @@
 - [x] **M9b (`v0.4.0-b` & `v0.5.0`):** Add `src/master_brain.py`, `orp-gateway brain`, `/api/master-brain*`, and **Model Brain** tab (categorized `code`, `chat`, `image`, `audio`, `video`, `free`, coding levels, USD/INR per-1M pricing, Top-5 weighted picks, urgent live refresh).
 - [x] **M9c (UI & Parallel UX):** Replace all remaining native HTML controls with `shadcn/ui` (`Select`, `Dialog`), add `useParallelTasks.ts` for concurrent multi-stream chats, `X-Orp-Task-Id` task binding, `Parallel Tasks` tab, and Top Bar **Running Jobs + In-App Notification Center**.
 - [x] **M9d (Context, Auto-Connect & Brand Polish):** Add loopback `.env` auto-connect (`GET /api/local-session`), read-only `@File` / `@Git Diff` / `@GitHub` Web Chat context attachments (`src/context_tools.py`), Active Model USD/INR info strip, Master Brain `output_modalities` & `:batch` filtering, custom **ORP Gateway** logo/favicon, and `h-dvh` responsive layout polish (**60 passed** in `pytest`).
+
+### Phase 10: Product Design System, Connect & Guard, Hardening & Multimodal Chat (M10 Done)
+- [x] **M10a (5-Tab Consolidation & Backend Hardening):** Folded `Parallel Tasks` into Chat Playground (`Worktrees` dialog), added `RotatingFileHandler` (`gateway.log`), sliding-window `RATE_LIMIT_RPM=60`, `2 MB` payload guard, `Cache-Control: no-store` API headers, `.pre-commit-config.yaml` `pytest` + `web-lint-build` hooks, and Vite `manualChunks` (`<= 210 kB`).
+- [x] **M10b (Unified UI & Connect & Guard):** Added `<PageHeader />`, polished `<Table />`, and `ConnectGuide.tsx` (custom SVG architecture + per-tab mini flows for Roo Code, Continue, Hermes, cURL/Python SDK).
+- [x] **M10c (Tooltips & Model-Aware Uploads):** Added Radix `<Tooltip>`/`<InfoTip>`, exposed `input_modalities`/`output_modalities` in `src/master_brain.py`, added capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), default-shown clickable `Upload File` + Vision-gated `Upload Image` (drag/drop + paste), and assistant `Retry` (**64 passed** in `pytest`).
 
 ---
 

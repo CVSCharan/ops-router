@@ -43,11 +43,11 @@ const HELP_SECTIONS: Record<
       },
       {
         name: "Active Model Info Strip",
-        desc: "Displays exact input/output price per 1M tokens in USD and INR, context size, and level.",
+        desc: "Displays exact input/output price per 1M tokens in USD/INR, context size, level, and capability pills (Vision/Text-only, Tools, Reasoning).",
       },
       {
-        name: "@File / @Git Diff / @GitHub",
-        desc: "Attach bounded git-tracked snippets (secrets blocked), working diffs, or open PRs/issues to your prompt.",
+        name: "Uploads & @Context",
+        desc: "Upload local text/code files or images (drag/drop & paste enabled for Vision models), or attach git-tracked @File, @Git Diff, and @GitHub PRs/issues.",
       },
       {
         name: "Worktrees & Saved Chats",
