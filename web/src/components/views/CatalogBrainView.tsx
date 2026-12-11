@@ -18,6 +18,7 @@ import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api
 interface CatalogBrainViewProps {
   apiKey: string;
   onUpdated?: (data: MasterBrainResponse) => void;
+  onUseInChat?: (modelId: string) => void;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -29,7 +30,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   free: "Best Free Models ($0)",
 };
 
-export function CatalogBrainView({ apiKey, onUpdated }: CatalogBrainViewProps) {
+export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrainViewProps) {
   const [data, setData] = useState<MasterBrainResponse | null>(null);
   const [category, setCategory] = useState("code");
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
@@ -153,18 +154,19 @@ export function CatalogBrainView({ apiKey, onUpdated }: CatalogBrainViewProps) {
                   <TableHead>Context</TableHead>
                   <TableHead>In / Out per 1M ({currency})</TableHead>
                   <TableHead>Master Score</TableHead>
-                  <TableHead className="text-right">Copy</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {catBlock.top.map((m, idx) => (
                   <TableRow key={m.id}>
                     <TableCell className="font-mono font-semibold">#{idx + 1}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      <div className="flex items-center gap-1.5">
-                        {m.is_free && <Sparkles className="h-3 w-3 text-emerald-500" />}
-                        <span>{m.id}</span>
+                    <TableCell className="text-xs">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        {m.is_free && <Sparkles className="h-3 w-3 text-emerald-500 shrink-0" />}
+                        <span>{m.name}</span>
                       </div>
+                      <div className="font-mono text-[11px] text-muted-foreground">{m.id}</div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary" className="font-mono">
@@ -184,17 +186,28 @@ export function CatalogBrainView({ apiKey, onUpdated }: CatalogBrainViewProps) {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Copy ${m.id}`}
-                        onClick={() => {
-                          navigator.clipboard.writeText(m.id);
-                          toast.success(`Copied ${m.id}`);
-                        }}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        {onUseInChat && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onUseInChat(m.id)}
+                          >
+                            Use in Chat
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Copy ${m.id}`}
+                          onClick={() => {
+                            navigator.clipboard.writeText(m.id);
+                            toast.success(`Copied ${m.id}`);
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

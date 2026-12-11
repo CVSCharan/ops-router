@@ -654,8 +654,18 @@ def api_delete_chat(session_id: str) -> dict[str, Any]:
 
 @app.get("/api/master-brain", dependencies=[Depends(_verify_auth)])
 def api_get_master_brain() -> dict[str, Any]:
-    """Return cached Master Brain categorized catalog and Top-5 rankings."""
-    return master_brain.get_master_brain_snapshot(settings)
+    """Return cached Master Brain categorized catalog, auto-populating once if empty."""
+    snap = master_brain.get_master_brain_snapshot(settings)
+    if snap.get("total_models", 0) == 0:
+        try:
+            return master_brain.refresh_master_brain(
+                settings,
+                transport=app.state.sync_transport,
+                top_n=5,
+            )
+        except (httpx.HTTPError, OSError, ValueError):
+            pass
+    return snap
 
 
 @app.post("/api/master-brain/refresh", dependencies=[Depends(_verify_auth)])

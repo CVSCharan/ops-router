@@ -49,6 +49,8 @@ interface ChatViewProps {
   freeModels: FreeModel[];
   masterBrain: MasterBrainResponse | null;
   worktrees: WorktreeItem[];
+  selectedModel?: string;
+  onSelectedModelChange?: (model: string) => void;
   sessionId: string;
   onSessionIdChange: (id: string) => void;
   chatBuffers: Record<string, ChatMsg[]>;
@@ -90,12 +92,24 @@ const STARTERS = [
   },
 ];
 
+const PROFILE_LABELS: Record<string, string> = {
+  "router/auto": "Auto Smart Router",
+  "router/coding": "Coding Agent",
+  "router/plan": "Architect & Plan",
+  "router/reasoning": "Deep Reasoning",
+  "router/fast": "Fast Utility ($0)",
+  "router/autocomplete": "Autocomplete FIM",
+  "router/free": "Free Tier ($0)",
+};
+
 export function ChatView({
   apiKey,
   profiles,
   freeModels,
   masterBrain,
   worktrees,
+  selectedModel,
+  onSelectedModelChange,
   sessionId,
   onSessionIdChange,
   chatBuffers,
@@ -106,7 +120,12 @@ export function ChatView({
   onRefreshFree,
   onAfterTurn,
 }: ChatViewProps) {
-  const [model, setModel] = useState("router/auto");
+  const [localModel, setLocalModel] = useState("router/auto");
+  const model = selectedModel ?? localModel;
+  const setModel = (next: string) => {
+    setLocalModel(next);
+    if (onSelectedModelChange) onSelectedModelChange(next);
+  };
   const [customModel, setCustomModel] = useState("");
   const [taskId, setTaskId] = useState("none");
   const [prompt, setPrompt] = useState("");
@@ -137,12 +156,12 @@ export function ChatView({
     seenIds.add(m.id);
     return true;
   });
-  const mergedFree: Array<{ id: string; context_length?: number }> = [];
+  const mergedFree: Array<{ id: string; name?: string; context_length?: number }> = [];
   const freeSeen = new Set<string>();
   for (const m of masterBrain?.categories?.free?.top ?? []) {
     if (!freeSeen.has(m.id)) {
       freeSeen.add(m.id);
-      mergedFree.push({ id: m.id, context_length: m.context_length });
+      mergedFree.push({ id: m.id, name: m.name, context_length: m.context_length });
     }
   }
   for (const fm of freeModels) {
@@ -151,6 +170,11 @@ export function ChatView({
       mergedFree.push(fm);
     }
   }
+
+  const allBrainModels = Object.values(masterBrain?.categories ?? {}).flatMap((c) => c.catalog);
+  const selectedProfileCfg = profiles[activeModel];
+  const lookupSlug = selectedProfileCfg?.model || activeModel;
+  const activeMeta = allBrainModels.find((m) => m.id === lookupSlug);
 
   const loadChats = useCallback(async () => {
     if (!apiKey) return;
@@ -338,19 +362,19 @@ export function ChatView({
             <SelectGroup>
               <SelectLabel>Smart Routing Profiles</SelectLabel>
               {Object.keys(profiles).length > 0 ? (
-                Object.entries(profiles).map(([name, cfg]) => (
+                Object.entries(profiles).map(([name]) => (
                   <SelectItem key={name} value={name}>
-                    {name} ({cfg.model})
+                    {PROFILE_LABELS[name] || name} ({name})
                   </SelectItem>
                 ))
               ) : (
                 <>
-                  <SelectItem value="router/auto">router/auto (Heuristic)</SelectItem>
-                  <SelectItem value="router/coding">router/coding (Code Edit)</SelectItem>
-                  <SelectItem value="router/plan">router/plan (Architect)</SelectItem>
-                  <SelectItem value="router/reasoning">router/reasoning (Deep Debug)</SelectItem>
-                  <SelectItem value="router/fast">router/fast (Utility)</SelectItem>
-                  <SelectItem value="router/free">router/free ($0 Free Tier)</SelectItem>
+                  <SelectItem value="router/auto">Auto Smart Router (router/auto)</SelectItem>
+                  <SelectItem value="router/coding">Coding Agent (router/coding)</SelectItem>
+                  <SelectItem value="router/plan">Architect &amp; Plan (router/plan)</SelectItem>
+                  <SelectItem value="router/reasoning">Deep Reasoning (router/reasoning)</SelectItem>
+                  <SelectItem value="router/fast">Fast Utility ($0) (router/fast)</SelectItem>
+                  <SelectItem value="router/free">Free Tier ($0) (router/free)</SelectItem>
                 </>
               )}
             </SelectGroup>
@@ -361,7 +385,7 @@ export function ChatView({
                   <SelectLabel>Code &amp; Engineering (Top Picks)</SelectLabel>
                   {codeTop.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
-                      {m.id} [{m.level} · ${m.prompt_usd_1m}/1M]
+                      {m.name}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -374,7 +398,7 @@ export function ChatView({
                   <SelectLabel>General Chat &amp; Writing</SelectLabel>
                   {chatTop.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
-                      {m.id} [${m.prompt_usd_1m}/1M]
+                      {m.name}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -384,10 +408,10 @@ export function ChatView({
               <>
                 <SelectSeparator />
                 <SelectGroup>
-                  <SelectLabel>Image &amp; Vision</SelectLabel>
+                  <SelectLabel>Image Generation</SelectLabel>
                   {imageTop.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
-                      {m.id}
+                      {m.name}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -400,7 +424,7 @@ export function ChatView({
                   <SelectLabel>Audio &amp; Speech</SelectLabel>
                   {audioTop.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
-                      {m.id}
+                      {m.name}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -413,7 +437,7 @@ export function ChatView({
                   <SelectLabel>Free Models ($0 Chat Only)</SelectLabel>
                   {mergedFree.map((fm) => (
                     <SelectItem key={fm.id} value={fm.id}>
-                      {fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
+                      {fm.name || fm.id} ({Math.round((fm.context_length || 0) / 1000)}k)
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -467,6 +491,40 @@ export function ChatView({
           New Chat
         </Button>
       </Card>
+
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card/60 px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-foreground">
+            {activeMeta?.name || PROFILE_LABELS[activeModel] || activeModel}
+          </span>
+          <Badge variant="outline" className="font-mono text-[10px]">
+            {lookupSlug}
+          </Badge>
+          {activeMeta && (
+            <>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                {activeMeta.level}
+              </Badge>
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {Math.round(activeMeta.context_length / 1000)}k ctx
+              </Badge>
+            </>
+          )}
+        </div>
+        <div className="font-mono text-muted-foreground">
+          {activeMeta ? (
+            activeMeta.is_free || (activeMeta.prompt_usd_1m === 0 && activeMeta.completion_usd_1m === 0) ? (
+              <span className="text-emerald-500 font-medium">Free ($0 / ₹0 per 1M tokens)</span>
+            ) : (
+              <span>
+                In: ${activeMeta.prompt_usd_1m.toFixed(2)} (₹{activeMeta.prompt_inr_1m.toFixed(1)}) · Out: ${activeMeta.completion_usd_1m.toFixed(2)} (₹{activeMeta.completion_inr_1m.toFixed(1)}) / 1M tokens
+              </span>
+            )
+          ) : (
+            <span>Click Sync All Models to load live per-token USD/INR pricing</span>
+          )}
+        </div>
+      </div>
 
       <Card ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
         {messages.length === 0 ? (

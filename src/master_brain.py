@@ -15,14 +15,17 @@ from src.config import Settings
 
 CATEGORIES = ("code", "chat", "image", "audio", "video", "free")
 
-# Curated benchmark/paper capability priors [0.0, 1.0] for well-known model families.
+# Curated benchmark/paper capability priors [0.0, 1.0] (specific variants before broad prefixes).
 _PAPER_PRIORS: tuple[tuple[str, float], ...] = (
+    ("gpt-5-nano", 0.72),
+    ("gpt-5-mini", 0.80),
+    ("flash-lite", 0.74),
     ("anthropic/claude-opus-4", 0.96),
-    ("anthropic/claude-sonnet-4", 0.94),
+    ("anthropic/claude-sonnet-4", 0.95),
     ("openai/o3", 0.95),
-    ("openai/gpt-5", 0.95),
+    ("openai/gpt-5", 0.94),
     ("google/gemini-2.5-pro", 0.93),
-    ("google/gemini-2.5-flash", 0.85),
+    ("google/gemini-2.5-flash", 0.84),
     ("deepseek/deepseek-r1", 0.91),
     ("deepseek/deepseek-chat", 0.87),
     ("qwen/qwen-2.5-coder", 0.86),
@@ -52,7 +55,6 @@ def _paper_prior(model_id: str) -> float:
 def _infer_categories_and_level(raw: dict[str, Any]) -> tuple[list[str], str]:
     mid = str(raw.get("id", "")).lower()
     arch = raw.get("architecture") if isinstance(raw.get("architecture"), dict) else {}
-    in_mods = [str(m).lower() for m in (arch.get("input_modalities") or [])]
     out_mods = [str(m).lower() for m in (arch.get("output_modalities") or [])]
     params = {str(p).lower() for p in (raw.get("supported_parameters") or [])}
 
@@ -64,11 +66,13 @@ def _infer_categories_and_level(raw: dict[str, Any]) -> tuple[list[str], str]:
     if is_free:
         cats.append("free")
 
-    if "video" in out_mods or "video" in in_mods:
+    # Classify generation categories by output_modalities so text LLMs with vision input
+    # don't crowd out actual image/audio/video generation models.
+    if "video" in out_mods:
         cats.append("video")
-    if "image" in out_mods or "image" in in_mods:
+    if "image" in out_mods:
         cats.append("image")
-    if "audio" in out_mods or "audio" in in_mods:
+    if "audio" in out_mods:
         cats.append("audio")
 
     if "tools" in params or any(k in mid for k in ("coder", "code", "sonnet", "gpt-5", "r1", "o3")):
@@ -200,7 +204,7 @@ def refresh_master_brain(
             usd_inr_rate=settings.usd_inr_rate,
         )
         for m in raw_models
-        if isinstance(m, dict) and m.get("id")
+        if isinstance(m, dict) and m.get("id") and not str(m["id"]).lower().endswith(":batch")
     ]
 
     by_category: dict[str, dict[str, Any]] = {}

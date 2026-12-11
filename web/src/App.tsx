@@ -76,6 +76,7 @@ export default function App() {
   const [masterBrain, setMasterBrain] = useState<MasterBrainResponse | null>(null);
   const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
   const [activeChatId, setActiveChatId] = useState("web-ui-1");
+  const [selectedChatModel, setSelectedChatModel] = useState("router/auto");
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -395,6 +396,8 @@ export default function App() {
               freeModels={freeModels}
               masterBrain={masterBrain}
               worktrees={worktrees}
+              selectedModel={selectedChatModel}
+              onSelectedModelChange={setSelectedChatModel}
               sessionId={activeChatId}
               onSessionIdChange={setActiveChatId}
               chatBuffers={parallel.chatBuffers}
@@ -410,7 +413,14 @@ export default function App() {
             <FinOpsView apiKey={apiKey} spend={spend} daily={daily} onRefresh={() => refreshAll()} />
           )}
           {tab === "brain" && (
-            <CatalogBrainView apiKey={apiKey} onUpdated={(mb) => setMasterBrain(mb)} />
+            <CatalogBrainView
+              apiKey={apiKey}
+              onUpdated={(mb) => setMasterBrain(mb)}
+              onUseInChat={(id) => {
+                setSelectedChatModel(id);
+                setTab("chat");
+              }}
+            />
           )}
           {tab === "profiles" && (
             <ProfilesView
