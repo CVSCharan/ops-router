@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy, Eye, RefreshCw, Scale, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ModelCompareDialog, ModelCompareMatrix } from "@/components/ModelCompareDialog";
-import { ModelDetailDialog } from "@/components/ModelDetailDialog";
+import { ModelDetailPage } from "@/components/views/ModelDetailPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,14 +44,21 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrainViewProps) {
-  const { currency, setCurrency, masterBrain: data, setMasterBrain, brainSubTab, setBrainSubTab } =
-    useGateway();
+  const {
+    currency,
+    setCurrency,
+    masterBrain: data,
+    setMasterBrain,
+    brainSubTab,
+    setBrainSubTab,
+    selectedModelSlug,
+    openModelDetail,
+  } = useGateway();
   const [category, setCategory] = useState("code");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
-  const [detailModel, setDetailModel] = useState<MasterBrainModel | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -103,7 +110,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
               variant="ghost"
               size="sm"
               aria-label={`Inspect ${m.id}`}
-              onClick={() => setDetailModel(m)}
+              onClick={() => openModelDetail(m.id)}
             >
               <Eye className="h-3.5 w-3.5" />
             </Button>
@@ -177,6 +184,23 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
 
   function fmtPrice(usd: number, inr: number): string {
     return formatPrice1M(usd, inr, currency, usdInrRate);
+  }
+
+  if (brainSubTab === "model") {
+    const selectedModel = selectedModelSlug ? (modelById.get(selectedModelSlug) ?? null) : null;
+    return (
+      <div className="space-y-5">
+        <ModelDetailPage
+          model={selectedModel}
+          slug={selectedModelSlug}
+          inCompare={selectedModel ? compareIds.includes(selectedModel.id) : false}
+          onToggleCompare={toggleCompare}
+          onBack={() => setBrainSubTab("top")}
+          onUseInChat={onUseInChat}
+          onSyncCatalog={() => void refreshLive()}
+        />
+      </div>
+    );
   }
 
   return (
@@ -345,9 +369,13 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                             {m.master_score}
                           </span>
                         </div>
-                        <h4 className="truncate text-sm font-semibold tracking-tight text-foreground">
+                        <button
+                          type="button"
+                          onClick={() => openModelDetail(m.id)}
+                          className="block w-full truncate text-left text-sm font-semibold tracking-tight text-foreground hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                        >
                           {m.name}
-                        </h4>
+                        </button>
                         <div className="truncate font-mono text-[11px] text-muted-foreground">
                           {m.id}
                         </div>
@@ -434,7 +462,13 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                 {pagedCatalog.map((m) => (
                   <TableRow key={m.id}>
                     <TableCell className="text-xs">
-                      <div className="font-medium">{m.name}</div>
+                      <button
+                        type="button"
+                        onClick={() => openModelDetail(m.id)}
+                        className="text-left font-medium hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                      >
+                        {m.name}
+                      </button>
                       <div className="font-mono text-[11px] text-muted-foreground">{m.id}</div>
                     </TableCell>
                     <TableCell>
@@ -601,17 +635,6 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
           </div>
         </div>
       )}
-
-      <ModelDetailDialog
-        model={detailModel}
-        open={Boolean(detailModel)}
-        onOpenChange={(o) => {
-          if (!o) setDetailModel(null);
-        }}
-        inCompare={detailModel ? compareIds.includes(detailModel.id) : false}
-        onToggleCompare={toggleCompare}
-        onUseInChat={onUseInChat}
-      />
 
       <ModelCompareDialog
         models={compareModels}

@@ -30,6 +30,8 @@ export interface GatewayContextValue {
   setSpendSubTab: (next: SpendSubTab) => void;
   brainSubTab: BrainSubTab;
   setBrainSubTab: (next: BrainSubTab) => void;
+  selectedModelSlug: string | null;
+  openModelDetail: (slug: string) => void;
   profilesSubTab: ProfilesSubTab;
   setProfilesSubTab: (next: ProfilesSubTab) => void;
   ideSubTab: IdeSubTab;

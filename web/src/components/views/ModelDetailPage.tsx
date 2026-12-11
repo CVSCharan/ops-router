@@ -1,0 +1,480 @@
+import { useState } from "react";
+import {
+  ArrowLeft,
+  Calculator,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  FlaskConical,
+  Loader2,
+  MessageSquare,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiFetch, formatCost, formatPrice1M, type MasterBrainModel } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
+
+interface ModelDetailPageProps {
+  model: MasterBrainModel | null;
+  slug: string | null;
+  inCompare: boolean;
+  onToggleCompare: (modelId: string) => void;
+  onBack: () => void;
+  onUseInChat?: (modelId: string) => void;
+  onSyncCatalog?: () => void;
+}
+
+const TOKEN_PRESETS = [
+  { id: "small", label: "Quick Turn (10k / 1k)", inTokens: 10_000, outTokens: 1_000 },
+  { id: "coding", label: "Coding Turn (50k / 2k)", inTokens: 50_000, outTokens: 2_000 },
+  { id: "repo", label: "Repo Audit (200k / 4k)", inTokens: 200_000, outTokens: 4_000 },
+];
+
+function fmtTokens(count?: number | null): string {
+  if (!count || count <= 0) return "—";
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1000) return `${Math.round(count / 1000)}k`;
+  return String(count);
+}
+
+function fmtDate(epochSeconds?: number | null): string | null {
+  if (!epochSeconds || epochSeconds <= 0) return null;
+  const d = new Date(epochSeconds * 1000);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+export function ModelDetailPage({
+  model,
+  slug,
+  inCompare,
+  onToggleCompare,
+  onBack,
+  onUseInChat,
+  onSyncCatalog,
+}: ModelDetailPageProps) {
+  const { apiKey, currency, masterBrain, refreshAll } = useGateway();
+  const [presetId, setPresetId] = useState("coding");
+  const [smokeBusy, setSmokeBusy] = useState(false);
+  const usdInrRate = masterBrain?.usd_inr_rate ?? 84.5;
+
+  if (!model) {
+    return (
+      <div className="space-y-4">
+        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Models
+        </Button>
+        <EmptyState
+          icon={Sparkles}
+          title={slug ? `Model "${slug}" not in synced catalog` : "No model selected"}
+          description="Sync the live OpenRouter catalog or return to Models to pick a model."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={onBack}>
+                Back to Models
+              </Button>
+              {onSyncCatalog && (
+                <Button size="sm" onClick={onSyncCatalog}>
+                  Sync Catalog
+                </Button>
+              )}
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  const releaseDate = fmtDate(model.created);
+  const pulls = model.local_telemetry?.pulls ?? 0;
+  const successes = model.local_telemetry?.successes ?? 0;
+  const successRate = pulls > 0 ? `${Math.round((successes / pulls) * 100)}%` : "—";
+  const smokePassed = model.local_telemetry?.smoke_passed ?? false;
+  const preset = TOKEN_PRESETS.find((p) => p.id === presetId) ?? TOKEN_PRESETS[1];
+
+  const estInUsd = (model.prompt_usd_1m * preset.inTokens) / 1_000_000;
+  const estOutUsd = (model.completion_usd_1m * preset.outTokens) / 1_000_000;
+  const estTotalUsd = estInUsd + estOutUsd;
+  const estCachedInUsd = ((model.cache_read_usd_1m ?? 0) * preset.inTokens) / 1_000_000;
+
+  const breakdownRows = [
+    { label: "Paper Prior (35%)", value: model.breakdown.paper_prior },
+    { label: "Local Reliability (35%)", value: model.breakdown.local_reliability },
+    { label: "Capabilities (15%)", value: model.breakdown.capability },
+    { label: "Cost Efficiency (15%)", value: model.breakdown.cost_efficiency },
+  ];
+
+  async function runSmokeTest() {
+    if (!model || !apiKey) return;
+    setSmokeBusy(true);
+    try {
+      const res = await apiFetch<{ passed: boolean; summary?: string }>(
+        "/api/actions/smoke-test",
+        apiKey,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: model.id }),
+        },
+      );
+      if (res.passed) {
+        toast.success(`Smoke test passed for ${model.id}`);
+      } else {
+        toast.warning(res.summary || `Smoke test had failures for ${model.id}`);
+      }
+      await refreshAll();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSmokeBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={onBack} className="h-7 gap-1.5 px-2">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Models
+          </Button>
+          <span>/</span>
+          <span className="font-mono text-foreground">{model.id}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={inCompare ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => onToggleCompare(model.id)}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            {inCompare ? "In Compare" : "Add to Compare"}
+          </Button>
+          {apiKey && (
+            <Select
+              onValueChange={async (role) => {
+                try {
+                  await apiFetch(`/api/profiles/${role}`, apiKey, {
+                    method: "PUT",
+                    body: JSON.stringify({ model: model.id }),
+                  });
+                  toast.success(`Set ${model.id} as primary for ${role}`);
+                  await refreshAll();
+                } catch (err) {
+                  toast.error((err as Error).message);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 w-40 font-mono text-[11px]" aria-label="Set for profile">
+                <SelectValue placeholder="Set for Profile..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="router/coding">router/coding</SelectItem>
+                <SelectItem value="router/plan">router/plan</SelectItem>
+                <SelectItem value="router/fast">router/fast</SelectItem>
+                <SelectItem value="router/autocomplete">router/autocomplete</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {onUseInChat && (
+            <Button size="sm" onClick={() => onUseInChat(model.id)}>
+              <MessageSquare className="h-3.5 w-3.5" />
+              Use in Chat
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {model.is_free && <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />}
+              <h2 className="text-lg font-semibold tracking-tight">{model.name}</h2>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                {model.level}
+              </Badge>
+              <Badge variant={model.is_free ? "success" : "outline"} className="font-mono text-[10px]">
+                {model.is_free ? (currency === "INR" ? "FREE ₹0" : "FREE $0") : "PAID"}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+              <span className="font-mono">{model.id}</span>
+              <button
+                type="button"
+                aria-label={`Copy ${model.id}`}
+                onClick={() => {
+                  navigator.clipboard.writeText(model.id);
+                  toast.success(`Copied ${model.id}`);
+                }}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent hover:text-foreground"
+              >
+                <Copy className="h-3 w-3" />
+                Copy
+              </button>
+              <a
+                href={`https://openrouter.ai/${model.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-emerald-600 hover:underline dark:text-emerald-400"
+              >
+                OpenRouter <ExternalLink className="h-3 w-3" />
+              </a>
+              {releaseDate && <span className="font-mono text-[11px]">· Released {releaseDate}</span>}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Weighted Score
+            </div>
+            <div className="font-mono text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {model.master_score}
+              <span className="text-xs font-normal text-muted-foreground"> / 100</span>
+            </div>
+          </div>
+        </div>
+
+        {model.description && (
+          <p className="text-xs leading-relaxed text-muted-foreground">{model.description}</p>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-lg border border-border bg-muted/25 p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Context Window
+            </div>
+            <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+              {fmtTokens(model.context_length)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-muted/25 p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Max Output
+            </div>
+            <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+              {fmtTokens(model.max_completion_tokens)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-muted/25 p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Input / 1M ({currency})
+            </div>
+            <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+              {formatPrice1M(model.prompt_usd_1m, model.prompt_inr_1m, currency, usdInrRate)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-muted/25 p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Output / 1M ({currency})
+            </div>
+            <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+              {formatPrice1M(model.completion_usd_1m, model.completion_inr_1m, currency, usdInrRate)}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2">
+              <Calculator className="h-4 w-4 text-emerald-500" />
+              Turn Cost Estimator ({currency})
+            </CardTitle>
+            <CardDescription>
+              Preview real request cost using current OpenRouter per-1M pricing.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TOKEN_PRESETS.map((p) => (
+              <Button
+                key={p.id}
+                size="sm"
+                variant={presetId === p.id ? "secondary" : "outline"}
+                onClick={() => setPresetId(p.id)}
+                className="h-7 text-[11px]"
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+          <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+            <div className="text-muted-foreground">Input ({fmtTokens(preset.inTokens)})</div>
+            <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+              {formatCost(estInUsd, currency, usdInrRate)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+            <div className="text-muted-foreground">Output ({fmtTokens(preset.outTokens)})</div>
+            <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+              {formatCost(estOutUsd, currency, usdInrRate)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+            <div className="text-muted-foreground">Total Turn Est.</div>
+            <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {formatCost(estTotalUsd, currency, usdInrRate)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+            <div className="text-muted-foreground">Cached Input</div>
+            <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+              {(model.cache_read_usd_1m ?? 0) > 0
+                ? formatCost(estCachedInUsd, currency, usdInrRate)
+                : "—"}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Weighted Score Breakdown</CardTitle>
+            <CardDescription>
+              How ORP Gateway ranks this model across priors, local reliability, specs, and cost.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            {breakdownRows.map((row) => (
+              <div key={row.label} className="space-y-1">
+                <div className="flex justify-between text-[11px] text-muted-foreground">
+                  <span>{row.label}</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {row.value}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-emerald-500"
+                    style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
+            <div className="space-y-1">
+              <CardTitle>Local Gateway Telemetry</CardTitle>
+              <CardDescription>
+                Real calls, fallbacks, and 4-case verification recorded in your local SQLite DB.
+              </CardDescription>
+            </div>
+            {smokePassed ? (
+              <Badge variant="success" className="gap-1 font-mono text-[10px]">
+                <CheckCircle2 className="h-3 w-3" /> Smoke Passed
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="gap-1 font-mono text-[10px]">
+                <ShieldCheck className="h-3 w-3" /> Not Verified
+              </Badge>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-lg bg-muted/35 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Calls</div>
+                <div className="font-mono text-sm font-semibold tabular-nums">{pulls}</div>
+              </div>
+              <div className="rounded-lg bg-muted/35 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Success</div>
+                <div className="font-mono text-sm font-semibold tabular-nums">{successRate}</div>
+              </div>
+              <div className="rounded-lg bg-muted/35 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Fallbacks</div>
+                <div className="font-mono text-sm font-semibold tabular-nums">
+                  {model.local_telemetry?.fallbacks ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-muted/35 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Loops</div>
+                <div className="font-mono text-sm font-semibold tabular-nums">
+                  {model.local_telemetry?.loops ?? 0}
+                </div>
+              </div>
+            </div>
+            {apiKey && (
+              <div className="flex justify-end pt-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={smokeBusy}
+                  onClick={() => void runSmokeTest()}
+                >
+                  {smokeBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FlaskConical className="h-3.5 w-3.5 text-emerald-500" />
+                  )}
+                  {smokeBusy ? "Running 4-Case Test..." : "Run 4-Case Smoke Test"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Technical Specifications &amp; Supported Parameters</CardTitle>
+          <CardDescription>
+            Modalities, tokenizer, and OpenRouter API parameters advertised by this model.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="font-mono text-[11px]">
+              Input: {(model.input_modalities ?? ["text"]).join(", ")}
+            </Badge>
+            <Badge variant="outline" className="font-mono text-[11px]">
+              Output: {(model.output_modalities ?? ["text"]).join(", ")}
+            </Badge>
+            {model.tokenizer && (
+              <Badge variant="outline" className="font-mono text-[11px]">
+                Tokenizer: {model.tokenizer}
+              </Badge>
+            )}
+            {(model.cache_read_usd_1m ?? 0) > 0 && (
+              <Badge variant="outline" className="font-mono text-[11px]">
+                Cache Read/1M:{" "}
+                {formatPrice1M(model.cache_read_usd_1m, model.cache_read_inr_1m, currency, usdInrRate)}
+              </Badge>
+            )}
+            {model.is_moderated && (
+              <Badge variant="secondary" className="font-mono text-[11px]">
+                Moderated
+              </Badge>
+            )}
+          </div>
+          {model.supported_parameters.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {model.supported_parameters.map((param) => (
+                <Badge key={param} variant="secondary" className="font-mono text-[10px]">
+                  {param}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

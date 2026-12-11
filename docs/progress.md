@@ -119,6 +119,7 @@
 ### Phase 16: Bespoke UI/UX Craft, Top Picks Cards & Model Compare (Completed)
 - [x] **M16a (Sidebar, Chat & Modal Polish):** Promoted **IDE Setup** & **Doctor & Logs** to top-level items with single-open accordion sub-menus, moved **New Chat** + **Recent Chats** into the left sidebar, split **Workspaces** vs **Isolated Worktrees** dialogs, redesigned `ChatView` with a single-row command bar + centered borderless canvas + unified `rounded-2xl` composer + workspace-aware starters, added `EmptyState`, and converted `ModelDetailDialog` to a two-pane sidebar modal.
 - [x] **M16b (Top Picks Cards & `Models → Compare` Sub-Page):** Rendered `Models → Top Picks` (`#brain/top`) as structured cards (`#1` spotlight card + 2-column grid) and added `Models → Compare` (`#brain/compare`) with 4 model slots, quick presets, and shared `ModelCompareMatrix`.
+- [x] **M16c (Individual Model Page `#brain/model/<slug>`):** Added `ModelDetailPage.tsx` (`#brain/model/<slug>`) with deep-linkable `hashchange` routing, Turn Cost Estimator (`USD`/`INR`), 4-factor weighted score breakdown, local telemetry + Smoke Test runner, and complete specs; wired `CatalogBrainView` Top Picks cards, All Models rows, and `Eye` buttons to `openModelDetail(m.id)`.
 
 ---
 

@@ -26,7 +26,7 @@ import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide", "logs"]);
 const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
-const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog", "compare"]);
+const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog", "compare", "model"]);
 const VALID_PROFILES_SUBTABS = new Set<ProfilesSubTab>(["routes", "testing"]);
 const VALID_IDE_SUBTABS = new Set<IdeSubTab>(["setup", "logs"]);
 
@@ -52,6 +52,14 @@ function readBrainSubTabFromHash(): BrainSubTab {
   return parts[0] === "brain" && sub && VALID_BRAIN_SUBTABS.has(sub) ? sub : "top";
 }
 
+function readModelSlugFromHash(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.replace(/^#/, "");
+  if (!raw.startsWith("brain/model/")) return null;
+  const slug = decodeURIComponent(raw.slice("brain/model/".length)).trim();
+  return slug || null;
+}
+
 function readProfilesSubTabFromHash(): ProfilesSubTab {
   if (typeof window === "undefined") return "routes";
   const parts = window.location.hash.replace(/^#/, "").split("/");
@@ -75,6 +83,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [tab, setTabState] = useState<TabId>(readTabFromHash);
   const [spendSubTab, setSpendSubTabState] = useState<SpendSubTab>(readSpendSubTabFromHash);
   const [brainSubTab, setBrainSubTabState] = useState<BrainSubTab>(readBrainSubTabFromHash);
+  const [selectedModelSlug, setSelectedModelSlug] = useState<string | null>(readModelSlugFromHash);
   const [profilesSubTab, setProfilesSubTabState] =
     useState<ProfilesSubTab>(readProfilesSubTabFromHash);
   const [ideSubTab, setIdeSubTabState] = useState<IdeSubTab>(readIdeSubTabFromHash);
@@ -102,7 +111,13 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       if (typeof window !== "undefined") {
         let targetHash: string = next;
         if (next === "spend" && spendSubTab !== "overview") targetHash = `spend/${spendSubTab}`;
-        if (next === "brain" && brainSubTab !== "top") targetHash = `brain/${brainSubTab}`;
+        if (next === "brain") {
+          if (brainSubTab === "model" && selectedModelSlug) {
+            targetHash = `brain/model/${selectedModelSlug}`;
+          } else if (brainSubTab !== "top") {
+            targetHash = `brain/${brainSubTab}`;
+          }
+        }
         if (next === "profiles" && profilesSubTab !== "routes") {
           targetHash = `profiles/${profilesSubTab}`;
         }
@@ -112,7 +127,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [spendSubTab, brainSubTab, profilesSubTab, ideSubTab],
+    [spendSubTab, brainSubTab, selectedModelSlug, profilesSubTab, ideSubTab],
   );
 
   const setSpendSubTab = useCallback((next: SpendSubTab) => {
@@ -126,11 +141,31 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setBrainSubTab = useCallback((next: BrainSubTab) => {
+  const setBrainSubTab = useCallback(
+    (next: BrainSubTab) => {
+      setTabState("brain");
+      setBrainSubTabState(next);
+      if (typeof window !== "undefined") {
+        const targetHash =
+          next === "top"
+            ? "brain"
+            : next === "model" && selectedModelSlug
+              ? `brain/model/${selectedModelSlug}`
+              : `brain/${next}`;
+        if (window.location.hash !== `#${targetHash}`) {
+          window.location.hash = targetHash;
+        }
+      }
+    },
+    [selectedModelSlug],
+  );
+
+  const openModelDetail = useCallback((slug: string) => {
+    setSelectedModelSlug(slug);
     setTabState("brain");
-    setBrainSubTabState(next);
+    setBrainSubTabState("model");
     if (typeof window !== "undefined") {
-      const targetHash = next === "top" ? "brain" : `brain/${next}`;
+      const targetHash = `brain/model/${slug}`;
       if (window.location.hash !== `#${targetHash}`) {
         window.location.hash = targetHash;
       }
@@ -167,7 +202,11 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onHash = () => setTabState(readTabFromHash());
+    const onHash = () => {
+      setTabState(readTabFromHash());
+      setBrainSubTabState(readBrainSubTabFromHash());
+      setSelectedModelSlug(readModelSlugFromHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -370,6 +409,8 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         setSpendSubTab,
         brainSubTab,
         setBrainSubTab,
+        selectedModelSlug,
+        openModelDetail,
         profilesSubTab,
         setProfilesSubTab,
         ideSubTab,

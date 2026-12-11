@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Individual Model Page (`#brain/model/<slug>`):** Replaced the cramped `ModelDetailDialog` trigger in `CatalogBrainView.tsx` with a full-width, deep-linkable `ModelDetailPage.tsx` (`openModelDetail(slug)`) featuring breadcrumb navigation, OpenRouter/Hugging Face-style hero specs, interactive Turn Cost Estimator (`USD`/`INR`), weighted 4-factor score breakdown, real SQLite telemetry + 4-case Smoke Test runner, and full supported parameters.
+
 ## [0.5.2] - 2026-12-12
 
 ### Changed
