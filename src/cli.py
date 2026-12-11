@@ -49,7 +49,7 @@ def cmd_init(
         print(f".env already exists at {env_file} (kept unchanged).")
     else:
         content = env_example.read_text(encoding="utf-8")
-        generated_gw_key = f"ops-{secrets.token_urlsafe(24)}"
+        generated_gw_key = f"opskey-{secrets.token_urlsafe(24)}"
         content = content.replace("local-dev-key-change-me", generated_gw_key)
 
         if not non_interactive:
