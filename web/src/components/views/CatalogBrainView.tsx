@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
@@ -91,7 +91,17 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div className="space-y-1.5">
-            <CardTitle>Categorized Model Catalog</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              Categorized Model Catalog
+              <a
+                href="https://openrouter.ai/models"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] font-normal text-emerald-600 hover:underline dark:text-emerald-400"
+              >
+                openrouter.ai/models ↗
+              </a>
+            </CardTitle>
             <CardDescription>
               Filter live OpenRouter models by capability category, currency, or slug.
             </CardDescription>
@@ -239,17 +249,29 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Model</TableHead>
+                  <TableHead>
+                    <span className="inline-flex items-center gap-1">
+                      Model &amp; Slug
+                      <InfoTip
+                        label="Model slug info"
+                        text="Copy any slug (provider/model) to paste into Chat Override Slug or Profiles Smoke Test."
+                      />
+                    </span>
+                  </TableHead>
                   <TableHead>Level</TableHead>
                   <TableHead>Context</TableHead>
                   <TableHead>In / Out per 1M ({currency})</TableHead>
                   <TableHead>Score</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pagedCatalog.map((m) => (
                   <TableRow key={m.id}>
-                    <TableCell className="font-mono text-xs">{m.id}</TableCell>
+                    <TableCell className="text-xs">
+                      <div className="font-medium">{m.name}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground">{m.id}</div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-mono">
                         {m.level}
@@ -263,6 +285,30 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                       {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{m.master_score}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {onUseInChat && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onUseInChat(m.id)}
+                          >
+                            Use in Chat
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Copy ${m.id}`}
+                          onClick={() => {
+                            navigator.clipboard.writeText(m.id);
+                            toast.success(`Copied ${m.id}`);
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

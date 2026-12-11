@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Select,
   SelectContent,
@@ -729,15 +729,29 @@ export function ChatView({
         </Tooltip>
 
         <div className="flex flex-1 min-w-44 flex-col gap-1">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Override Slug
-          </span>
+          <div className="flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Override Slug
+              <InfoTip
+                label="What is Override Slug?"
+                text="Optional exact OpenRouter model slug (provider/model, e.g. openai/gpt-4o-mini). Copy slugs from Model Brain or openrouter.ai/models."
+              />
+            </span>
+            <a
+              href="https://openrouter.ai/models"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+            >
+              Slugs ↗
+            </a>
+          </div>
           <Input
             value={customModel}
             onChange={(e) => setCustomModel(e.target.value)}
-            placeholder="Custom model ID (optional)"
-            aria-label="Custom OpenRouter model ID"
-            className="h-9 text-xs"
+            placeholder="e.g. openai/gpt-4o-mini (optional)"
+            aria-label="Custom OpenRouter model slug"
+            className="h-9 font-mono text-xs"
           />
         </div>
 

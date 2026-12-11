@@ -132,11 +132,15 @@ export function ProfilesView({
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <InfoTip
+              label="Candidate slug help"
+              text="Paste any OpenRouter model slug (e.g. anthropic/claude-sonnet-4) from Model Brain or openrouter.ai/models."
+            />
             <Input
               value={smokeModel}
               onChange={(e) => setSmokeModel(e.target.value)}
               placeholder="e.g. anthropic/claude-sonnet-4"
-              aria-label="Candidate model ID"
+              aria-label="Candidate model slug"
               className="h-8 w-64 font-mono text-xs"
             />
             <Button size="sm" disabled={busy} onClick={runSmokeTest}>
