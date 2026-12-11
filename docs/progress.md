@@ -18,6 +18,7 @@
 | **Phase 6** | Embedded Local Web UI | `shadcn/ui` + React + Tailwind v4 cockpit (`web/` → `src/ui/dist/`) served at `http://127.0.0.1:4000/` (`DONE`). | `DONE` |
 | **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `orp-gateway rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
 | **Phase 8** | Daily Analytics & Parallel Worktrees | 14-day FinOps rollups + Telegram digest (`orp-gateway digest`, `/api/analytics/daily`) + ParaDev-style `.worktrees/` orchestrator (`src/worktrees.py`, `orp-gateway worktree`, `/api/worktrees`) (`DONE`). | `DONE` |
+| **Phase 9** | Spend Ledger, Multi-Chat, Master Brain & Parallel UX | Penny-accurate Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d prune), bounded Multi-Chat, **Master Brain** Top-5 ranker (`src/master_brain.py`), `shadcn/ui` refactor, and Parallel Multi-Stream + In-App Notification Center (`DONE`). | `DONE` |
 
 ---
 
@@ -69,7 +70,12 @@
 
 ### Phase 8: Daily Analytics & Parallel Worktree Orchestrator (M8 Done)
 - [x] **M8a:** Add 14-day daily FinOps rollups (`db.get_daily_analytics`), `alerts.build_daily_digest`, `orp-gateway digest [--send]`, `GET /api/analytics/daily`, `POST /api/actions/daily-digest`, and 14-day SVG bar chart in the Web UI.
-- [x] **M8b:** Add ParaDev-style isolated git worktree orchestrator (`src/worktrees.py`), `orp-gateway worktree create|list|diff|merge|remove`, `/api/worktrees*` endpoints with test-gated merge (`pytest`), and Web UI **Parallel Workspaces** tab.
+- [x] **M8b:** Add ParaDev-style isolated git worktree orchestrator (`src/worktrees.py`), `orp-gateway worktree create|list|diff|merge|remove`, `/api/worktrees*` endpoints with test-gated merge (`pytest`), and Web UI **Parallel Tasks** tab.
+
+### Phase 9: Spend Ledger, Multi-Chat, Master Brain & Parallel UX (M9 Done)
+- [x] **M9a (`v0.4.0-a`):** Capture OpenRouter `generation_id` + exact `cost`/`total_cost`, add Request Spend Ledger (`GET /api/ledger`, CSV/JSON export, `DELETE` / 60d retention prune preserving `budget_state`), `$ USD` / `₹ INR` currency switcher across all FinOps tables, and bounded Multi-Chat (`chat_sessions`/`chat_messages`, Markdown/JSON export, delete).
+- [x] **M9b (`v0.4.0-b` & `v0.5.0`):** Add `src/master_brain.py`, `orp-gateway brain`, `/api/master-brain*`, and **Model Brain** tab (categorized `code`, `chat`, `image`, `audio`, `video`, `free`, coding levels, USD/INR per-1M pricing, Top-5 weighted picks, urgent live refresh).
+- [x] **M9c (UI & Parallel UX):** Replace all remaining native HTML controls with `shadcn/ui` (`Select`, `Dialog`), add `useParallelTasks.ts` for concurrent multi-stream chats, `X-Orp-Task-Id` task binding, `Parallel Tasks` tab, and Top Bar **Running Jobs + In-App Notification Center**.
 
 ---
 
@@ -95,3 +101,5 @@
 | 2026-12-11 | Renamed project, package, CLI, headers (`X-Orp-*`), service units, and local/remote repo slug from `ops-router` (`OPS Router`) to **`orp-gateway`** (`ORP Gateway`); rebuilt `web/` → `src/ui/dist/` and verified `53 passed` on macOS (`uv run pytest`). | Aligns repository and CLI naming with the **Open Router Platform** workspace and removes `ops` ambiguity. |
 | 2026-12-11 | Added open-source governance files ([`LICENSE`](../LICENSE), [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`SECURITY.md`](../SECURITY.md)) and updated [`web/README.md`](../web/README.md) & [`docs/user-guide.md`](./user-guide.md) to match the custom `shadcn/ui` cockpit. | Prepares the repository for public collaboration with clear contributor CI gates and private security reporting. |
 | 2026-12-11 | Shipped `v0.4.0-a` + `v0.4.0-b` + `v0.5.0`: FinOps Request Ledger (`generation_id`, CSV/JSON export, retention delete/prune, USD/INR toggle), bounded Multi-Chat, and **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`, `CatalogBrainView.tsx`); **57 passed** (`pytest`). | Delivers 1:1 OpenRouter cost cross-verification, zero-bloat multi-chat, and scheduled/urgent category-level model intelligence. |
+| 2026-12-11 | Upgraded Web UI to parallel multi-stream chats (`useParallelTasks.ts`), `Parallel Tasks` (`X-Orp-Task-Id` binding), `shadcn/ui` `Select`/`Dialog`, and In-App Notification Center (`78581d1`). | Enables concurrent chats & `pytest`-gated merges without losing stream state across tabs, with clear completion alerts. |
+| 2026-12-11 | Decided to keep **`orp-gateway`** strictly local-first (SQLite, IDE/Hermes harness, Lane B via GitHub Issues/Jules) and defer any cloud/RBAC/IP-quota edition to a separate future sibling repo (`orp-cloud`). | Preserves `< 5 min` zero-cloud open-source adoption while leaving a clean path for a hosted multi-user demo later. |

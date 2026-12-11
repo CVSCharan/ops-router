@@ -28,6 +28,7 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `web/` built to `src/ui/dist/`, `shadcn/ui` + React + Tailwind v4) sharing the same gateway and SQLite store as VS Code.
 - **M7:** Pure-Python UCB1 outcome-feedback scorer (`src/bandit.py`, `orp-gateway rank`, `/api/bandit`) and external harness integration (`ide/hermes-agent-setup.md`).
 - **M8:** 14-day Daily FinOps Analytics + Telegram Digest (`orp-gateway digest`, `/api/analytics/daily`) and ParaDev-style Parallel Git Worktree Orchestrator (`src/worktrees.py`, `orp-gateway worktree`, `/api/worktrees*`) with test-gated merge.
+- **M9 (`v0.4.0`–`v0.5.0`):** Penny-accurate Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d prune), bounded Multi-Chat, **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`), and Parallel Multi-Stream + In-App Notification Center.
 
 ## Maintenance & Git Rules
 - **Local runtime only:** Do not deploy to a public server. Run locally via `uv run orp-gateway serve` (or `orp-gateway service install`).

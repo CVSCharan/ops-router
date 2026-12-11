@@ -34,6 +34,7 @@
 
 ## 3. Current Status
 
-- **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M8**, plus Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d retention), bounded Multi-Chat (`chat_sessions`/`chat_messages`), and **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`, **Model Brain** tab).
-- **Verification:** **57 hermetic tests** passing (`pytest`), `ruff` clean, `oxlint` 0 errors, `web-build` + 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified.
+- **Implemented (`v0.3.0` + `v0.4.0`–`v0.5.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M9**, including Request Spend Ledger (`generation_id`, USD/INR, CSV/JSON export, 60d retention), bounded Multi-Chat, **Master Brain** categorized catalog & Top-5 ranker (`src/master_brain.py`, `orp-gateway brain`), **Parallel Tasks** (`X-Orp-Task-Id` binding, concurrent multi-stream chats), and **In-App Notification Center**.
+- **Verification:** **57 hermetic tests** passing (`pytest`), `ruff` clean, `oxlint` 0 errors, `vite build` (`src/ui/dist/`) + 3-OS CI + `gitleaks` verified.
+- **Architectural Boundary:** `orp-gateway` remains strictly local-first (SQLite + IDE/Hermes harness + Lane B via GitHub/Jules); any future cloud/RBAC/IP-quota edition belongs in a separate sibling repo (`orp-cloud`).
 - **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
