@@ -122,6 +122,7 @@
 - [x] **M16c (Individual Model Page `#brain/model/<slug>`):** Added `ModelDetailPage.tsx` (`#brain/model/<slug>`) with deep-linkable `hashchange` routing, Turn Cost Estimator (`USD`/`INR`), 4-factor weighted score breakdown, local telemetry + Smoke Test runner, and complete specs; wired `CatalogBrainView` Top Picks cards, All Models rows, and `Eye` buttons to `openModelDetail(m.id)`.
 - [x] **M16d (Category Benchmark Cards & Interactive Top-Models Graph):** Added 6 clickable Category Benchmark Cards on `#brain/top` and `TopModelsChart.tsx` below the Top-5 cards with animated metric toggles (`Overall Score`, `4-Factor Breakdown`, `Context Window`, `Cost / 1M`) and per-model focus pills (`TopModelsChart.test.tsx`, `9` Vitest + `92` pytest passed).
 - [x] **M16e (3-Tier Surface System, Theme Presets & De-Boxed Shell):** Separated `--sidebar`, `--background`, `--card`, and `--elevated` tokens in `index.css`, added topbar Theme Preset switcher (`Obsidian Emerald`, `Midnight Slate`, `Amber Studio`), de-boxed `PageHeader`, and added top-edge `Card` sheen + translucent topbar.
+- [x] **M16f (Top Picks Left-Half Split Inspector & Dotted-Matrix Battery Graph):** Replaced the bottom graph on `#brain/top` with an animated left-half `TopModelInspector.tsx` split panel triggered on model card click, featuring a **Dotted-Matrix Battery Charge Chart**, **4-Factor Morphing Radar**, and quick actions (`TopModelInspector.test.tsx`, `8` Vitest + `92` pytest passed).
 
 ---
 

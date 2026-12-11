@@ -1,8 +1,22 @@
 import { useMemo, useState } from "react";
-import { BarChart3, Copy, Eye, RefreshCw, Scale, Sparkles, X } from "lucide-react";
+import {
+  BarChart3,
+  Code2,
+  Copy,
+  Eye,
+  Image as ImageIcon,
+  MessageSquare,
+  RefreshCw,
+  Scale,
+  Sparkles,
+  Video,
+  Volume2,
+  X,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ModelCompareDialog, ModelCompareMatrix } from "@/components/ModelCompareDialog";
-import { TopModelsChart } from "@/components/TopModelsChart";
+import { TopModelInspector } from "@/components/TopModelInspector";
 import { ModelDetailPage } from "@/components/views/ModelDetailPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +56,15 @@ const CATEGORY_LABELS: Record<string, string> = {
   audio: "Audio & Speech",
   video: "Video Generation / Editing",
   free: "Best Free Models ($0)",
+};
+
+const CATEGORY_META: Record<string, { icon: typeof Code2; color: string }> = {
+  code: { icon: Code2, color: "text-emerald-500" },
+  chat: { icon: MessageSquare, color: "text-sky-500" },
+  image: { icon: ImageIcon, color: "text-violet-500" },
+  audio: { icon: Volume2, color: "text-amber-500" },
+  video: { icon: Video, color: "text-rose-500" },
+  free: { icon: Zap, color: "text-emerald-400" },
 };
 
 export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrainViewProps) {
@@ -315,6 +338,8 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                   const block = data?.categories?.[catKey];
                   const leader = block?.top?.[0];
                   const isActive = category === catKey;
+                  const meta = CATEGORY_META[catKey] ?? { icon: Sparkles, color: "text-primary" };
+                  const CatIcon = meta.icon;
                   const lowestIn = block?.top?.length
                     ? block.top.reduce(
                         (best, cur) =>
@@ -334,13 +359,14 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                       }}
                       className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-all ${
                         isActive
-                          ? "border-emerald-500/60 bg-emerald-500/[0.06] shadow-sm"
-                          : "border-border/70 bg-card/60 hover:border-foreground/25"
+                          ? "border-primary/60 bg-primary/[0.08] shadow-sm"
+                          : "border-border/70 bg-card/70 hover:border-foreground/25"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold leading-snug text-foreground">
-                          {label}
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-snug text-foreground">
+                          <CatIcon className={`h-3.5 w-3.5 shrink-0 ${meta.color}`} />
+                          <span>{label}</span>
                         </span>
                         <Badge
                           variant={isActive ? "default" : "outline"}
@@ -392,139 +418,174 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                   }
                 />
               ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                    {catBlock.top.map((m, idx) => {
-                      const params = new Set(m.supported_parameters);
-                      const caps = [
-                        (m.input_modalities ?? []).includes("image") ? "Vision" : null,
-                        params.has("tools") ? "Tools" : null,
-                        params.has("reasoning") ? "Reasoning" : null,
-                      ].filter((c): c is string => Boolean(c));
-                      const isWinner = idx === 0;
-                      const isChartFocused = focusedChartModelId === m.id;
-                      return (
-                        <Card
-                          key={m.id}
-                          className={`flex flex-col justify-between gap-3.5 p-4 transition-colors ${
-                            isChartFocused
-                              ? "border-emerald-500 ring-1 ring-emerald-500/40"
-                              : isWinner
-                                ? "border-emerald-500/40 bg-emerald-500/[0.025]"
-                                : "hover:border-foreground/20"
-                          }`}
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 font-mono text-[11px]">
-                                <span
-                                  className={
-                                    isWinner
-                                      ? "font-semibold text-emerald-600 dark:text-emerald-400"
-                                      : "font-medium text-muted-foreground"
-                                  }
-                                >
-                                  #{idx + 1}
-                                  {isWinner ? " · Top Pick" : ""}
-                                </span>
-                                <span className="text-muted-foreground">·</span>
-                                <span className="text-muted-foreground">{m.level}</span>
-                                {m.is_free && (
-                                  <>
-                                    <span className="text-muted-foreground">·</span>
-                                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                      {currency === "INR" ? "₹0 Free" : "$0 Free"}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant={isChartFocused ? "secondary" : "ghost"}
-                                      aria-label={`Focus ${m.id} in benchmark graph`}
-                                      onClick={() =>
-                                        setFocusedChartModelId((prev) => (prev === m.id ? null : m.id))
-                                      }
-                                      className="h-6 px-1.5"
-                                    >
-                                      <BarChart3
-                                        className={`h-3.5 w-3.5 ${isChartFocused ? "text-emerald-500" : ""}`}
-                                      />
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {isChartFocused ? "Show all Top 5 in graph" : "Focus this model in graph"}
-                                  </TooltipContent>
-                                </Tooltip>
-                                <span className="font-mono text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                                  {m.master_score}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => openModelDetail(m.id)}
-                              className="block w-full truncate text-left text-sm font-semibold tracking-tight text-foreground hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                (() => {
+                  const inspectedIdx = focusedChartModelId
+                    ? catBlock.top.findIndex((m) => m.id === focusedChartModelId)
+                    : -1;
+                  const inspectedModel = inspectedIdx >= 0 ? catBlock.top[inspectedIdx] : null;
+
+                  return (
+                    <div
+                      className={
+                        inspectedModel
+                          ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
+                          : "block"
+                      }
+                    >
+                      {inspectedModel && (
+                        <div className="lg:col-span-6">
+                          <TopModelInspector
+                            model={inspectedModel}
+                            rankIndex={inspectedIdx}
+                            allTopModels={catBlock.top}
+                            currency={currency}
+                            usdInrRate={usdInrRate}
+                            inCompare={compareIds.includes(inspectedModel.id)}
+                            onToggleCompare={toggleCompare}
+                            onUseInChat={onUseInChat}
+                            onOpenFullPage={openModelDetail}
+                            onClose={() => setFocusedChartModelId(null)}
+                          />
+                        </div>
+                      )}
+
+                      <div
+                        className={
+                          inspectedModel
+                            ? "grid grid-cols-1 gap-3 lg:col-span-6"
+                            : "grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+                        }
+                      >
+                        {catBlock.top.map((m, idx) => {
+                          const params = new Set(m.supported_parameters);
+                          const caps = [
+                            (m.input_modalities ?? []).includes("image") ? "Vision" : null,
+                            params.has("tools") ? "Tools" : null,
+                            params.has("reasoning") ? "Reasoning" : null,
+                          ].filter((c): c is string => Boolean(c));
+                          const isWinner = idx === 0;
+                          const isChartFocused = focusedChartModelId === m.id;
+                          return (
+                            <Card
+                              key={m.id}
+                              onClick={() =>
+                                setFocusedChartModelId((prev) => (prev === m.id ? null : m.id))
+                              }
+                              className={`flex cursor-pointer flex-col justify-between gap-3.5 p-4 transition-all duration-200 ${
+                                isChartFocused
+                                  ? "border-primary ring-1 ring-primary/40 bg-primary/[0.04]"
+                                  : isWinner
+                                    ? "border-emerald-500/40 bg-emerald-500/[0.025] hover:border-primary/50"
+                                    : "hover:border-foreground/25"
+                              }`}
                             >
-                              {m.name}
-                            </button>
-                            <div className="truncate font-mono text-[11px] text-muted-foreground">
-                              {m.id}
-                            </div>
-                          </div>
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                                    <span
+                                      className={
+                                        isWinner
+                                          ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                                          : "font-medium text-muted-foreground"
+                                      }
+                                    >
+                                      #{idx + 1}
+                                      {isWinner ? " · Top Pick" : ""}
+                                    </span>
+                                    <span className="text-muted-foreground">·</span>
+                                    <span className="text-muted-foreground">{m.level}</span>
+                                    {m.is_free && (
+                                      <>
+                                        <span className="text-muted-foreground">·</span>
+                                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                          {currency === "INR" ? "₹0 Free" : "$0 Free"}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant={isChartFocused ? "secondary" : "ghost"}
+                                          aria-label={`Inspect ${m.id} in split panel`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setFocusedChartModelId((prev) =>
+                                              prev === m.id ? null : m.id,
+                                            );
+                                          }}
+                                          className="h-6 px-1.5"
+                                        >
+                                          <BarChart3
+                                            className={`h-3.5 w-3.5 ${isChartFocused ? "text-primary" : ""}`}
+                                          />
+                                        </Button>
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        {isChartFocused
+                                          ? "Close split inspector"
+                                          : "Open left split inspector & graph"}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                    <span className="font-mono text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                      {m.master_score}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="truncate text-sm font-semibold tracking-tight text-foreground">
+                                  {m.name}
+                                </div>
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                  {m.id}
+                                </div>
+                              </div>
 
-                          <div className="grid grid-cols-3 gap-2 border-y border-border/60 py-2.5 text-xs">
-                            <div className="min-w-0">
-                              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                                Context
+                              <div className="grid grid-cols-3 gap-2 border-y border-border/60 py-2.5 text-xs">
+                                <div className="min-w-0">
+                                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Context
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
+                                    {Math.round(m.context_length / 1000)}k
+                                  </div>
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    In / 1M
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
+                                    {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)}
+                                  </div>
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Out / 1M
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
+                                    {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
+                                  </div>
+                                </div>
                               </div>
-                              <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
-                                {Math.round(m.context_length / 1000)}k
-                              </div>
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                                In / 1M
-                              </div>
-                              <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
-                                {fmtPrice(m.prompt_usd_1m, m.prompt_inr_1m)}
-                              </div>
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                                Out / 1M
-                              </div>
-                              <div className="mt-0.5 truncate font-mono font-semibold tabular-nums">
-                                {fmtPrice(m.completion_usd_1m, m.completion_inr_1m)}
-                              </div>
-                            </div>
-                          </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {caps.length > 0 ? caps.join(" · ") : "Standard chat"}
-                            </span>
-                            {renderModelActions(m)}
-                          </div>
-                        </Card>
-                      );
-                    })}
-                  </div>
-
-                  <TopModelsChart
-                    models={catBlock.top}
-                    categoryLabel={CATEGORY_LABELS[category] ?? category}
-                    currency={currency}
-                    usdInrRate={usdInrRate}
-                    focusedModelId={focusedChartModelId}
-                    onFocusModel={setFocusedChartModelId}
-                    onInspectModel={openModelDetail}
-                  />
-                </>
+                              <div
+                                className="flex flex-wrap items-center justify-between gap-2"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <span className="truncate text-[11px] text-muted-foreground">
+                                  {caps.length > 0 ? caps.join(" · ") : "Standard chat"}
+                                </span>
+                                {renderModelActions(m)}
+                              </div>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()
               )}
             </div>
           )}

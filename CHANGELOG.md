@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- **Top Picks Category Benchmark Cards & Interactive Graph (`TopModelsChart.tsx`):** Added a 6-card Category Benchmark Strip (`Code`, `Chat`, `Image`, `Audio`, `Video`, `Free`) on `#brain/top` and an animated, zero-dependency `TopModelsChart` below the Top-5 cards with metric toggles (`Overall Score`, `4-Factor Breakdown`, `Context Window`, `Cost / 1M`) and per-model focus pills (`All Top 5` or `#1`–`#5` vs. category average).
+- **Top Picks Split Model Inspector (`TopModelInspector.tsx`):** Replaced the bottom graph on `#brain/top` with an animated left-half split inspector (`slide-in-from-left-4`) triggered by clicking any Top-5 model card, displaying full model specs, quick actions, and a toggleable **Dotted-Matrix Battery Charge Chart** + **4-Factor Morphing Radar** against the category Top-5 average (`TopModelInspector.test.tsx`).
 - **3-Tier Surface Theme System & Preset Switcher (`index.css`, `page-header.tsx`, `card.tsx`, `App.tsx`):** Separated `--sidebar`, `--background`, `--card`, and `--elevated` surface tokens, added a topbar **Theme Preset** switcher (`Obsidian Emerald`, `Midnight Slate`, `Amber Studio`) alongside Light/Dark mode, de-boxed `PageHeader` into an editorial canvas header, and added top-edge card sheen + translucent glass topbar.
 
 ### Changed
