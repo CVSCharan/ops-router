@@ -32,7 +32,7 @@ tabAutocompleteModel:
 const HERMES_SNIPPET = `export OPENAI_BASE_URL="http://127.0.0.1:4000/v1"
 export OPENAI_API_KEY="<GATEWAY_API_KEY from .env>"
 
-# Run Hermes against ORP Gateway (shares $15 cap & Loop Guard)
+# Run Hermes against ORP Gateway (shares monthly cap & Loop Guard)
 hermes --model router/coding
 # Optional: tag requests with X-Orp-Task-Id for worktree spend tracking`;
 
@@ -99,7 +99,7 @@ export function ConnectGuide() {
         <div className="space-y-1.5">
           <CardTitle>How to Connect Any Client</CardTitle>
           <CardDescription>
-            Every IDE, CLI harness, and SDK shares your local $15/mo budget cap and Loop Guard.
+            Every IDE, CLI harness, and SDK shares your local monthly budget cap and Loop Guard.
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -173,7 +173,7 @@ export function ConnectGuide() {
               1. Bearer Auth (GATEWAY_API_KEY)
             </text>
             <text x="290" y="73" className="fill-muted-foreground text-[10px] font-mono">
-              2. Budget ($10 / $15) + Loop Guard
+              2. Budget Cap + Loop Guard
             </text>
             <text x="290" y="89" className="fill-muted-foreground text-[10px] font-mono">
               3. Prompt Cache + SQLite Ledger

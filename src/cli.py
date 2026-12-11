@@ -25,7 +25,7 @@ from src import (
     update,
     worktrees,
 )
-from src.config import BASE_DIR, Settings, load_profiles
+from src.config import BASE_DIR, Settings, load_profiles, persist_env_updates
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
 
@@ -375,6 +375,48 @@ def cmd_worktree(
     return 1
 
 
+def cmd_budget(
+    soft: float | None = None,
+    cap: float | None = None,
+    repo_root: Path | None = None,
+) -> int:
+    """View or update monthly soft/hard USD budget caps in .env and SQLite."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    env_file = root / ".env"
+    settings = Settings(_env_file=env_file)
+    new_soft = round(soft if soft is not None else settings.soft_alert_usd, 2)
+    new_cap = round(cap if cap is not None else settings.monthly_cap_usd, 2)
+    if new_soft <= 0 or new_cap <= 0 or new_soft > new_cap or new_cap > 10000.0:
+        print("Error: require 0 < soft <= cap <= 10000.0")
+        return 2
+    if soft is not None or cap is not None:
+        persist_env_updates(
+            {"SOFT_ALERT_USD": f"{new_soft:.2f}", "MONTHLY_CAP_USD": f"{new_cap:.2f}"},
+            env_path=env_file,
+        )
+        res = db.update_budget_limits(
+            settings.db_path,
+            soft_alert_usd=new_soft,
+            hard_cap_usd=new_cap,
+        )
+        print(
+            f"Updated budget ({res['month']}): "
+            f"soft=${res['soft_alert_usd']:.2f} hard=${res['hard_cap_usd']:.2f} "
+            f"(spent=${res['spent_usd']:.4f})"
+        )
+        return 0
+    summary = db.get_spend_summary(
+        settings.db_path,
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
+    print(
+        f"Budget ({summary['month']}): spent=${summary['spent_usd']:.4f} "
+        f"soft=${summary['soft_alert_usd']:.2f} hard=${summary['hard_cap_usd']:.2f}"
+    )
+    return 0
+
+
 def cmd_brain(refresh: bool = False, category: str = "code", repo_root: Path | None = None) -> int:
     """Display or refresh Master Brain Top-5 model intelligence per category."""
     root = repo_root if repo_root is not None else BASE_DIR
@@ -483,6 +525,10 @@ def build_parser() -> argparse.ArgumentParser:
     brain_p.add_argument(
         "--category", default="code", help="Category (code/chat/image/audio/video/free)"
     )
+
+    budget_p = sub.add_parser("budget", help="View or adjust monthly soft/hard USD budget caps")
+    budget_p.add_argument("--soft", type=float, default=None, help="Soft alert threshold (USD)")
+    budget_p.add_argument("--cap", type=float, default=None, help="Monthly hard cap (USD)")
     return parser
 
 
@@ -513,6 +559,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_worktree(action=args.action, task=args.task, base=args.base)
     if args.command == "brain":
         return cmd_brain(refresh=args.refresh, category=args.category)
+    if args.command == "budget":
+        return cmd_budget(soft=args.soft, cap=args.cap)
     return 1
 
 

@@ -817,7 +817,7 @@ export function ChatView({
               <h2 className="text-base font-semibold tracking-tight">ORP Gateway Playground</h2>
               <p className="text-xs text-muted-foreground">
                 Test virtual routing profiles, prompt caching, and $0 free chat models under your
-                local $15/month FinOps guardrail.
+                local monthly FinOps guardrail.
               </p>
             </div>
             <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">

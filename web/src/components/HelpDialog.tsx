@@ -57,7 +57,7 @@ const HELP_SECTIONS: Record<
   },
   spend: {
     title: "FinOps Spend",
-    summary: "Monitor your $15/month cap, cross-verify OpenRouter spend, and inspect model reliability.",
+    summary: "Monitor and adjust your monthly budget cap, cross-verify OpenRouter spend, and inspect reliability.",
     items: [
       {
         name: "$ USD / ₹ INR Toggle",

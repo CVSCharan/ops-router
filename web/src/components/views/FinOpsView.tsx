@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -49,6 +50,10 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
   const [pageSize, setPageSize] = useState(25);
   const [ledger, setLedger] = useState<LedgerResponse | null>(null);
   const [insights, setInsights] = useState<FinOpsInsightsResponse | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [softInput, setSoftInput] = useState("10");
+  const [capInput, setCapInput] = useState("15");
+  const [budgetSaving, setBudgetSaving] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -161,6 +166,40 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
     }
   }
 
+  async function saveBudget() {
+    const s = Number.parseFloat(softInput);
+    const c = Number.parseFloat(capInput);
+    if (!Number.isFinite(s) || !Number.isFinite(c) || s <= 0 || c <= 0 || s > c || c > 10000) {
+      toast.error("Enter valid amounts: 0 < Soft Alert <= Hard Cap <= $10,000");
+      return;
+    }
+    setBudgetSaving(true);
+    try {
+      const res = await apiFetch<{ soft_alert_usd: number; hard_cap_usd: number; warning?: string | null }>(
+        "/api/budget",
+        apiKey,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            soft_alert_usd: s,
+            hard_cap_usd: c,
+            check_openrouter: true,
+          }),
+        },
+      );
+      toast.success(`Budget updated: $${res.soft_alert_usd.toFixed(2)} soft / $${res.hard_cap_usd.toFixed(2)} cap`);
+      if (res.warning) {
+        toast.warning(res.warning);
+      }
+      setBudgetOpen(false);
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBudgetSaving(false);
+    }
+  }
+
   const orderedDays = [...daily].reverse();
   const maxDayCost = Math.max(0.0001, ...orderedDays.map((d) => d.cost_usd || 0));
 
@@ -168,18 +207,32 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
     <div className="space-y-5">
       <PageHeader
         title="FinOps Spend"
-        badge="$15/MO CAP"
+        badge={`$${cap.toFixed(0)}/MO CAP`}
         description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
         actions={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
-                {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-                Sync OpenRouter Balance
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
-          </Tooltip>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!apiKey}
+              onClick={() => {
+                setSoftInput(soft.toFixed(2));
+                setCapInput(cap.toFixed(2));
+                setBudgetOpen(true);
+              }}
+            >
+              Adjust Budget
+            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
+                  {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
+                  Sync OpenRouter Balance
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Reconcile local SQLite spend against OpenRouter /api/v1/key</TooltipContent>
+            </Tooltip>
+          </div>
         }
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -189,7 +242,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               Month Spend
               <InfoTip
                 label="Budget cap details"
-                text="$10 Soft Alert sends a Telegram warning; $15 Hard Cap blocks new upstream calls."
+                text={`$${soft.toFixed(2)} Soft Alert sends a Telegram warning; $${cap.toFixed(2)} Hard Cap blocks new paid calls.`}
               />
             </CardTitle>
             <Coins className="h-4 w-4 text-muted-foreground" />
@@ -719,6 +772,90 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={budgetOpen} onOpenChange={setBudgetOpen}>
+        <DialogContent aria-label="Adjust monthly budget caps" className="max-w-md p-5 space-y-4">
+          <div className="space-y-1 border-b border-border pb-3">
+            <h3 className="text-sm font-semibold">Adjust Monthly Budget Caps</h3>
+            <p className="text-xs text-muted-foreground">
+              Updates .env and live gateway limits immediately without resetting this month&apos;s spend.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Quick Presets (Soft / Hard Cap)
+            </span>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "Starter", s: "3.00", c: "5.00" },
+                { label: "Solo", s: "10.00", c: "15.00" },
+                { label: "Pro", s: "24.00", c: "30.00" },
+                { label: "Team", s: "80.00", c: "100.00" },
+              ].map((p) => (
+                <Button
+                  key={p.label}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSoftInput(p.s);
+                    setCapInput(p.c);
+                  }}
+                  className="h-auto flex-col gap-0.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-medium">{p.label}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    ${Number(p.s)} / ${Number(p.c)}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Soft Alert (USD)
+              </span>
+              <Input
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={softInput}
+                onChange={(e) => setSoftInput(e.target.value)}
+                aria-label="Soft alert USD"
+                className="font-mono text-xs"
+              />
+              <p className="font-mono text-[10px] text-muted-foreground">
+                ≈ {formatCost(Number.parseFloat(softInput) || 0, "INR", rate)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Hard Cap (USD)
+              </span>
+              <Input
+                type="number"
+                step="1"
+                min="1"
+                value={capInput}
+                onChange={(e) => setCapInput(e.target.value)}
+                aria-label="Hard cap USD"
+                className="font-mono text-xs"
+              />
+              <p className="font-mono text-[10px] text-muted-foreground">
+                ≈ {formatCost(Number.parseFloat(capInput) || 0, "INR", rate)}
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="outline" size="sm" onClick={() => setBudgetOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={budgetSaving} onClick={() => void saveBudget()}>
+              {budgetSaving ? "Saving..." : "Save Budget"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

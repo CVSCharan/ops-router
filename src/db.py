@@ -162,6 +162,39 @@ def get_month_spend(
         return round(float(row["spent_usd"]), 6)
 
 
+def update_budget_limits(
+    db_path: Path,
+    *,
+    soft_alert_usd: float,
+    hard_cap_usd: float,
+    month: str | None = None,
+) -> dict[str, Any]:
+    """Update soft/hard monthly budget limits without resetting spent_usd."""
+    target_month = month or current_utc_month()
+    spent = get_month_spend(
+        db_path,
+        month=target_month,
+        soft_alert_usd=soft_alert_usd,
+        hard_cap_usd=hard_cap_usd,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE budget_state
+            SET soft_alert_usd = ?, hard_cap_usd = ?, updated_at = ?
+            WHERE month = ?
+            """,
+            (soft_alert_usd, hard_cap_usd, now_iso, target_month),
+        )
+    return {
+        "month": target_month,
+        "spent_usd": spent,
+        "soft_alert_usd": soft_alert_usd,
+        "hard_cap_usd": hard_cap_usd,
+    }
+
+
 def record_request(
     db_path: Path,
     *,

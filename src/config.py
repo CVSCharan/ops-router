@@ -90,3 +90,24 @@ def load_profiles(path: Path | None = None) -> dict[str, ProfileConfig]:
     raw = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
     profiles_raw = raw.get("profiles", {})
     return {name: ProfileConfig(**cfg) for name, cfg in profiles_raw.items()}
+
+
+def persist_env_updates(updates: dict[str, str], env_path: Path | None = None) -> None:
+    """Safely update or append key=value pairs in .env while preserving other lines."""
+    target = env_path if env_path is not None else (BASE_DIR / ".env")
+    lines = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
+    remaining = dict(updates)
+    new_lines: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in line:
+            new_lines.append(line)
+            continue
+        key = line.split("=", 1)[0].strip()
+        if key in remaining:
+            new_lines.append(f"{key}={remaining.pop(key)}")
+        else:
+            new_lines.append(line)
+    for key, val in remaining.items():
+        new_lines.append(f"{key}={val}")
+    target.write_text("\n".join(new_lines) + "\n", encoding="utf-8")

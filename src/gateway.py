@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from src import alerts, bandit, context_tools, db, master_brain, smoke_test, sync_models, worktrees
-from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
+from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles, persist_env_updates
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
 
@@ -544,6 +544,69 @@ async def api_smoke_test(request: Request) -> dict[str, Any]:
         settings,
         transport=app.state.sync_transport,
     )
+
+
+@app.get("/api/budget", dependencies=[Depends(_verify_auth)])
+def api_get_budget() -> dict[str, Any]:
+    """Return active monthly budget caps and current spend."""
+    return db.get_spend_summary(
+        settings.db_path,
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
+
+
+@app.put("/api/budget", dependencies=[Depends(_verify_auth)])
+async def api_update_budget(request: Request) -> dict[str, Any]:
+    """Adjust monthly soft/hard budget caps live without resetting spend."""
+    body = await request.json()
+    try:
+        soft = round(float(body.get("soft_alert_usd", settings.soft_alert_usd)), 2)
+        cap = round(float(body.get("hard_cap_usd", settings.monthly_cap_usd)), 2)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Budget caps must be valid numbers") from exc
+
+    if soft <= 0 or cap <= 0 or soft > cap or cap > 10000.0:
+        raise HTTPException(
+            status_code=400,
+            detail="Require 0 < soft_alert_usd <= hard_cap_usd <= 10000.0",
+        )
+
+    settings.soft_alert_usd = soft
+    settings.monthly_cap_usd = cap
+    env_target = getattr(app.state, "env_path", None)
+    if env_target is not False:
+        persist_env_updates(
+            {"SOFT_ALERT_USD": f"{soft:.2f}", "MONTHLY_CAP_USD": f"{cap:.2f}"},
+            env_path=env_target,
+        )
+    updated = db.update_budget_limits(
+        settings.db_path,
+        soft_alert_usd=soft,
+        hard_cap_usd=cap,
+    )
+    warning: str | None = None
+    if body.get("check_openrouter"):
+        try:
+            key_info = alerts.fetch_openrouter_key_info(
+                settings,
+                transport=app.state.sync_transport,
+            )
+            or_limit = key_info.get("limit")
+            if or_limit is not None and float(or_limit) < cap:
+                warning = (
+                    f"OpenRouter key limit (${float(or_limit):.2f}) is lower than "
+                    f"your gateway cap (${cap:.2f})."
+                )
+            elif or_limit is None:
+                warning = (
+                    "OpenRouter key has no upstream limit set—consider setting one on "
+                    "openrouter.ai."
+                )
+        except Exception:
+            warning = None
+
+    return {**updated, "warning": warning}
 
 
 @app.get("/api/analytics/daily", dependencies=[Depends(_verify_auth)])
