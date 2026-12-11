@@ -1,31 +1,33 @@
-# OPS — Personal "Cursor-Style" AI Coding Stack (OpenRouter + MCP)
+# OPS Router — Context Retrieval Hub
 
-> **Purpose:** Central context-retrieval hub for building a cost-effective, personal Cursor-equivalent coding setup using open-source IDE agents, MCP servers, and a local OpenRouter smart-routing gateway.
-
----
-
-## 1. What We Are Building
-
-Instead of paying \$20+/month for a locked-in AI IDE subscription—or reinventing an IDE from scratch—we are assembling an **industry-standard, cross-platform, personal Cursor-like stack** (`git clone` → `uv sync` → `uv run ops-router init` → `uv run ops-router serve`):
-
-1. **IDE + Agent Layer (VS Code):** Open-source coding agents (**Roo Code / Cline** for multi-file agentic edits & terminal execution + **Continue** for fast inline tab-autocomplete).
-2. **Tooling & Context Layer (MCP):** Model Context Protocol servers giving the agent deep repository, documentation, and web/tool context cleanly.
-3. **Local Smart-Routing Gateway (`http://localhost:4000/v1`):** An OpenAI-compatible local proxy that routes each coding phase (`autocomplete`, `fast`, `plan`, `coding`, `reasoning`, `free`, `auto`) to the most cost-effective OpenRouter model, enforces `max_tokens` & budget caps, and tracks spend.
-4. **Future-Proof Model Sync (`sync_models.py`):** Queries `GET https://openrouter.ai/api/v1/models` to discover new releases, price drops, `:free` models, and deprecations, keeping profiles current.
+> **Purpose:** Central context-retrieval index for **OPS Router** — a personal, cross-platform OpenRouter smart-routing gateway (`127.0.0.1:4000`) with an embedded local Web UI (`/`) and VS Code agent integration (`/v1`).
 
 ---
 
-## 2. Documentation Map (Context Retrieval)
+## 1. System Summary
+
+- **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage`) alongside the local Web UI (`/`, `/api/spend`, `/api/events`, `/api/profiles`).
+- **VS Code + MCP Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), and lean **MCPs** (Context7 + Git).
+- **FinOps & Safety Guardrails (`src/db.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, metadata-only) tracking 5 tables, \$15/month cap (\$10 buffer halts `reasoning`/`plan` escalations), `cached_tokens` accounting, and hash-based loop detection.
+- **Model Lifecycle (`src/sync_models.py`, `src/smoke_test.py`):** Queries `GET /api/v1/models`, filters by `supported_parameters`, diffs `catalog_snapshot.json`, and gates promotions with a 4-case smoke test.
+
+---
+
+## 2. Documentation Map
 
 | Document | Purpose |
 | :--- | :--- |
-| [README.md](./README.md) | Project overview, revised Cursor-alternative stack, and doc index. |
-| [architecture.md](./architecture.md) | Industry-standard architecture: IDE agents, MCP layer, Plan/Act model routing, prompt caching, and `sync_models.py`. |
-| [progress.md](./progress.md) | Finalized implementation phases (Phase 0–4), checklists, and decision log. |
+| [../README.md](../README.md) | Quickstart (<5 min), CLI reference, Web UI, profiles, and repo layout. |
+| [architecture.md](./architecture.md) | System diagram, role-based routing, `router/auto` rules, guardrails, and SQLite schema. |
+| [progress.md](./progress.md) | Milestone tracker (M0–M6), checklists, and decision log. |
+| [troubleshooting.md](./troubleshooting.md) | `ops-router doctor`-driven diagnostics and runtime fixes. |
+| [../ide/roo-code-setup.md](../ide/roo-code-setup.md) | VS Code (Roo Code + Continue + lean MCP) configuration guide. |
+| [../AGENTS.md](../AGENTS.md) | Agent rules, non-negotiables, and two-lane GitHub workflow. |
+| [../CHANGELOG.md](../CHANGELOG.md) | Versioned change history across milestones. |
 
 ---
 
 ## 3. Current Status
 
-- **Current Phase:** **Phase 0 — Architecture & Stack Finalization** (Revised for Personal Cursor-Style Setup)
-- **Next Step:** Confirm Phase 0 preferences in [progress.md](./progress.md) and start **Phase 1**.
+- **Implemented:** **M1a, M1b, M2a, M2b, M2c, M3, M4 (config + service), M5 (templates + updater), and M6 (Embedded Web UI)** — 38 hermetic tests passing, 3-OS CI + `gitleaks` verified.
+- **Pending:** Merging stacked PRs (#3–#7) on GitHub, enabling branch protection + Jules, and running the 1-week live spend test (M1c containers deferred).

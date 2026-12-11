@@ -10,20 +10,17 @@
 
 ```
 +-------------------------------------------------------------------+
-|  VS Code (Your Editor)                                            |
-|  - Agentic Edits & Terminal: Roo Code or Cline                    |
-|  - Inline Tab Autocomplete:  Continue (FIM / Flash models)        |
-|  - Project Rules:            .roorules / .clinerules / AGENTS.md  |
+|  Clients                                                          |
+|  - VS Code: Roo Code / Cline (edits) + Continue (autocomplete)    |
+|  - Embedded Web UI: http://127.0.0.1:4000/ (Chat + FinOps UI)     |
 +----------------+--------------------------------+-----------------+
-                 | OpenAI-compatible (/v1)        | MCP (stdio / SSE)
+                 | HTTP (/v1 & /api/*)            | MCP (stdio / SSE)
                  v                                v
 +--------------------------------+   +------------------------------+
 |  Local Smart Router Gateway    |   |  MCP Tooling Layer           |
-|  (http://localhost:4000/v1)    |   |  - Context7 (live docs)      |
-|  - Role-based routing:         |   |  - Git / GitHub MCP          |
-|    * router/autocomplete       |   |  - Filesystem / Search       |
-|    * router/plan               |   |  - Playwright / Browser      |
-|    * router/coding             |   |  - DB / Custom Ops MCPs      |
+|  (http://127.0.0.1:4000)       |   |  - Context7 (live docs)      |
+|  - /v1/* (OpenAI-compatible)   |   |  - Git MCP                   |
+|  - / & /api/* (Embedded Web UI)|   |  - Built-in workspace tools  |
 |    * router/reasoning          |   +------------------------------+
 |    * router/free               |
 |  - Prompt Caching + Guardrails |

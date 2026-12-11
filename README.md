@@ -15,11 +15,9 @@ uv run ops-router init
 uv run ops-router serve
 ```
 
-Check your local environment anytime (add `--network` to test OpenRouter reachability):
-
-```bash
-uv run ops-router doctor
-```
+- **Dedicated Web UI:** Open `http://127.0.0.1:4000/` and paste your `GATEWAY_API_KEY` from `.env`.
+- **VS Code Setup:** Point Roo Code / Continue to `http://127.0.0.1:4000/v1` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
+- **Health Check:** Run `uv run ops-router doctor` (add `--network` to test OpenRouter reachability).
 
 ---
 
@@ -27,11 +25,11 @@ uv run ops-router doctor
 
 | Command | Status | Description |
 | :--- | :--- | :--- |
-| `ops-router init` | Ready | Creates `.env` from `.env.example`, generates `GATEWAY_API_KEY`, initializes OS-appropriate data/log dirs. |
-| `ops-router serve` | Ready | Starts the local gateway strictly on loopback (`127.0.0.1` or `::1` only). |
+| `ops-router init` | Ready | Creates `.env` from `.env.example`, generates `GATEWAY_API_KEY`, initializes SQLite & data/log dirs. |
+| `ops-router serve` | Ready | Starts the local gateway & Web UI strictly on loopback (`127.0.0.1` or `::1` only). |
 | `ops-router doctor` | Ready | Checks Python `>=3.11`, `.env`, port availability, and writable dirs (`--network` for OpenRouter check). |
-| `ops-router spend` | Planned (M2) | Summarizes SQLite token, cache-hit, and cost telemetry. |
-| `ops-router sync-models` | Ready | Checks `GET /api/v1/models` for new releases, price drops, and deprecations. |
+| `ops-router spend` | Ready | Summarizes SQLite monthly spend, cached-token savings, and role/model breakdowns. |
+| `ops-router sync-models` | Ready | Checks `GET /api/v1/models` for new releases, price drops, and deprecations (`--apply` for `:free`). |
 | `ops-router smoke-test` | Ready | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
 | `ops-router service` | Ready | Installs/uninstalls native OS autostart (`install [--dry-run]`, `uninstall`). |
 | `ops-router update` | Ready | Pulls latest verified release tag (`v*`), runs `pytest`, and rolls back on failure. |
@@ -48,21 +46,46 @@ uv run ops-router doctor
 | `router/coding` | Multi-file code edits & tool calls (Roo Code Code mode) |
 | `router/reasoning` | Deep debugging & loop-escalation tier (strictly capped) |
 | `router/free` | Zero-cost sandbox (`openrouter/free`) |
-| `router/auto` | Heuristic router (M2) delegating to `fast`, `coding`, or `reasoning` |
+| `router/auto` | Zero-cost heuristic router delegating to `autocomplete`, `fast`, `plan`, or `coding` |
 
 ---
 
 ## Security & Budget Guardrails
-- **Loopback only:** Gateway binds strictly to `127.0.0.1:4000` (refuses `0.0.0.0`) and requires `GATEWAY_API_KEY` Bearer auth on `/v1/*`.
-- **Budget caps:** \$15/month OpenRouter hard cap (\$10 soft alert, \$5 buffer) + per-profile `max_tokens` ceilings.
+- **Loopback only:** Gateway binds strictly to `127.0.0.1:4000` (refuses `0.0.0.0`) and requires `GATEWAY_API_KEY` Bearer auth on `/v1/*` and `/api/*`.
+- **Budget caps:** \$15/month OpenRouter hard cap (\$10 buffer halts `reasoning`/`plan` escalations) + per-profile `max_tokens` ceilings.
 - **No secrets in git:** `.env`, `logs/`, `data/`, and `*.db` are git-ignored and guarded by `gitleaks` in pre-commit and CI.
 
 ---
 
+## Repository Structure
+
+```text
+ops-router/
+├── src/
+│   ├── gateway.py          # FastAPI proxy (/v1/*), SSE streaming, /api/*, and Web UI (/)
+│   ├── cli.py              # Cross-platform ops-router CLI
+│   ├── config.py           # Settings, platformdirs paths, profiles.yaml loader
+│   ├── db.py               # Embedded SQLite (WAL) FinOps & telemetry store
+│   ├── router.py           # Zero-cost router/auto heuristic classifier
+│   ├── loop_guard.py       # Hash-based 3-repeat loop detector
+│   ├── sync_models.py      # OpenRouter catalog diff & docs/model-updates.md generator
+│   ├── smoke_test.py       # 4-case model promotion gate
+│   ├── service.py          # Windows/macOS/Linux autostart generator
+│   ├── update.py           # Tagged-release updater with test rollback
+│   └── ui/index.html       # Self-contained local Web UI
+├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
+├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
+├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
+├── tests/                  # Hermetic pytest suite (38 tests, external sockets blocked)
+└── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
+```
+
+---
+
 ## Documentation
-- [docs/README.md](./docs/README.md) — Project overview & context index
+- [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M5) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M6) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `ops-router doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [CHANGELOG.md](./CHANGELOG.md) — Release & change history
