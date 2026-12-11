@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Renamed project, package, CLI (`orp-gateway`), `X-Orp-*` headers, `orpkey-` key prefix, OS service identifiers, Web UI titles (`ORP Gateway`), and repository references from `ops-router` to `orp-gateway`.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

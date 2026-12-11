@@ -8,7 +8,7 @@
 
 - **Gateway & Embedded Web UI (`http://127.0.0.1:4000`):** FastAPI service exposing OpenAI-compatible `/v1/models` and `/v1/chat/completions` (SSE `tool_calls` streaming + `include_usage`) alongside the local Web UI (`/`, `/api/spend`, `/api/analytics/daily`, `/api/events`, `/api/profiles`, `/api/bandit`, `/api/worktrees`).
 - **VS Code + MCP + Harness Layer (`ide/`):** Ready-to-use setup for **Roo Code / Cline** (Architect → `router/plan`, Code → `router/coding`), **Continue** (`router/autocomplete`), lean **MCPs** (Context7 + Git), and `NousResearch/hermes-agent`.
-- **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only) tracking 6 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`), \$15/month cap (\$10 buffer), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
+- **FinOps, Billing Alerts & Safety Guardrails (`src/db.py`, `src/alerts.py`, `src/loop_guard.py`):** Embedded SQLite (WAL, `PRAGMA busy_timeout=5000`, metadata-only) tracking 7 tables (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`, `profile_history`, `smoke_runs`, `alert_events`), \$15/month cap (\$10 buffer), live OpenRouter `/api/v1/key` sync, one-way Telegram alerts/daily digest, and hash-based loop detection.
 - **Parallel Worktrees & Model Lifecycle (`src/worktrees.py`, `src/sync_models.py`, `src/smoke_test.py`, `src/bandit.py`):** ParaDev-style `.worktrees/<task>` isolation with test-gated merge, OpenRouter catalog diffing (`GET /api/v1/models`), 4-case smoke-test promotion gate, and UCB1 outcome ranking.
 
 ---

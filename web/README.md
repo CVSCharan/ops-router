@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# ORP Gateway — Custom Web UI (`web/`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Custom local cockpit for **ORP Gateway**, built with **Vite + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui** primitives (`cmdk`, `lucide-react`, `react-markdown`, `sonner`).
 
-Currently, two official plugins are available:
+The production bundle compiles directly into [`../src/ui/dist/`](../src/ui/dist/) so `uv run orp-gateway serve` serves the UI on `http://127.0.0.1:4000/` with **zero Node.js required at runtime** ([`../src/ui/index.html`](../src/ui/index.html) remains as an offline fallback).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Views (`src/components/views/`)
 
-## React Compiler
+- `ChatView.tsx` — **Chat Playground** (virtual profiles, custom model ID, `$0` Free Models selector, SSE Markdown streaming)
+- `FinOpsView.tsx` — **FinOps Spend** (monthly cap gauge, 14-day Daily Spend SVG chart, OpenRouter `/api/v1/key` balance sync, Telegram alerts & digest)
+- `ProfilesView.tsx` — **Profiles & Smoke** (`config/profiles.yaml` inspection, UCB1 Bandit rankings, catalog sync, 4-case smoke-test gate)
+- `GuardIdeView.tsx` — **Guard & IDE** (`orp-gateway doctor`, VS Code Roo Code / Continue connection snippets, loop events, metadata-only request logs)
+- `WorkspacesView.tsx` — **Workspaces** (ParaDev-style `.worktrees/<task>` management, per-task FinOps spend, diff preview, `pytest`-gated merge)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development & Build
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cd web
+npm ci
+npm run dev      # Local Vite dev server (proxy/API on 127.0.0.1:4000)
+npm run lint     # Oxlint
+npm run build    # Type-checks (tsc -b) and builds into ../src/ui/dist/
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

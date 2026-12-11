@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart LR
-    VSC["VS Code (Roo Code + Continue)"] -->|"http://127.0.0.1:4000/v1"| GW["ORP Gateway Gateway"]
+    VSC["VS Code (Roo Code + Continue)"] -->|"http://127.0.0.1:4000/v1"| GW["ORP Gateway"]
     UI["Local Web UI (Browser)"] -->|"http://127.0.0.1:4000/"| GW
     HRM["Hermes Agent (Optional)"] -->|"http://127.0.0.1:4000/v1"| GW
 
@@ -68,15 +68,15 @@ uv run orp-gateway serve
 
 ## 3. Using the Embedded Web UI (`http://127.0.0.1:4000/`)
 
-Open `http://127.0.0.1:4000/` in your browser, paste your `GATEWAY_API_KEY` from `.env`, and click **Connect**.
+Open `http://127.0.0.1:4000/` in your browser, paste your `GATEWAY_API_KEY` from `.env`, and click **Connect** (supports Dark/Light theme and `Ctrl+K` / `⌘K` command palette).
 
 | Tab | What You Can Do |
 | :--- | :--- |
 | **Chat Playground** | Test any virtual profile (`router/auto`, `router/coding`, `router/plan`, etc.), click **Load Free Models** for `$0` chat-only models, or enter a custom OpenRouter model ID. |
 | **FinOps Spend** | Track monthly spend vs. your \$10 soft alert and \$15 cap, view the **14-day Daily Spend SVG chart**, click **Sync OpenRouter Balance**, or send a **Test Alert / Daily Digest** to Telegram. |
-| **Profiles & Smoke Gate** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
-| **Loop Guard & IDE Connect** | Run **Environment Doctor**, copy your VS Code Base URL/model mapping, and inspect recent loop events & metadata-only request logs. |
-| **Parallel Workspaces** | Create isolated `.worktrees/<task>` git workspaces, track per-task spend, preview **Diff**, and **Test & Merge** (`pytest` must pass before merging into `main`). |
+| **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
+| **Guard & IDE** | Run **Environment Doctor**, copy your VS Code Base URL/model mapping, and inspect recent loop events & metadata-only request logs. |
+| **Workspaces** | Create isolated `.worktrees/<task>` git workspaces, track per-task spend, preview **Diff**, and **Test & Merge** (`pytest` must pass before merging into `main`). |
 
 ---
 
