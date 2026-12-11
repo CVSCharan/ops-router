@@ -26,6 +26,9 @@
 | [../ide/hermes-agent-setup.md](../ide/hermes-agent-setup.md) | Hermes Agent external harness integration guide. |
 | [../AGENTS.md](../AGENTS.md) | Agent rules, non-negotiables, and two-lane GitHub workflow. |
 | [../CHANGELOG.md](../CHANGELOG.md) | Versioned change history across milestones. |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor workflow, CI gates, and hermetic test guidelines. |
+| [../SECURITY.md](../SECURITY.md) | Loopback-only security model and private vulnerability reporting. |
+| [../LICENSE](../LICENSE) | MIT License. |
 
 ---
 

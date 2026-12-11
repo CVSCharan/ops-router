@@ -48,3 +48,6 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - [docs/progress.md](./docs/progress.md)
 - [docs/troubleshooting.md](./docs/troubleshooting.md)
 - [CHANGELOG.md](./CHANGELOG.md)
+- [CONTRIBUTING.md](./CONTRIBUTING.md)
+- [SECURITY.md](./SECURITY.md)
+- [LICENSE](./LICENSE)
