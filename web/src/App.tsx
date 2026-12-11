@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
+  Bell,
   Brain,
+  CheckCircle2,
   GitBranch,
   KeyRound,
   Layers,
+  Loader2,
   Menu,
   MessageSquare,
   Moon,
@@ -13,6 +16,7 @@ import {
   ShieldCheck,
   Sun,
   Terminal,
+  XCircle,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -35,10 +39,10 @@ import {
   type HealthResponse,
   type ProfileEntry,
   type SpendResponse,
+  type TabId,
   type WorktreeItem,
 } from "@/lib/api";
-
-type TabId = "chat" | "spend" | "brain" | "profiles" | "ide" | "worktrees";
+import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }> = [
   { id: "chat", label: "Chat Playground", icon: MessageSquare },
@@ -46,7 +50,7 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
   { id: "brain", label: "Model Brain", icon: Brain },
   { id: "profiles", label: "Profiles & Smoke", icon: Layers },
   { id: "ide", label: "Guard & IDE", icon: ShieldCheck },
-  { id: "worktrees", label: "Workspaces", icon: GitBranch },
+  { id: "worktrees", label: "Parallel Tasks", icon: GitBranch },
 ];
 
 export default function App() {
@@ -65,6 +69,8 @@ export default function App() {
   const [rankings, setRankings] = useState<Record<string, Array<{ model: string; ucb_score: number; mean_reward: number; pulls: number }>>>({});
   const [freeModels, setFreeModels] = useState<FreeModel[]>([]);
   const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
+  const [activeChatId, setActiveChatId] = useState("web-ui-1");
+  const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -142,6 +148,8 @@ export default function App() {
   }
 
   const activeNav = NAV_ITEMS.find((n) => n.id === tab);
+  const parallel = useParallelTasks(refreshAll);
+  const unreadCount = parallel.notifications.filter((n) => !n.read).length;
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -226,6 +234,34 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {parallel.runningJobs.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setNotifOpen(true)}
+                className="h-8 gap-1.5 font-mono text-xs"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                {parallel.runningJobs.length} running
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                setNotifOpen(true);
+                parallel.markAllRead();
+              }}
+              aria-label="Notifications"
+              className="relative h-8 w-8"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {unreadCount}
+                </span>
+              )}
+            </Button>
             <div className="relative flex items-center">
               <KeyRound className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
@@ -258,6 +294,14 @@ export default function App() {
               apiKey={apiKey}
               profiles={profiles}
               freeModels={freeModels}
+              worktrees={worktrees}
+              sessionId={activeChatId}
+              onSessionIdChange={setActiveChatId}
+              chatBuffers={parallel.chatBuffers}
+              streamingSessions={parallel.streamingSessions}
+              onSetMessages={parallel.setSessionMessages}
+              onStartStream={parallel.startParallelChatStream}
+              onAbortStream={parallel.abortChatStream}
               onRefreshFree={refreshFreeModels}
               onAfterTurn={() => refreshAll()}
             />
@@ -277,10 +321,103 @@ export default function App() {
           )}
           {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
           {tab === "worktrees" && (
-            <WorkspacesView apiKey={apiKey} worktrees={worktrees} onRefresh={() => refreshAll()} />
+            <WorkspacesView
+              apiKey={apiKey}
+              worktrees={worktrees}
+              onRefresh={() => refreshAll()}
+              onRunTrackedJob={parallel.runTrackedJob}
+            />
           )}
         </main>
       </div>
+
+      <Dialog open={notifOpen} onOpenChange={setNotifOpen}>
+        <DialogContent aria-label="Parallel tasks and notifications" className="max-w-lg p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div>
+              <h2 className="text-sm font-semibold">Parallel Tasks &amp; Notifications</h2>
+              <p className="text-[11px] text-muted-foreground">
+                Live background chats, checks, and completion alerts.
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <Button variant="ghost" size="sm" onClick={parallel.markAllRead}>
+                Mark read
+              </Button>
+              <Button variant="ghost" size="sm" onClick={parallel.clearNotifications}>
+                Clear
+              </Button>
+            </div>
+          </div>
+
+          {parallel.runningJobs.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-muted-foreground">Running Now</div>
+              {parallel.runningJobs.map((j) => (
+                <div
+                  key={j.id}
+                  className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-2.5 py-2 text-xs"
+                >
+                  <span className="inline-flex items-center gap-2 font-mono">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                    {j.label}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (j.sessionId) setActiveChatId(j.sessionId);
+                      setTab(j.targetTab);
+                      setNotifOpen(false);
+                    }}
+                  >
+                    View
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {parallel.notifications.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No notifications yet. Parallel chats and checks will notify you here on completion.
+              </p>
+            ) : (
+              parallel.notifications.map((n) => (
+                <div
+                  key={n.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs"
+                >
+                  <div className="flex items-start gap-2">
+                    {n.status === "success" ? (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    ) : (
+                      <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                    )}
+                    <div>
+                      <div className="font-medium">{n.title}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground">{n.detail}</div>
+                      <div className="text-[10px] text-muted-foreground">{n.timestamp}</div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (n.sessionId) setActiveChatId(n.sessionId);
+                      setTab(n.targetTab);
+                      setNotifOpen(false);
+                    }}
+                  >
+                    Open
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
         <DialogContent aria-label="Command palette">

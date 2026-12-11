@@ -77,7 +77,7 @@ Open `http://127.0.0.1:4000/` in your browser, paste your `GATEWAY_API_KEY` from
 | **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and run **Urgent Refresh** for weighted **Top-5** picks. |
 | **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
 | **Guard & IDE** | Run **Environment Doctor**, copy your VS Code Base URL/model mapping, and inspect recent loop events & metadata-only request logs. |
-| **Workspaces** | Create isolated `.worktrees/<task>` git workspaces, track per-task spend, preview **Diff**, and **Test & Merge** (`pytest` must pass before merging into `main`). |
+| **Parallel Tasks** | Create isolated `.worktrees/<task>` git branches, bind chats via `X-Orp-Task-Id`, run parallel chats & `pytest`-gated merges, and receive in-app completion notifications. |
 
 ---
 

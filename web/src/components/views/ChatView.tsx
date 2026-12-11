@@ -32,25 +32,34 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   apiFetch,
-  authHeaders,
   downloadWithAuth,
+  type ChatMsg,
   type ChatSessionDetail,
   type ChatSessionSummary,
   type FreeModel,
   type ProfileEntry,
+  type WorktreeItem,
 } from "@/lib/api";
-
-interface ChatMsg {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  meta?: string;
-}
 
 interface ChatViewProps {
   apiKey: string;
   profiles: Record<string, ProfileEntry>;
   freeModels: FreeModel[];
+  worktrees: WorktreeItem[];
+  sessionId: string;
+  onSessionIdChange: (id: string) => void;
+  chatBuffers: Record<string, ChatMsg[]>;
+  streamingSessions: Record<string, boolean>;
+  onSetMessages: (sessionId: string, msgs: ChatMsg[]) => void;
+  onStartStream: (opts: {
+    sessionId: string;
+    model: string;
+    taskId?: string;
+    prompt: string;
+    apiKey: string;
+    onDone?: () => Promise<void>;
+  }) => Promise<void>;
+  onAbortStream: (sessionId: string) => void;
   onRefreshFree: () => Promise<void>;
   onAfterTurn: () => Promise<void>;
 }
@@ -82,23 +91,30 @@ export function ChatView({
   apiKey,
   profiles,
   freeModels,
+  worktrees,
+  sessionId,
+  onSessionIdChange,
+  chatBuffers,
+  streamingSessions,
+  onSetMessages,
+  onStartStream,
+  onAbortStream,
   onRefreshFree,
   onAfterTurn,
 }: ChatViewProps) {
   const [model, setModel] = useState("router/auto");
   const [customModel, setCustomModel] = useState("");
-  const [sessionId, setSessionId] = useState("web-ui-1");
+  const [taskId, setTaskId] = useState("none");
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<ChatMsg[]>([]);
-  const [streaming, setStreaming] = useState(false);
   const [loadingFree, setLoadingFree] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSessionSummary[]>([]);
   const [maxSessions, setMaxSessions] = useState(25);
-  const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeModel = customModel.trim() || model;
+  const messages = chatBuffers[sessionId] ?? [];
+  const streaming = Boolean(streamingSessions[sessionId]);
 
   const loadChats = useCallback(async () => {
     if (!apiKey) return;
@@ -119,13 +135,14 @@ export function ChatView({
   }, [loadChats]);
 
   async function selectChat(id: string) {
-    if (!apiKey || streaming) return;
+    onSessionIdChange(id);
+    if (!apiKey || streamingSessions[id] || chatBuffers[id]?.length) return;
     try {
       const detail = await apiFetch<ChatSessionDetail>(`/api/chats/${encodeURIComponent(id)}`, apiKey);
-      setSessionId(detail.id);
       setModel(detail.model || "router/auto");
       setCustomModel("");
-      setMessages(
+      onSetMessages(
+        id,
         (detail.messages || []).map((m) => ({
           id: String(m.id),
           role: m.role,
@@ -135,24 +152,6 @@ export function ChatView({
       );
     } catch (err) {
       toast.error((err as Error).message);
-    }
-  }
-
-  async function persistTurn(
-    targetSession: string,
-    role: "user" | "assistant",
-    content: string,
-    chosenModel: string,
-    meta?: string,
-  ) {
-    if (!apiKey || !content) return;
-    try {
-      await apiFetch(`/api/chats/${encodeURIComponent(targetSession)}/messages`, apiKey, {
-        method: "POST",
-        body: JSON.stringify({ role, content, meta, model: chosenModel }),
-      });
-    } catch {
-      // non-fatal persistence failure
     }
   }
 
@@ -168,98 +167,18 @@ export function ChatView({
     if (overrideModel) setModel(overrideModel);
     if (!overridePrompt) setPrompt("");
 
-    const userMsg: ChatMsg = { id: crypto.randomUUID(), role: "user", content: text };
-    const assistantId = crypto.randomUUID();
-    const historyPayload = [...messages, userMsg].map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-
-    setMessages((prev) => [...prev, userMsg, { id: assistantId, role: "assistant", content: "" }]);
-    setStreaming(true);
-
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
     const activeSession = sessionId.trim() || "web-ui-1";
-    void persistTurn(activeSession, "user", text, chosenModel);
-
-    try {
-      const resp = await fetch("/v1/chat/completions", {
-        method: "POST",
-        headers: { ...authHeaders(apiKey), "X-Orp-Session-Id": activeSession },
-        body: JSON.stringify({ model: chosenModel, messages: historyPayload, stream: true }),
-        signal: ctrl.signal,
-      });
-
-      if (!resp.ok || !resp.body) {
-        const errText = await resp.text();
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId ? { ...m, content: `Error ${resp.status}: ${errText}` } : m,
-          ),
-        );
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      let acc = "";
-      let meta = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (payload === "[DONE]") continue;
-          try {
-            const chunk = JSON.parse(payload);
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (delta) {
-              acc += delta;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)),
-              );
-            }
-            if (chunk.usage) {
-              const u = chunk.usage;
-              meta = `${chunk.model || chosenModel} · ${u.prompt_tokens || 0} in / ${u.completion_tokens || 0} out · $${Number(u.cost || 0).toFixed(5)}`;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, meta } : m)),
-              );
-            }
-          } catch {
-            // ignore partial SSE JSON
-          }
-        }
-        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-      }
-      if (!acc) {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, content: "(empty response)" } : m)),
-        );
-      } else {
-        await persistTurn(activeSession, "assistant", acc, chosenModel, meta || undefined);
-      }
-    } catch (err) {
-      if ((err as Error).name === "AbortError") {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, meta: "Stopped by user" } : m)),
-        );
-      } else {
-        toast.error(`Stream error: ${(err as Error).message}`);
-      }
-    } finally {
-      abortRef.current = null;
-      setStreaming(false);
-      await loadChats();
-      await onAfterTurn();
-    }
+    await onStartStream({
+      sessionId: activeSession,
+      model: chosenModel,
+      taskId: taskId !== "none" ? taskId : undefined,
+      prompt: text,
+      apiKey,
+      onDone: async () => {
+        await loadChats();
+        await onAfterTurn();
+      },
+    });
   }
 
   async function handleRefreshFree() {
@@ -294,9 +213,8 @@ export function ChatView({
           size="sm"
           className="mb-2 w-full justify-start gap-1.5 text-xs"
           onClick={() => {
-            setSessionId(`chat-${crypto.randomUUID().slice(0, 8)}`);
-            setMessages([]);
-            toast.info("Started new chat session");
+            onSessionIdChange(`chat-${crypto.randomUUID().slice(0, 8)}`);
+            toast.info("Started new parallel chat session");
           }}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -321,7 +239,11 @@ export function ChatView({
                   onClick={() => void selectChat(c.id)}
                   className="h-7 flex-1 justify-start gap-1.5 overflow-hidden px-1.5 text-left text-xs font-normal"
                 >
-                  <MessageSquare className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  {streamingSessions[c.id] ? (
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-amber-500" />
+                  ) : (
+                    <MessageSquare className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  )}
                   <span className="truncate">{c.title}</span>
                 </Button>
                 <Button
@@ -354,7 +276,7 @@ export function ChatView({
                       await apiFetch(`/api/chats/${encodeURIComponent(c.id)}`, apiKey, {
                         method: "DELETE",
                       });
-                      if (sessionId === c.id) setMessages([]);
+                      if (sessionId === c.id) onSetMessages(c.id, []);
                       await loadChats();
                       toast.success("Deleted chat");
                     } catch (err) {
@@ -423,18 +345,31 @@ export function ChatView({
 
         <Input
           value={sessionId}
-          onChange={(e) => setSessionId(e.target.value)}
+          onChange={(e) => onSessionIdChange(e.target.value)}
           placeholder="Session ID"
-          className="h-9 w-32 font-mono text-xs"
+          className="h-9 w-28 font-mono text-xs"
         />
+
+        <Select value={taskId} onValueChange={setTaskId}>
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder="Bind Task" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No Task Bind</SelectItem>
+            {worktrees.map((w) => (
+              <SelectItem key={w.task} value={w.task}>
+                Task: {w.task}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <Button
           variant="secondary"
           size="sm"
           onClick={() => {
-            setSessionId(`chat-${crypto.randomUUID().slice(0, 8)}`);
-            setMessages([]);
-            toast.info("Started new chat session");
+            onSessionIdChange(`chat-${crypto.randomUUID().slice(0, 8)}`);
+            toast.info("Started new parallel chat session");
           }}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -552,7 +487,7 @@ export function ChatView({
             className="min-h-13 resize-none text-sm"
           />
           {streaming ? (
-            <Button variant="destructive" onClick={() => abortRef.current?.abort()}>
+            <Button variant="destructive" onClick={() => onAbortStream(sessionId)}>
               <Square className="h-4 w-4" />
               Stop
             </Button>

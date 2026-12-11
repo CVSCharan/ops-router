@@ -1,20 +1,31 @@
 import { useState } from "react";
-import { Eye, GitBranch, GitMerge, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Eye, GitBranch, GitMerge, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { apiFetch, type WorktreeItem } from "@/lib/api";
+import { apiFetch, type TabId, type WorktreeItem } from "@/lib/api";
 
 interface WorkspacesViewProps {
   apiKey: string;
   worktrees: WorktreeItem[];
   onRefresh: () => Promise<void>;
+  onRunTrackedJob?: <T>(opts: {
+    label: string;
+    kind: "check" | "sync";
+    targetTab: TabId;
+    fn: () => Promise<{ ok: boolean; detail: string; data?: T }>;
+  }) => Promise<T | undefined>;
 }
 
-export function WorkspacesView({ apiKey, worktrees, onRefresh }: WorkspacesViewProps) {
+export function WorkspacesView({
+  apiKey,
+  worktrees,
+  onRefresh,
+  onRunTrackedJob,
+}: WorkspacesViewProps) {
   const [task, setTask] = useState("");
   const [base, setBase] = useState("main");
   const [diffTitle, setDiffTitle] = useState("Diff Preview");
@@ -59,14 +70,27 @@ export function WorkspacesView({ apiKey, worktrees, onRefresh }: WorkspacesViewP
   async function mergeWorktree(slug: string) {
     setBusy(true);
     try {
-      const res = await apiFetch<{ ok: boolean; detail: string }>(
-        `/api/worktrees/${encodeURIComponent(slug)}/merge`,
-        apiKey,
-        { method: "POST" },
-      );
-      if (res.ok) toast.success(res.detail);
-      else toast.error(res.detail);
-      await onRefresh();
+      const exec = async () => {
+        const res = await apiFetch<{ ok: boolean; detail: string }>(
+          `/api/worktrees/${encodeURIComponent(slug)}/merge`,
+          apiKey,
+          { method: "POST" },
+        );
+        return { ok: res.ok, detail: res.detail, data: res };
+      };
+      if (onRunTrackedJob) {
+        await onRunTrackedJob({
+          label: `Worktree Test & Merge (${slug})`,
+          kind: "check",
+          targetTab: "worktrees",
+          fn: exec,
+        });
+      } else {
+        const res = await exec();
+        if (res.ok) toast.success(res.detail);
+        else toast.error(res.detail);
+        await onRefresh();
+      }
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -96,9 +120,9 @@ export function WorkspacesView({ apiKey, worktrees, onRefresh }: WorkspacesViewP
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Create Parallel Workspace (Git Worktree)</CardTitle>
+          <CardTitle>Create Parallel Task (ParaDev Git Worktree)</CardTitle>
           <CardDescription>
-            Isolate concurrent agent edits in .worktrees/&lt;task&gt; with per-task FinOps spend tracking.
+            Isolate concurrent AI coding tasks on agent/&lt;task&gt; branches. Bind a Chat or VS Code session via X-Orp-Task-Id to track per-task spend and run pytest before merging.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
@@ -166,7 +190,7 @@ export function WorkspacesView({ apiKey, worktrees, onRefresh }: WorkspacesViewP
                           Diff
                         </Button>
                         <Button size="sm" disabled={busy} onClick={() => mergeWorktree(w.task)}>
-                          <GitMerge className="h-3 w-3" />
+                          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <GitMerge className="h-3 w-3" />}
                           Test & Merge
                         </Button>
                         <Button

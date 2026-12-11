@@ -11,7 +11,7 @@ The production bundle compiles directly into [`../src/ui/dist/`](../src/ui/dist/
 - `CatalogBrainView.tsx` — **Model Brain** (categorized OpenRouter catalog: `code`, `chat`, `image`, `audio`, `video`, `free`, USD/INR per-1M pricing, Top-5 weighted Master Brain picks, Urgent Refresh)
 - `ProfilesView.tsx` — **Profiles & Smoke** (`config/profiles.yaml` inspection, UCB1 Bandit rankings, catalog sync, 4-case smoke-test gate)
 - `GuardIdeView.tsx` — **Guard & IDE** (`orp-gateway doctor`, VS Code Roo Code / Continue connection snippets, loop events, metadata-only request logs)
-- `WorkspacesView.tsx` — **Workspaces** (ParaDev-style `.worktrees/<task>` management, per-task FinOps spend, diff preview, `pytest`-gated merge)
+- `WorkspacesView.tsx` — **Parallel Tasks** (ParaDev-style `.worktrees/<task>` management, `X-Orp-Task-Id` chat/IDE binding, per-task FinOps spend, diff preview, `pytest`-gated merge with in-app completion notifications)
 
 ## Development & Build
 

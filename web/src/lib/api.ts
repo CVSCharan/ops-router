@@ -154,6 +154,35 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   }>;
 }
 
+export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide" | "worktrees";
+
+export interface ChatMsg {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  meta?: string;
+}
+
+export interface RunningJob {
+  id: string;
+  label: string;
+  kind: "chat" | "check" | "sync";
+  targetTab: TabId;
+  sessionId?: string;
+  startedAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  detail: string;
+  status: "success" | "error";
+  targetTab: TabId;
+  sessionId?: string;
+  timestamp: string;
+  read: boolean;
+}
+
 export type CurrencyCode = "USD" | "INR";
 
 export interface MasterBrainModel {
