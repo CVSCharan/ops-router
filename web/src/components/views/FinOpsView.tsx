@@ -299,7 +299,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               <TableHeader>
                 <TableRow>
                   <TableHead>Role</TableHead>
-                  <TableHead>Reqs</TableHead>
+                  <TableHead>Requests</TableHead>
                   <TableHead>Cost ({currency})</TableHead>
                   <TableHead>Cached</TableHead>
                 </TableRow>
@@ -327,7 +327,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               <TableHeader>
                 <TableRow>
                   <TableHead>Model</TableHead>
-                  <TableHead>Reqs</TableHead>
+                  <TableHead>Requests</TableHead>
                   <TableHead>Cost ({currency})</TableHead>
                   <TableHead>Cached</TableHead>
                 </TableRow>
@@ -549,12 +549,13 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
           <CardHeader>
             <CardTitle>Model Reliability &amp; Latency (30d)</CardTitle>
             <CardDescription>
-              Burn: {formatCost(insights?.burn_rate.avg_daily_usd ?? 0, currency, rate)}/d · Proj 30d:{" "}
+              Daily Burn: {formatCost(insights?.burn_rate.avg_daily_usd ?? 0, currency, rate)}/d · 30d Est.:{" "}
               {formatCost(insights?.burn_rate.projected_month_usd ?? 0, currency, rate)} ·{" "}
               {insights?.burn_rate.days_to_cap != null
                 ? `${insights.burn_rate.days_to_cap}d to cap`
-                : "No burn"}{" "}
-              · {insights?.burn_rate.high_context_count ?? 0} &gt;32k ctx
+                : "—"}
+              {" · "}
+              {insights?.burn_rate.high_context_count ?? 0} &gt;32k ctx
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -562,10 +563,10 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               <TableHeader>
                 <TableRow>
                   <TableHead>Model</TableHead>
-                  <TableHead>Reqs</TableHead>
+                  <TableHead>Requests</TableHead>
                   <TableHead>Avg / p95</TableHead>
-                  <TableHead>Err %</TableHead>
-                  <TableHead>Fallback %</TableHead>
+                  <TableHead>Errors</TableHead>
+                  <TableHead>Fallback</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -603,7 +604,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               <TableHeader>
                 <TableRow>
                   <TableHead>Client / Mode</TableHead>
-                  <TableHead>Reqs</TableHead>
+                  <TableHead>Requests</TableHead>
                   <TableHead>Cost ({currency})</TableHead>
                 </TableRow>
               </TableHeader>
@@ -622,7 +623,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
                 <TableHeader>
                   <TableRow>
                     <TableHead>Top Session</TableHead>
-                    <TableHead>Reqs</TableHead>
+                    <TableHead>Requests</TableHead>
                     <TableHead>Cost ({currency})</TableHead>
                   </TableRow>
                 </TableHeader>

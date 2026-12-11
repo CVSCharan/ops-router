@@ -178,7 +178,7 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
                 <TableHead>Timestamp</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Model</TableHead>
-                <TableHead>Prompt / Comp / Cached</TableHead>
+                <TableHead>Input / Output / Cached</TableHead>
                 <TableHead>Cost</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>

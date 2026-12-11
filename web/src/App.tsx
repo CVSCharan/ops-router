@@ -5,7 +5,6 @@ import {
   Bell,
   Brain,
   CheckCircle2,
-  GitBranch,
   HelpCircle,
   KeyRound,
   Layers,
@@ -30,7 +29,6 @@ import { ChatView } from "@/components/views/ChatView";
 import { FinOpsView } from "@/components/views/FinOpsView";
 import { GuardIdeView } from "@/components/views/GuardIdeView";
 import { ProfilesView } from "@/components/views/ProfilesView";
-import { WorkspacesView } from "@/components/views/WorkspacesView";
 import {
   apiFetch,
   getStoredKey,
@@ -53,7 +51,6 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
   { id: "brain", label: "Model Brain", icon: Brain },
   { id: "profiles", label: "Profiles & Smoke", icon: Layers },
   { id: "ide", label: "Guard & IDE", icon: ShieldCheck },
-  { id: "worktrees", label: "Parallel Tasks", icon: GitBranch },
 ];
 
 export default function App() {
@@ -361,7 +358,7 @@ export default function App() {
                 title="Change GATEWAY_API_KEY"
               >
                 <KeyRound className="h-3.5 w-3.5 text-emerald-500" />
-                <span className="hidden sm:inline">Key Set</span>
+                <span className="hidden sm:inline">API Key Set</span>
               </Button>
             )}
             {connected && (
@@ -427,6 +424,7 @@ export default function App() {
               onAbortStream={parallel.abortChatStream}
               onRefreshFree={refreshFreeModels}
               onAfterTurn={() => refreshAll()}
+              onRunTrackedJob={parallel.runTrackedJob}
             />
           )}
           {tab !== "chat" && (
@@ -459,14 +457,6 @@ export default function App() {
                 />
               )}
               {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
-              {tab === "worktrees" && (
-                <WorkspacesView
-                  apiKey={apiKey}
-                  worktrees={worktrees}
-                  onRefresh={() => refreshAll()}
-                  onRunTrackedJob={parallel.runTrackedJob}
-                />
-              )}
             </div>
           )}
         </main>
@@ -501,11 +491,11 @@ export default function App() {
             <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
               <div className="font-semibold">3. Tabs &amp; Buttons</div>
               <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
-                <li><strong>FinOps Spend:</strong> Toggle <code className="font-mono">$ USD</code> / <code className="font-mono">₹ INR</code>, export CSV/JSON ledger, prune &gt;60d rows, or sync live OpenRouter balance.</li>
-                <li><strong>Model Brain:</strong> Click <strong>Urgent Refresh</strong> to rank all live OpenRouter models by category with USD/INR pricing.</li>
+                <li><strong>Chat Playground:</strong> Run parallel chats, attach <code className="font-mono">@File</code> / <code className="font-mono">@Git Diff</code> / <code className="font-mono">@GitHub</code> context, and manage isolated <code className="font-mono">Worktrees</code>.</li>
+                <li><strong>FinOps Spend:</strong> Toggle <code className="font-mono">$ USD</code> / <code className="font-mono">₹ INR</code>, inspect burn-rate &amp; latency reliability, export CSV/JSON ledger, or sync OpenRouter balance.</li>
+                <li><strong>Model Brain:</strong> Click <strong>Refresh Catalog</strong> to rank live OpenRouter models by category with USD/INR pricing.</li>
                 <li><strong>Profiles &amp; Smoke:</strong> Inspect <code className="font-mono">profiles.yaml</code>, UCB1 rankings, and run 4-case smoke tests.</li>
                 <li><strong>Guard &amp; IDE:</strong> Run <strong>Doctor</strong> and copy Roo Code / Continue / Hermes setup snippets.</li>
-                <li><strong>Parallel Tasks:</strong> Create isolated <code className="font-mono">.worktrees/&lt;task&gt;</code> branches, bind chats via <strong>Bind Task</strong>, and run <code className="font-mono">pytest</code>-gated merges.</li>
               </ul>
             </div>
           </div>

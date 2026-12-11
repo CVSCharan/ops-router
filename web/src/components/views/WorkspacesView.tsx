@@ -82,7 +82,7 @@ export function WorkspacesView({
         await onRunTrackedJob({
           label: `Worktree Test & Merge (${slug})`,
           kind: "check",
-          targetTab: "worktrees",
+          targetTab: "chat",
           fn: exec,
         });
       } else {
@@ -120,9 +120,9 @@ export function WorkspacesView({
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Create Parallel Task (ParaDev Git Worktree)</CardTitle>
+          <CardTitle>Create Isolated Git Worktree</CardTitle>
           <CardDescription>
-            Isolate concurrent AI coding tasks on agent/&lt;task&gt; branches. Bind a Chat or VS Code session via X-Orp-Task-Id to track per-task spend and run pytest before merging.
+            Isolate parallel coding tasks on agent/&lt;task&gt; branches. Select a worktree in Chat Playground to bind spend and run pytest before merging.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
@@ -147,7 +147,7 @@ export function WorkspacesView({
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Active Task Worktrees</CardTitle>
+          <CardTitle>Active Worktrees</CardTitle>
           <Button variant="outline" size="sm" onClick={onRefresh}>
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -168,7 +168,7 @@ export function WorkspacesView({
               {worktrees.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
-                    No active parallel worktrees. Create one above to isolate a task.
+                    No active worktrees yet. Create one above to isolate a coding task.
                   </TableCell>
                 </TableRow>
               ) : (

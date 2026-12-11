@@ -154,7 +154,7 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   }>;
 }
 
-export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide" | "worktrees";
+export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide";
 
 export interface ChatMsg {
   id: string;

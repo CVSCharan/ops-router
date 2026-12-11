@@ -11,7 +11,7 @@ The production bundle compiles directly into [`../src/ui/dist/`](../src/ui/dist/
 - `CatalogBrainView.tsx` — **Model Brain** (categorized OpenRouter catalog: `code`, `chat`, `image`, `audio`, `video`, `free`, USD/INR per-1M pricing, Top-5 weighted Master Brain picks, **Use in Chat**, Urgent Refresh)
 - `ProfilesView.tsx` — **Profiles & Smoke** (`config/profiles.yaml` inspection, UCB1 Bandit rankings, catalog sync, 4-case smoke-test gate)
 - `GuardIdeView.tsx` — **Guard & IDE** (`orp-gateway doctor`, VS Code Roo Code / Continue connection snippets, loop events, metadata-only request logs)
-- `WorkspacesView.tsx` — **Parallel Tasks** (ParaDev-style `.worktrees/<task>` management, `X-Orp-Task-Id` chat/IDE binding, per-task FinOps spend, diff preview, `pytest`-gated merge with in-app completion notifications)
+- `WorkspacesView.tsx` — **Git Worktrees Dialog** (embedded inside **Chat Playground** for `.worktrees/<task>` isolation, `X-Orp-Task-Id` binding, diff preview, and `pytest`-gated merge)
 - `OrpLogo.tsx` & `public/favicon.svg` — Custom **ORP Gateway** routing-prism SVG brand mark and favicon
 - `lib/useParallelTasks.ts` — App-level concurrent SSE chat stream manager and In-App Notification Center state
 

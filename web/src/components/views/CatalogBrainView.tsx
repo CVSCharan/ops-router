@@ -134,7 +134,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
             />
             <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
               <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-              Urgent Refresh
+              {busy ? "Refreshing..." : "Refresh Catalog"}
             </Button>
           </div>
         </CardHeader>
@@ -165,8 +165,8 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                   <TableHead>Model</TableHead>
                   <TableHead>Level</TableHead>
                   <TableHead>Context</TableHead>
-                  <TableHead>In / Out per 1M ({currency})</TableHead>
-                  <TableHead>Master Score</TableHead>
+                  <TableHead>Input / Output (per 1M · {currency})</TableHead>
+                  <TableHead>Score</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>

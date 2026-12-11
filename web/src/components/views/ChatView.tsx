@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileCode2,
+  GitBranch,
   GitCompare,
   GitPullRequest,
   Loader2,
@@ -37,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { WorkspacesView } from "@/components/views/WorkspacesView";
 import {
   apiFetch,
   downloadWithAuth,
@@ -46,6 +48,7 @@ import {
   type FreeModel,
   type MasterBrainResponse,
   type ProfileEntry,
+  type TabId,
   type WorktreeItem,
 } from "@/lib/api";
 
@@ -73,6 +76,12 @@ interface ChatViewProps {
   onAbortStream: (sessionId: string) => void;
   onRefreshFree: () => Promise<void>;
   onAfterTurn: () => Promise<void>;
+  onRunTrackedJob?: <T>(opts: {
+    label: string;
+    kind: "check" | "sync";
+    targetTab: TabId;
+    fn: () => Promise<{ ok: boolean; detail: string; data?: T }>;
+  }) => Promise<T | undefined>;
 }
 
 const STARTERS = [
@@ -125,6 +134,7 @@ export function ChatView({
   onAbortStream,
   onRefreshFree,
   onAfterTurn,
+  onRunTrackedJob,
 }: ChatViewProps) {
   const [localModel, setLocalModel] = useState("router/auto");
   const model = selectedModel ?? localModel;
@@ -143,6 +153,7 @@ export function ChatView({
     Array<{ id: string; kind: string; label: string; content: string }>
   >([]);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
+  const [wtOpen, setWtOpen] = useState(false);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
@@ -515,14 +526,14 @@ export function ChatView({
 
         <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
           {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          {loadingFree ? "Syncing..." : "Sync All Models"}
+          {loadingFree ? "Syncing..." : "Sync Models"}
         </Button>
 
         <Input
           value={customModel}
           onChange={(e) => setCustomModel(e.target.value)}
-          placeholder="Optional override (e.g. anthropic/claude-sonnet-4)"
-          className="h-9 flex-1 min-w-50 text-xs"
+          placeholder="Custom model ID (optional)"
+          className="h-9 flex-1 min-w-44 text-xs"
         />
 
         <Input
@@ -533,18 +544,28 @@ export function ChatView({
         />
 
         <Select value={taskId} onValueChange={setTaskId}>
-          <SelectTrigger className="w-full sm:w-36">
-            <SelectValue placeholder="Bind Task" />
+          <SelectTrigger className="w-full sm:w-40">
+            <SelectValue placeholder="Worktree" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">No Task Bind</SelectItem>
+            <SelectItem value="none">Main Repo</SelectItem>
             {worktrees.map((w) => (
               <SelectItem key={w.task} value={w.task}>
-                Task: {w.task}
+                Worktree: {w.task}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setWtOpen(true)}
+          title="Manage isolated git worktrees"
+        >
+          <GitBranch className="h-3.5 w-3.5" />
+          Worktrees
+        </Button>
 
         <Button
           variant="secondary"
@@ -803,6 +824,31 @@ export function ChatView({
               ))
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={wtOpen} onOpenChange={setWtOpen}>
+        <DialogContent
+          aria-label="Manage Git Worktrees"
+          className="max-w-4xl max-h-[85vh] overflow-y-auto p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <div>
+              <h3 className="text-sm font-semibold">Parallel Git Worktrees</h3>
+              <p className="text-[11px] text-muted-foreground">
+                Isolate parallel coding tasks in .worktrees/&lt;task&gt; and run pytest before merging.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setWtOpen(false)}>
+              Close
+            </Button>
+          </div>
+          <WorkspacesView
+            apiKey={apiKey}
+            worktrees={worktrees}
+            onRefresh={onAfterTurn}
+            onRunTrackedJob={onRunTrackedJob}
+          />
         </DialogContent>
       </Dialog>
     </div>
