@@ -58,6 +58,7 @@ uv run orp-gateway serve
 | `orp-gateway doctor` | Checks Python `>=3.11`, `.env`, port `4000`, and writable dirs (`--network` tests OpenRouter). |
 | `orp-gateway spend` | Summarizes SQLite monthly spend, cached-token savings, and role/model breakdowns (`--live` syncs OpenRouter). |
 | `orp-gateway budget` | Views or adjusts monthly soft/hard USD budget caps (`--soft`, `--cap`) in `.env` and SQLite. |
+| `orp-gateway mcp` | Runs the stdio MCP server exposing budget, Master Brain Top-5, and `.worktrees/` tools. |
 | `orp-gateway brain` | Runs Master Brain categorized catalog & Top-5 rankings (`--refresh`, `--category`). |
 | `orp-gateway sync-models` | Checks `GET /api/v1/models` for new releases, price drops, and deprecations (`--apply` for `:free`). |
 | `orp-gateway smoke-test` | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
@@ -108,6 +109,7 @@ orp-gateway/
 │   ├── loop_guard.py       # Hash-based 3-repeat loop detector
 │   ├── master_brain.py     # Categorized catalog, USD/INR pricing & Top-5 Master Brain ranker
 │   ├── harness_opt.py      # KV-cache prefix stabilizer, stale tool compactor & failure cooldown
+│   ├── mcp_server.py       # Zero-dependency stdio MCP server (budget, Master Brain, worktrees)
 │   ├── sync_models.py      # OpenRouter catalog diff & docs/model-updates.md generator
 │   ├── smoke_test.py       # 4-case model promotion gate
 │   ├── service.py          # Windows/macOS/Linux autostart generator
@@ -119,7 +121,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (80 tests, external sockets blocked) + web Vitest suite
+├── tests/                  # Hermetic pytest suite (84 tests, external sockets blocked) + web Vitest suite
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```

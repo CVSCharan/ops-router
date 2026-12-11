@@ -40,7 +40,10 @@ const CLAUDE_CODE_SNIPPET = `export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
 export ANTHROPIC_AUTH_TOKEN="<GATEWAY_API_KEY from .env>"
 
 # Run Claude Code through ORP Gateway (Budget Cap + Loop Guard + Secret Redaction)
-claude --model router/coding`;
+claude --model router/coding
+
+# Optional: Expose budget, Master Brain & worktrees to Claude Code / Antigravity / Cursor via MCP:
+# command: uv  args: ["run", "orp-gateway", "mcp"]`;
 
 const SDK_SNIPPET = `# cURL quick test
 curl http://127.0.0.1:4000/v1/chat/completions \\

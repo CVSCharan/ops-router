@@ -1,4 +1,4 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{M as t,P as n,S as r,o as i,q as a}from"./icons-vendor-Ds2_6vv6.js";import{A as o,E as s,F as c,M as l,N as u,P as d,_ as f,a as p,c as m,g as h,h as g,i as _,j as v,k as y,m as b,n as x,o as S,p as C,r as w,t as T,v as E,y as D}from"./index-BkLQt2d0.js";import{r as O}from"./markdown-vendor-B67kEvZW.js";import{n as k,t as A}from"./pagination-bar-CsALgJZC.js";var j=e(a(),1),M=O(),N=`Provider: OpenAI Compatible
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{M as t,P as n,S as r,o as i,q as a}from"./icons-vendor-Ds2_6vv6.js";import{A as o,E as s,F as c,M as l,N as u,P as d,_ as f,a as p,c as m,g as h,h as g,i as _,j as v,k as y,m as b,n as x,o as S,p as C,r as w,t as T,v as E,y as D}from"./index-BO0yzOPk.js";import{r as O}from"./markdown-vendor-B67kEvZW.js";import{n as k,t as A}from"./pagination-bar-DRXX-p97.js";var j=e(a(),1),M=O(),N=`Provider: OpenAI Compatible
 Base URL: http://127.0.0.1:4000/v1
 API Key:  <GATEWAY_API_KEY from .env>
 
@@ -27,7 +27,10 @@ hermes --model router/coding
 export ANTHROPIC_AUTH_TOKEN="<GATEWAY_API_KEY from .env>"
 
 # Run Claude Code through ORP Gateway (Budget Cap + Loop Guard + Secret Redaction)
-claude --model router/coding`,L=`# cURL quick test
+claude --model router/coding
+
+# Optional: Expose budget, Master Brain & worktrees to Claude Code / Antigravity / Cursor via MCP:
+# command: uv  args: ["run", "orp-gateway", "mcp"]`,L=`# cURL quick test
 curl http://127.0.0.1:4000/v1/chat/completions \\
   -H "Authorization: Bearer <GATEWAY_API_KEY>" \\
   -H "Content-Type: application/json" \\

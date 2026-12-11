@@ -19,6 +19,7 @@ from src import (
     bandit,
     db,
     master_brain,
+    mcp_server,
     service,
     smoke_test,
     sync_models,
@@ -417,6 +418,11 @@ def cmd_budget(
     return 0
 
 
+def cmd_mcp() -> int:
+    """Run the stdio MCP server exposing budget, Master Brain, and worktree tools."""
+    return mcp_server.serve_stdio()
+
+
 def cmd_brain(refresh: bool = False, category: str = "code", repo_root: Path | None = None) -> int:
     """Display or refresh Master Brain Top-5 model intelligence per category."""
     root = repo_root if repo_root is not None else BASE_DIR
@@ -529,6 +535,7 @@ def build_parser() -> argparse.ArgumentParser:
     budget_p = sub.add_parser("budget", help="View or adjust monthly soft/hard USD budget caps")
     budget_p.add_argument("--soft", type=float, default=None, help="Soft alert threshold (USD)")
     budget_p.add_argument("--cap", type=float, default=None, help="Monthly hard cap (USD)")
+    sub.add_parser("mcp", help="Run stdio MCP server (budget, Master Brain, and worktrees)")
     return parser
 
 
@@ -561,6 +568,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_brain(refresh=args.refresh, category=args.category)
     if args.command == "budget":
         return cmd_budget(soft=args.soft, cap=args.cap)
+    if args.command == "mcp":
+        return cmd_mcp()
     return 1
 
 
