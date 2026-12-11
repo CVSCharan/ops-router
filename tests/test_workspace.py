@@ -114,3 +114,32 @@ def test_workspace_import_multi_folder_context_and_export(tmp_path: Path, monkey
     assert r_rst.status_code == 200
     assert r_rst.json()["imported"] is False
     assert r_rst.json()["folders"][0]["path"] == str(BASE_DIR.resolve())
+
+
+def test_workspace_detects_git_branch_and_adds_folder(tmp_path: Path, monkeypatch) -> None:
+    """Workspace folders expose .git/HEAD branch and support adding extra repo directories."""
+    data_dir = tmp_path / "data"
+    extra_repo = tmp_path / "sibling-repo"
+    (extra_repo / ".git").mkdir(parents=True)
+    (extra_repo / ".git" / "HEAD").write_text("ref: refs/heads/feat/ui\n", encoding="utf-8")
+
+    monkeypatch.setattr(gateway.settings, "data_dir", data_dir)
+    client = TestClient(gateway.app)
+
+    res = client.post(
+        "/api/workspace/folders",
+        headers=_auth_headers(),
+        json={"path": str(extra_repo)},
+    )
+    assert res.status_code == 200
+    folders = res.json()["folders"]
+    assert len(folders) == 2
+    assert folders[1]["name"] == "sibling-repo"
+    assert folders[1]["branch"] == "feat/ui"
+
+    bad = client.post(
+        "/api/workspace/folders",
+        headers=_auth_headers(),
+        json={"path": str(tmp_path / "does-not-exist")},
+    )
+    assert bad.status_code == 400

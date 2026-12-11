@@ -2,11 +2,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttri
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  AlertTriangle,
   Bot,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   FileCode2,
+  FolderPlus,
   GitBranch,
   ImagePlus,
   Loader2,
@@ -14,6 +17,7 @@ import {
   Paperclip,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Square,
   Trash2,
@@ -304,6 +308,9 @@ export function ChatView({
   const [chatsOpen, setChatsOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
+  const [slugOpen, setSlugOpen] = useState(false);
+  const [newFolderPath, setNewFolderPath] = useState("");
+  const [addingFolder, setAddingFolder] = useState(false);
   const attachedLabels = useMemo(() => attachedCtx.map((c) => c.label), [attachedCtx]);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
@@ -320,6 +327,42 @@ export function ChatView({
   const activeModel = customModel.trim() || model;
   const messages = chatBuffers[sessionId] ?? [];
   const streaming = Boolean(streamingSessions[sessionId]);
+
+  const allCatalogModels = useMemo(() => {
+    const map = new Map<string, MasterBrainModel>();
+    if (!masterBrain?.categories) return map;
+    for (const block of Object.values(masterBrain.categories)) {
+      for (const m of block.catalog) {
+        if (!map.has(m.id)) map.set(m.id, m);
+      }
+    }
+    return map;
+  }, [masterBrain]);
+
+  const slugSearch = customModel.trim().toLowerCase();
+  const slugMatchedModel = customModel.trim() ? allCatalogModels.get(customModel.trim()) : undefined;
+  const slugIsProfile = Boolean(customModel.trim() && profiles[customModel.trim()]);
+  const slugState: "empty" | "profile" | "found" | "not_found" | "unverified" = !customModel.trim()
+    ? "empty"
+    : slugIsProfile
+      ? "profile"
+      : slugMatchedModel
+        ? "found"
+        : (masterBrain?.total_models ?? 0) > 0
+          ? "not_found"
+          : "unverified";
+
+  const slugSuggestions = useMemo(() => {
+    if (!slugSearch || slugMatchedModel || slugIsProfile) return [];
+    const matches: MasterBrainModel[] = [];
+    for (const m of allCatalogModels.values()) {
+      if (m.id.toLowerCase().includes(slugSearch) || m.name.toLowerCase().includes(slugSearch)) {
+        matches.push(m);
+        if (matches.length >= 8) break;
+      }
+    }
+    return matches;
+  }, [allCatalogModels, slugSearch, slugMatchedModel, slugIsProfile]);
 
   const estInputTokens = useMemo(
     () =>
@@ -879,31 +922,98 @@ export function ChatView({
           <TooltipContent>Sync live OpenRouter models &amp; USD/INR pricing</TooltipContent>
         </Tooltip>
 
-        <div className="flex flex-1 min-w-44 flex-col gap-1">
+        <div className="relative flex flex-1 min-w-48 flex-col gap-1">
           <div className="flex items-center justify-between gap-1">
             <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               Override Slug
               <InfoTip
                 label="What is Override Slug?"
-                text="Optional exact OpenRouter model slug (provider/model, e.g. openai/gpt-4o-mini). Copy slugs from Model Brain or openrouter.ai/models."
+                text="Search or paste any OpenRouter model slug (provider/model). Green check = found in synced catalog; amber = not found."
               />
             </span>
-            <a
-              href="https://openrouter.ai/models"
-              target="_blank"
-              rel="noreferrer"
-              className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-            >
-              Slugs ↗
-            </a>
+            {slugState === "found" && slugMatchedModel ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3 w-3" />
+                Found · {Math.round(slugMatchedModel.context_length / 1000)}k
+              </span>
+            ) : slugState === "profile" ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3 w-3" />
+                Profile
+              </span>
+            ) : slugState === "not_found" ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="h-3 w-3" />
+                Not found
+              </span>
+            ) : (
+              <a
+                href="https://openrouter.ai/models"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+              >
+                Slugs ↗
+              </a>
+            )}
           </div>
-          <Input
-            value={customModel}
-            onChange={(e) => setCustomModel(e.target.value)}
-            placeholder="e.g. openai/gpt-4o-mini (optional)"
-            aria-label="Custom OpenRouter model slug"
-            className="h-9 font-mono text-xs"
-          />
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={customModel}
+              onFocus={() => setSlugOpen(true)}
+              onBlur={() => window.setTimeout(() => setSlugOpen(false), 150)}
+              onChange={(e) => {
+                setCustomModel(e.target.value);
+                setSlugOpen(true);
+              }}
+              placeholder="Search model or paste slug..."
+              aria-label="Custom OpenRouter model slug"
+              className="h-9 pl-8 pr-7 font-mono text-xs"
+            />
+            {customModel && (
+              <button
+                type="button"
+                aria-label="Clear override slug"
+                onClick={() => setCustomModel("")}
+                className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          {slugOpen && customModel.trim().length > 0 && !slugMatchedModel && !slugIsProfile && (
+            <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
+              {slugSuggestions.length === 0 ? (
+                <div className="px-2.5 py-2 text-[11px] text-muted-foreground">
+                  {(masterBrain?.total_models ?? 0) > 0
+                    ? `No model matching "${customModel.trim()}" in synced catalog.`
+                    : "Sync Catalog to search live OpenRouter models."}
+                </div>
+              ) : (
+                slugSuggestions.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setCustomModel(m.id);
+                      setSlugOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{m.name}</div>
+                      <div className="truncate font-mono text-[10px] text-muted-foreground">{m.id}</div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                      {m.is_free ? "$0" : `$${m.prompt_usd_1m.toFixed(2)}/1M`}
+                    </Badge>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-1">
@@ -924,30 +1034,44 @@ export function ChatView({
           </Tooltip>
         </div>
 
-        <div className="flex w-full flex-col gap-1 sm:w-40">
+        <div className="flex w-full flex-col gap-1 sm:w-48">
           <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             Workspace
           </span>
           <Select value={taskId} onValueChange={setTaskId}>
-            <SelectTrigger className="w-full" aria-label="Bind chat to git worktree">
-              <SelectValue placeholder="Worktree" />
+            <SelectTrigger className="w-full" aria-label="Bind chat to repository or worktree">
+              <SelectValue placeholder="Select repo / worktree" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">
-                {workspace?.imported ? `Workspace: ${workspace.name}` : "Main Repo"}
-              </SelectItem>
-              {(workspace?.folders ?? [])
-                .filter((f) => f.id !== "root")
-                .map((f) => (
-                  <SelectItem key={f.id} value={`folder:${f.id}`}>
-                    Folder: {f.name}
-                  </SelectItem>
-                ))}
-              {worktrees.map((w) => (
-                <SelectItem key={w.task} value={w.task}>
-                  Worktree: {w.task}
+              <SelectGroup>
+                <SelectLabel>Repositories &amp; Folders</SelectLabel>
+                <SelectItem value="none">
+                  {workspace?.folders?.[0]
+                    ? `${workspace.folders[0].name}${workspace.folders[0].branch ? ` (${workspace.folders[0].branch})` : ""}`
+                    : "Active Repo"}
                 </SelectItem>
-              ))}
+                {(workspace?.folders ?? [])
+                  .slice(1)
+                  .map((f) => (
+                    <SelectItem key={f.id} value={`folder:${f.id}`}>
+                      {f.name}
+                      {f.branch ? ` (${f.branch})` : ""}
+                    </SelectItem>
+                  ))}
+              </SelectGroup>
+              {worktrees.length > 0 && (
+                <>
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectLabel>Isolated Worktrees (.worktrees)</SelectLabel>
+                    {worktrees.map((w) => (
+                      <SelectItem key={w.task} value={w.task}>
+                        {w.task}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </>
+              )}
             </SelectContent>
           </Select>
         </div>
@@ -1620,6 +1744,38 @@ export function ChatView({
                 </Button>
               )}
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
+            <FolderPlus className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            <Input
+              value={newFolderPath}
+              onChange={(e) => setNewFolderPath(e.target.value)}
+              placeholder="Add local repo/folder path (e.g. ../other-repo)..."
+              className="h-8 flex-1 min-w-48 font-mono text-xs"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!newFolderPath.trim() || addingFolder}
+              onClick={async () => {
+                setAddingFolder(true);
+                try {
+                  const ws = await apiFetch<ActiveWorkspace>("/api/workspace/folders", apiKey, {
+                    method: "POST",
+                    body: JSON.stringify({ path: newFolderPath.trim() }),
+                  });
+                  setWorkspace(ws);
+                  setNewFolderPath("");
+                  toast.success(`Added folder to workspace (${ws.folders.length} roots)`);
+                } catch (err) {
+                  toast.error((err as Error).message);
+                } finally {
+                  setAddingFolder(false);
+                }
+              }}
+            >
+              Add Folder
+            </Button>
           </div>
           <WorkspacesView
             apiKey={apiKey}

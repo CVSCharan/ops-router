@@ -61,7 +61,7 @@ export interface WorktreeItem {
 export interface ActiveWorkspace {
   name: string;
   imported: boolean;
-  folders: Array<{ id: string; name: string; path: string }>;
+  folders: Array<{ id: string; name: string; path: string; branch?: string | null }>;
   detected_files: string[];
   rules_file?: string | null;
 }

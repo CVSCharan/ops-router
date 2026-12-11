@@ -1127,6 +1127,17 @@ def api_reset_workspace() -> dict[str, Any]:
     return context_tools.reset_active_workspace(settings, base_dir=BASE_DIR)
 
 
+@app.post("/api/workspace/folders", dependencies=[Depends(_verify_auth)])
+async def api_add_workspace_folder(request: Request) -> dict[str, Any]:
+    """Add an existing local directory/repo to the active multi-root workspace."""
+    body = await request.json()
+    folder_path = str(body.get("path") or "")
+    try:
+        return context_tools.add_workspace_folder(settings, folder_path, base_dir=BASE_DIR)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/workspace/export", dependencies=[Depends(_verify_auth)])
 def api_export_workspace() -> Response:
     """Export a secret-free .code-workspace JSON for VS Code or Antigravity."""

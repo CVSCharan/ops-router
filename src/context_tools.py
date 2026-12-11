@@ -85,6 +85,22 @@ def _detect_rules_file(root: Path) -> str | None:
     return None
 
 
+def _detect_git_branch(root: Path) -> str | None:
+    """Read active git branch from .git/HEAD without spawning a subprocess."""
+    head = root / ".git" / "HEAD"
+    if not head.is_file():
+        return None
+    try:
+        raw = head.read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        return None
+    if raw.startswith("ref: refs/heads/"):
+        return raw.removeprefix("ref: refs/heads/").strip() or None
+    if raw:
+        return raw[:7]
+    return None
+
+
 def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
     """Return the active workspace folders and auto-detected .code-workspace files."""
     root = (base_dir or BASE_DIR).resolve()
@@ -93,11 +109,19 @@ def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) ->
     if state_file.exists():
         try:
             saved = json.loads(state_file.read_text(encoding="utf-8"))
-            valid_folders = [
-                f
-                for f in saved.get("folders", [])
-                if isinstance(f, dict) and Path(str(f.get("path", ""))).is_dir()
-            ]
+            valid_folders = []
+            for f in saved.get("folders", []):
+                if not isinstance(f, dict):
+                    continue
+                fp = Path(str(f.get("path", "")))
+                if not fp.is_dir():
+                    continue
+                valid_folders.append(
+                    {
+                        **f,
+                        "branch": _detect_git_branch(fp.resolve()),
+                    }
+                )
             if valid_folders:
                 first_dir = Path(valid_folders[0]["path"]).resolve()
                 return {
@@ -112,10 +136,55 @@ def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) ->
     return {
         "name": root.name,
         "imported": False,
-        "folders": [{"id": "root", "name": root.name, "path": str(root)}],
+        "folders": [
+            {
+                "id": "root",
+                "name": root.name,
+                "path": str(root),
+                "branch": _detect_git_branch(root),
+            }
+        ],
         "detected_files": detected,
         "rules_file": _detect_rules_file(root),
     }
+
+
+def add_workspace_folder(
+    settings: Settings,
+    folder_path: str,
+    *,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Add an existing local directory/repo to the active multi-root workspace."""
+    root = (base_dir or BASE_DIR).resolve()
+    cleaned = folder_path.strip()
+    if not cleaned:
+        raise ValueError("Folder path is required")
+    candidate = Path(cleaned)
+    resolved = (candidate if candidate.is_absolute() else (root / candidate)).resolve()
+    if not resolved.is_dir():
+        raise ValueError(f"Directory does not exist: {cleaned}")
+
+    current = get_active_workspace(settings, base_dir=root)
+    existing_paths = {Path(f["path"]).resolve() for f in current["folders"]}
+    if resolved not in existing_paths:
+        folders = [
+            {"id": f["id"], "name": f["name"], "path": f["path"]} for f in current["folders"]
+        ]
+        folders.append(
+            {
+                "id": f"folder-{len(folders)}",
+                "name": resolved.name,
+                "path": str(resolved),
+            }
+        )
+        state_file = _workspace_state_path(settings)
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(
+            json.dumps({"name": current["name"], "folders": folders}, indent=2),
+            encoding="utf-8",
+        )
+    return get_active_workspace(settings, base_dir=root)
 
 
 def get_rules_snippet(root: Path) -> dict[str, Any]:
