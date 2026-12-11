@@ -16,10 +16,12 @@ import {
   MessageSquare,
   Moon,
   RefreshCw,
+  ScrollText,
   Search,
   Settings,
   ShieldCheck,
   Sun,
+  Terminal,
   XCircle,
 } from "lucide-react";
 import { Toaster } from "sonner";
@@ -46,22 +48,27 @@ const ProfilesView = lazy(() =>
 const GuardIdeView = lazy(() =>
   import("@/components/views/GuardIdeView").then((m) => ({ default: m.GuardIdeView })),
 );
-import { setStoredKey, type SpendSubTab, type TabId } from "@/lib/api";
+import { setStoredKey, type IdeSubTab, type SpendSubTab, type TabId } from "@/lib/api";
 import { GatewayProvider } from "@/lib/GatewayContext";
 import { useGateway } from "@/lib/useGateway";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }> = [
-  { id: "chat", label: "Chat Playground", icon: MessageSquare },
-  { id: "spend", label: "FinOps Spend", icon: Activity },
-  { id: "brain", label: "Model Brain", icon: Brain },
-  { id: "profiles", label: "Profiles & Smoke", icon: Layers },
-  { id: "ide", label: "Connect & Guard", icon: ShieldCheck },
+  { id: "chat", label: "Chat", icon: MessageSquare },
+  { id: "spend", label: "FinOps", icon: Activity },
+  { id: "brain", label: "Models", icon: Brain },
+  { id: "profiles", label: "Routing Profiles", icon: Layers },
+  { id: "ide", label: "Connect & Logs", icon: ShieldCheck },
 ];
 
 const SPEND_SUB_ITEMS: Array<{ id: SpendSubTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "ledger", label: "Spend Ledger", icon: ListOrdered },
+  { id: "ledger", label: "Ledger", icon: ListOrdered },
   { id: "insights", label: "Breakdowns", icon: BarChart3 },
+];
+
+const IDE_SUB_ITEMS: Array<{ id: IdeSubTab; label: string; icon: typeof Terminal }> = [
+  { id: "setup", label: "Setup Guide", icon: Terminal },
+  { id: "logs", label: "Diagnostics & Logs", icon: ScrollText },
 ];
 
 export default function App() {
@@ -78,6 +85,8 @@ function GatewayShell() {
     setTab,
     spendSubTab,
     setSpendSubTab,
+    ideSubTab,
+    setIdeSubTab,
     apiKey,
     setApiKey,
     keyInput,
@@ -203,6 +212,33 @@ function GatewayShell() {
                             size="sm"
                             onClick={() => {
                               setSpendSubTab(sub.id);
+                              if (window.innerWidth < 768) setSidebarOpen(false);
+                            }}
+                            className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
+                              subActive
+                                ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <SubIcon className="h-3.5 w-3.5" />
+                            {sub.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {item.id === "ide" && active && (
+                    <div className="ml-4 space-y-0.5 border-l border-border pl-2">
+                      {IDE_SUB_ITEMS.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const subActive = ideSubTab === sub.id;
+                        return (
+                          <Button
+                            key={sub.id}
+                            variant={subActive ? "secondary" : "ghost"}
+                            size="sm"
+                            onClick={() => {
+                              setIdeSubTab(sub.id);
                               if (window.innerWidth < 768) setSidebarOpen(false);
                             }}
                             className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
@@ -604,6 +640,20 @@ function GatewayShell() {
                 >
                   <sub.icon className="h-4 w-4" />
                   FinOps: {sub.label}
+                </Command.Item>
+              ))}
+              {IDE_SUB_ITEMS.map((sub) => (
+                <Command.Item
+                  key={sub.id}
+                  value={`Connect ${sub.label}`}
+                  onSelect={() => {
+                    setIdeSubTab(sub.id);
+                    setCmdOpen(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+                >
+                  <sub.icon className="h-4 w-4" />
+                  Connect: {sub.label}
                 </Command.Item>
               ))}
               <Command.Item

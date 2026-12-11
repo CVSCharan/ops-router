@@ -5,6 +5,7 @@ import type {
   EventsResponse,
   FreeModel,
   HealthResponse,
+  IdeSubTab,
   MasterBrainResponse,
   ProfileEntry,
   SpendResponse,
@@ -24,6 +25,8 @@ export interface GatewayContextValue {
   setTab: (next: TabId) => void;
   spendSubTab: SpendSubTab;
   setSpendSubTab: (next: SpendSubTab) => void;
+  ideSubTab: IdeSubTab;
+  setIdeSubTab: (next: IdeSubTab) => void;
   currency: CurrencyCode;
   setCurrency: (next: CurrencyCode) => void;
   apiKey: string;

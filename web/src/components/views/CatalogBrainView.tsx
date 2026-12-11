@@ -162,7 +162,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Model Brain"
+        title="Models"
         badge="WEIGHTED RANKER"
         description="Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
         actions={

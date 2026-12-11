@@ -10,6 +10,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
 
 interface DoctorCheck {
   name: string;
@@ -23,6 +24,7 @@ interface GuardIdeViewProps {
 }
 
 export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
+  const { ideSubTab } = useGateway();
   const [checks, setChecks] = useState<DoctorCheck[]>([]);
   const [loopPage, setLoopPage] = useState(0);
   const [reqPage, setReqPage] = useState(0);
@@ -49,25 +51,33 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Connect &amp; Guard"
+        title={ideSubTab === "setup" ? "Setup Guide" : "Diagnostics & Logs"}
         badge="127.0.0.1:4000"
-        description="Step-by-step client setup, local environment diagnostics, Loop Guard events, and metadata-only telemetry."
+        description={
+          ideSubTab === "setup"
+            ? "Connect VS Code, Claude Code, Hermes, or any OpenAI/Anthropic SDK to your local gateway."
+            : "Local environment diagnostics, Loop Guard events, and metadata-only request logs."
+        }
         actions={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
-                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {busy ? "Checking..." : "Doctor"}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Verify Python, .env keys, port 4000, and SQLite dirs</TooltipContent>
-          </Tooltip>
+          ideSubTab === "logs" ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
+                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {busy ? "Checking..." : "Doctor"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Verify Python, .env keys, port 4000, and SQLite dirs</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
       />
 
-      <ConnectGuide />
-
-      <Card>
+      {ideSubTab === "setup" ? (
+        <ConnectGuide />
+      ) : (
+        <>
+          <Card>
         <CardHeader>
           <CardTitle>Environment Doctor</CardTitle>
           <CardDescription>Verify Python &gt;= 3.11, .env keys, port 4000, and writable SQLite directories.</CardDescription>
@@ -212,6 +222,8 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
           )}
         </CardContent>
       </Card>
+        </>
+      )}
     </div>
   );
 }

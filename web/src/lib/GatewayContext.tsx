@@ -9,6 +9,7 @@ import {
   type EventsResponse,
   type FreeModel,
   type HealthResponse,
+  type IdeSubTab,
   type MasterBrainResponse,
   type ProfileEntry,
   type SpendResponse,
@@ -21,6 +22,7 @@ import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide"]);
 const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
+const VALID_IDE_SUBTABS = new Set<IdeSubTab>(["setup", "logs"]);
 
 function readTabFromHash(): TabId {
   if (typeof window === "undefined") return "chat";
@@ -35,6 +37,13 @@ function readSpendSubTabFromHash(): SpendSubTab {
   return parts[0] === "spend" && sub && VALID_SPEND_SUBTABS.has(sub) ? sub : "overview";
 }
 
+function readIdeSubTabFromHash(): IdeSubTab {
+  if (typeof window === "undefined") return "setup";
+  const parts = window.location.hash.replace(/^#/, "").split("/");
+  const sub = parts[1] as IdeSubTab | undefined;
+  return parts[0] === "ide" && sub && VALID_IDE_SUBTABS.has(sub) ? sub : "setup";
+}
+
 function readStoredCurrency(): CurrencyCode {
   if (typeof window === "undefined") return "USD";
   return localStorage.getItem("orp_currency") === "INR" ? "INR" : "USD";
@@ -43,6 +52,7 @@ function readStoredCurrency(): CurrencyCode {
 export function GatewayProvider({ children }: { children: ReactNode }) {
   const [tab, setTabState] = useState<TabId>(readTabFromHash);
   const [spendSubTab, setSpendSubTabState] = useState<SpendSubTab>(readSpendSubTabFromHash);
+  const [ideSubTab, setIdeSubTabState] = useState<IdeSubTab>(readIdeSubTabFromHash);
   const [currency, setCurrencyState] = useState<CurrencyCode>(readStoredCurrency);
   const [apiKey, setApiKey] = useState<string>(() => getStoredKey());
   const [keyInput, setKeyInput] = useState<string>(() => getStoredKey());
@@ -64,13 +74,15 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     (next: TabId) => {
       setTabState(next);
       if (typeof window !== "undefined") {
-        const targetHash = next === "spend" && spendSubTab !== "overview" ? `spend/${spendSubTab}` : next;
+        let targetHash: string = next;
+        if (next === "spend" && spendSubTab !== "overview") targetHash = `spend/${spendSubTab}`;
+        if (next === "ide" && ideSubTab !== "setup") targetHash = `ide/${ideSubTab}`;
         if (window.location.hash !== `#${targetHash}`) {
           window.location.hash = targetHash;
         }
       }
     },
-    [spendSubTab],
+    [spendSubTab, ideSubTab],
   );
 
   const setSpendSubTab = useCallback((next: SpendSubTab) => {
@@ -78,6 +90,17 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     setSpendSubTabState(next);
     if (typeof window !== "undefined") {
       const targetHash = next === "overview" ? "spend" : `spend/${next}`;
+      if (window.location.hash !== `#${targetHash}`) {
+        window.location.hash = targetHash;
+      }
+    }
+  }, []);
+
+  const setIdeSubTab = useCallback((next: IdeSubTab) => {
+    setTabState("ide");
+    setIdeSubTabState(next);
+    if (typeof window !== "undefined") {
+      const targetHash = next === "setup" ? "ide" : `ide/${next}`;
       if (window.location.hash !== `#${targetHash}`) {
         window.location.hash = targetHash;
       }
@@ -231,6 +254,8 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         setTab,
         spendSubTab,
         setSpendSubTab,
+        ideSubTab,
+        setIdeSubTab,
         currency,
         setCurrency,
         apiKey,

@@ -110,6 +110,7 @@
 
 ### Phase 14: Live Profiles & Navigation Polish (In Progress)
 - [x] **M14a (Live Editable & Promotable Profiles):** Added `save_profile_update`, `PUT /api/profiles/{role:path}`, `POST /api/profiles/auto-pick`, live Profile Editor + **Auto-Pick Best** + plain-English copy in `ProfilesView.tsx`, and 1-click **Set for Profile** in `ModelDetailDialog.tsx` (`tests/test_profiles_api.py`, **89 passed** in `pytest`).
+- [x] **M14b (Clean Naming & Connect & Logs 2-Sub-Page Split):** Standardized sidebar & `PageHeader` titles (`Chat`, `FinOps`, `Models`, `Routing Profiles`, `Connect & Logs`) and split `GuardIdeView.tsx` into `Setup Guide` (`#ide` / `#ide/setup`) and `Diagnostics & Logs` (`#ide/logs`) with sidebar sub-menu and `⌘K` entries.
 
 ---
 
