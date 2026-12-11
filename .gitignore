@@ -15,5 +15,9 @@ venv/
 logs/
 data/
 .worktrees/
+
+# Frontend build deps
+web/node_modules/
+web/.vite/
 *.db
 *.sqlite3

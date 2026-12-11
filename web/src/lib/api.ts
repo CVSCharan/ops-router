@@ -1,0 +1,132 @@
+export interface HealthResponse {
+  status: string;
+  profiles_loaded: number;
+  month_spend_usd: number;
+  soft_alert_usd: number;
+  monthly_cap_usd: number;
+}
+
+export interface SpendResponse {
+  month: string;
+  spent_usd: number;
+  soft_alert_usd: number;
+  hard_cap_usd: number;
+  total_requests: number;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  total_cached_tokens: number;
+  by_role: Array<{ role: string; requests: number; cost_usd: number; cached_tokens: number }>;
+  by_model: Array<{ model: string; requests: number; cost_usd: number; cached_tokens: number }>;
+  openrouter_key?: {
+    usage?: number;
+    usage_monthly?: number;
+    limit?: number | null;
+    limit_remaining?: number | null;
+  } | null;
+}
+
+export interface DailyMetric {
+  date: string;
+  requests: number;
+  cost_usd: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cached_tokens: number;
+  cache_hit_pct: number;
+  fallbacks: number;
+  loops: number;
+}
+
+export interface ProfileEntry {
+  model: string;
+  fallbacks?: string[];
+  max_tokens: number;
+  temperature?: number;
+}
+
+export interface FreeModel {
+  id: string;
+  name?: string;
+  context_length?: number;
+}
+
+export interface WorktreeItem {
+  task: string;
+  branch: string;
+  path: string;
+  requests: number;
+  cost_usd: number;
+}
+
+export interface EventsResponse {
+  requests: Array<{
+    timestamp: string;
+    role: string;
+    model: string;
+    prompt_tokens: number;
+    completion_tokens: number;
+    cached_tokens: number;
+    cost_usd: number;
+    status: number;
+  }>;
+  loop_events: Array<{
+    timestamp: string;
+    session_id: string;
+    action: string;
+    role?: string;
+    repeat_hash: string;
+  }>;
+  smoke_runs: Array<{
+    model: string;
+    tool_call_ok: boolean;
+    diff_edit_ok: boolean;
+    json_mode_ok: boolean;
+    reasoning_ok: boolean;
+    passed: boolean;
+  }>;
+  catalog_snapshots: Array<{
+    timestamp: string;
+    model_count: number;
+    diff_summary: string;
+  }>;
+}
+
+export function getStoredKey(): string {
+  return localStorage.getItem("ops_router_key") || "";
+}
+
+export function setStoredKey(key: string): void {
+  localStorage.setItem("ops_router_key", key.trim());
+}
+
+export function authHeaders(key: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+}
+
+export async function apiFetch<T>(
+  path: string,
+  key: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      ...authHeaders(key),
+      ...(init.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      detail = err.detail || err.error?.message || detail;
+    } catch {
+      // ignore non-json error
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}

@@ -127,7 +127,7 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 
 ## 5. Embedded Web UI & Security Boundary
 
-- **Why Embedded UI (`src/ui/index.html`) Instead of Next.js/React:** Keeps the entire tool a single `uv`-managed Python process (`127.0.0.1:4000`) with zero Node.js build steps, zero CORS surface, and fast 3-OS CI.
+- **Why Pre-Built `web/` (`Vite + React + Tailwind + shadcn/ui` → `src/ui/dist/`) Served by FastAPI:** Gives genuine `shadcn/ui` components (collapsible sidebar, `Ctrl+K` command palette, Dark/Light Zinc theme, Markdown chat, Recharts/SVG analytics) while keeping `ops-router serve` a single `uv`-managed Python process (`127.0.0.1:4000`) with zero Node.js required at runtime. (`src/ui/index.html` remains as an offline fallback.)
 - **UI-vs-CLI Boundary:** Read/eval operations (`spend`, `events`, `profiles`, `bandit`, and optional `doctor` / `sync-models` / `smoke-test` triggers) belong in the authenticated UI; secret-writing (`ops-router init`) and git-mutating (`ops-router update`) commands remain **CLI-only**.
 - **Runtime Hardening:** `GET /` enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and XSS-safe DOM rendering (`textContent`); `httpx.AsyncClient` connection pooling and `X-Request-Id` headers are enabled across `/v1/*`.
 - **Free Models (`$0` Chat Only):** `GET /api/free-models` lists text-capable `$0` / `:free` models for testing and low-risk chat, while `POST /v1/chat/completions` rejects `:free` requests carrying `tools` with `HTTP 400` so agentic coding workflows stay on vetted models.
