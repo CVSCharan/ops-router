@@ -25,7 +25,7 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **M3:** `ops-router sync-models` discovery + diff report + 4-case `ops-router smoke-test` gate (`tool_call`, `diff_edit`, `json_mode`, `reasoning`).
 - **M4:** VS Code IDE config kit (Roo Code + Continue + lean MCPs + `.clineignore`/`.rooignore`), `ops-router service install` autostart, clean-machine 3-OS acceptance check, and 1-week real-world test.
 - **M5:** GitHub remote workflow (`.github/` templates, labels, branch protection, `CODEOWNERS`, Dependabot, Jules setup, `ops-router update` tagged-release pulls).
-- **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `src/ui/index.html`, `/api/spend`, `/api/events`, `/api/profiles`) sharing the same gateway and SQLite store as VS Code.
+- **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `web/` built to `src/ui/dist/`, `shadcn/ui` + React + Tailwind v4) sharing the same gateway and SQLite store as VS Code.
 - **M7:** Pure-Python UCB1 outcome-feedback scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) and external harness integration (`ide/hermes-agent-setup.md`).
 - **M8:** 14-day Daily FinOps Analytics + Telegram Digest (`ops-router digest`, `/api/analytics/daily`) and ParaDev-style Parallel Git Worktree Orchestrator (`src/worktrees.py`, `ops-router worktree`, `/api/worktrees*`) with test-gated merge.
 
@@ -34,7 +34,7 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **Branching:** `main` is always working. Build each milestone on a short-lived `feat/m<N>-...` branch and merge after acceptance checks pass.
 - **Releases & Rollback:** Tag working milestones as `v0.1.0`, `v0.2.0`, etc., and update `CHANGELOG.md`. If an update breaks your editor, `git checkout <last-tag>` and restart.
 - **Model updates via Git:** Run `ops-router sync-models` weekly/monthly, review the `config/profiles.yaml` diff in a PR, run `ops-router smoke-test`, and merge only after it passes.
-- **CI:** Keep GitHub Actions free-tier (3-OS matrix: lint, unit tests, secret scan—no live model calls in CI).
+- **CI:** Keep GitHub Actions free-tier (3-OS Python matrix + `web-build` + `secret-scan`—no live model calls in CI).
 
 ## Remote Work (Two-Lane GitHub Flow)
 - **Lane A (Desk):** VS Code + Roo Code + Continue → `127.0.0.1:4000/v1` (OpenRouter \$15/month cap).
@@ -42,6 +42,7 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **Safety Rules:** Cloud agents (**Jules** default for Lane B; Copilot/Claude Code as fallbacks) never receive `OPENROUTER_API_KEY` or real secrets; all tests mock network calls. Never auto-merge PRs. Keep remote issues scoped to one small milestone slice. `ops-router` (`serve` / `update`) pulls only verified **tagged releases** (`v0.x.0`).
 
 ## Context Docs
+- [docs/user-guide.md](./docs/user-guide.md)
 - [docs/README.md](./docs/README.md)
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/progress.md](./docs/progress.md)

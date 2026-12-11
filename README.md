@@ -78,13 +78,14 @@ ops-router/
 │   ├── service.py          # Windows/macOS/Linux autostart generator
 │   ├── update.py           # Tagged-release updater with test rollback
 │   ├── worktrees.py        # ParaDev-style isolated git worktree orchestrator
-│   └── ui/index.html       # Self-contained local Web UI
+│   └── ui/dist/            # Compiled shadcn/ui + React static bundle served at /
+├── web/                    # Vite + React + TypeScript + Tailwind v4 + shadcn/ui source
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
 ├── tests/                  # Hermetic pytest suite (53 tests, external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
-└── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
+└── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```
 
 ---

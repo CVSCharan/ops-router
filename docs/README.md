@@ -31,6 +31,6 @@
 
 ## 3. Current Status
 
-- **Implemented (`v0.2.0`+ on `main`):** **M1a–M1c, M2a–M2c, M3–M8** — including Web UI action controls, **Free Models (`$0` Chat Only)** discovery with agentic-tool block, OpenRouter `/api/v1/key` billing sync, one-way Telegram alerts + daily digest, 14-day Daily Analytics SVG chart, and ParaDev-style `.worktrees/` orchestrator.
-- **Verification:** **53 hermetic tests** passing (`pytest`), `ruff` clean, and 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified green on `main`.
+- **Implemented (`v0.3.0` on `main`):** **M1a–M1c, M2a–M2c, M3–M8**, visual user guide ([user-guide.md](./user-guide.md)), and the **`shadcn/ui` + React + Tailwind v4** cockpit (`web/` → `src/ui/dist/`) with Dark/Light theme, `Ctrl+K` command palette, Markdown chat, 14-day Daily Analytics, OpenRouter `/api/v1/key` sync, Telegram alerts/digest, and ParaDev-style `.worktrees/` orchestrator.
+- **Verification:** **53 hermetic tests** passing (`pytest`), `ruff` clean, `web-build` + 3-OS CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `gitleaks` verified green, and `main` branch protection enabled on GitHub.
 - **Live Status:** Gateway & Web UI running on `127.0.0.1:4000`; ready for your 1-week live coding test (and optional GitHub branch protection / Jules).
