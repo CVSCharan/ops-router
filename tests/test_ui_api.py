@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
 
@@ -32,9 +33,11 @@ def test_web_ui_serves_html() -> None:
 
 
 def test_api_endpoints_require_auth() -> None:
-    for endpoint in ("/api/spend", "/api/events", "/api/profiles"):
+    for endpoint in ("/api/spend", "/api/events", "/api/profiles", "/api/doctor"):
         resp = _request("GET", endpoint)
         assert resp.status_code == 401
+    assert _request("POST", "/api/actions/sync-models").status_code == 401
+    assert _request("POST", "/api/actions/smoke-test", json={"model": "x"}).status_code == 401
 
 
 def test_api_spend_events_and_profiles_return_metadata_only() -> None:
@@ -73,3 +76,60 @@ def test_api_spend_events_and_profiles_return_metadata_only() -> None:
     profiles = _request("GET", "/api/profiles", headers=headers)
     assert profiles.status_code == 200
     assert "router/coding" in profiles.json()["profiles"]
+
+
+def test_api_doctor_sync_and_smoke_actions(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(gateway.settings, "data_dir", tmp_path / "data")
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+
+    doc = _request("GET", "/api/doctor", headers=headers)
+    assert doc.status_code == 200
+    names = {c["name"] for c in doc.json()["checks"]}
+    assert {"python>=3.11", "env_file_present", "openrouter_key_set"}.issubset(names)
+
+    live_catalog = [
+        {
+            "id": "qwen/qwen3-coder:free",
+            "context_length": 131072,
+            "supported_parameters": ["tools"],
+            "pricing": {"prompt": "0", "completion": "0"},
+        }
+    ]
+    gateway.app.state.sync_transport = httpx.MockTransport(
+        lambda req: httpx.Response(200, json={"data": live_catalog})
+    )
+    sync_resp = _request("POST", "/api/actions/sync-models", headers=headers)
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["total_live"] == 1
+
+    def smoke_handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8"))
+        if body.get("tools"):
+            msg = {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": "1",
+                        "type": "function",
+                        "function": {"name": "read_file", "arguments": "{}"},
+                    }
+                ],
+            }
+        elif body.get("response_format"):
+            msg = {"role": "assistant", "content": '{"status": "ok"}'}
+        elif "add instead of subtract" in body["messages"][0]["content"]:
+            msg = {"role": "assistant", "content": "def add(a, b): return a + b"}
+        else:
+            msg = {"role": "assistant", "content": "408"}
+        return httpx.Response(200, json={"choices": [{"message": msg}]})
+
+    gateway.app.state.sync_transport = httpx.MockTransport(smoke_handler)
+    smoke_resp = _request(
+        "POST",
+        "/api/actions/smoke-test",
+        headers=headers,
+        json={"model": "anthropic/claude-sonnet-4"},
+    )
+    assert smoke_resp.status_code == 200
+    assert smoke_resp.json()["passed"] is True
+    assert db.has_passed_smoke_run(gateway.settings.db_path, "anthropic/claude-sonnet-4") is True

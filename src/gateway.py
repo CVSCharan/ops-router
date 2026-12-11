@@ -15,8 +15,8 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from src import bandit, db
-from src.config import ProfileConfig, Settings, load_profiles
+from src import bandit, db, smoke_test, sync_models
+from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
 
@@ -40,6 +40,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0", lifespan=_lifespan)
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
+app.state.sync_transport = None  # Injectable httpx.BaseTransport for sync/smoke tests
 app.state.shared_client = None
 loop_guard = LoopGuard()
 
@@ -338,6 +339,83 @@ def api_bandit() -> dict[str, Any]:
         candidates = [cfg.model, *cfg.fallbacks]
         rankings[name] = bandit.rank_profile_models(settings.db_path, name, candidates)
     return {"rankings": rankings}
+
+
+@app.get("/api/doctor", dependencies=[Depends(_verify_auth)])
+def api_doctor(network: bool = False) -> dict[str, Any]:
+    """Run safe local environment diagnostics for the Web UI."""
+    import sys
+
+    env_file = BASE_DIR / ".env"
+    key_set = bool(
+        settings.openrouter_api_key
+        and not settings.openrouter_api_key.startswith("sk-or-v1-replace")
+    )
+    checks = [
+        {
+            "name": "python>=3.11",
+            "ok": sys.version_info >= (3, 11),
+            "detail": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        },
+        {"name": "env_file_present", "ok": env_file.exists(), "detail": str(env_file)},
+        {
+            "name": "openrouter_key_set",
+            "ok": key_set,
+            "detail": "configured" if key_set else "missing/placeholder",
+        },
+        {
+            "name": "data_dir_writable",
+            "ok": settings.data_dir.exists(),
+            "detail": str(settings.data_dir),
+        },
+        {
+            "name": "db_path",
+            "ok": True,
+            "detail": str(settings.db_path),
+        },
+    ]
+    if network:
+        try:
+            resp = httpx.get(
+                f"{settings.openrouter_base_url.rstrip('/')}/models",
+                timeout=5.0,
+                transport=app.state.sync_transport,
+            )
+            checks.append(
+                {
+                    "name": "openrouter_reachable",
+                    "ok": resp.status_code == 200,
+                    "detail": f"HTTP {resp.status_code}",
+                }
+            )
+        except httpx.HTTPError as exc:
+            checks.append({"name": "openrouter_reachable", "ok": False, "detail": str(exc)})
+    return {"checks": checks}
+
+
+@app.post("/api/actions/sync-models", dependencies=[Depends(_verify_auth)])
+def api_sync_models() -> dict[str, Any]:
+    """Trigger OpenRouter catalog discovery and diff report from the Web UI."""
+    diff = sync_models.sync_models(
+        settings,
+        apply=False,
+        transport=app.state.sync_transport,
+    )
+    return diff
+
+
+@app.post("/api/actions/smoke-test", dependencies=[Depends(_verify_auth)])
+async def api_smoke_test(request: Request) -> dict[str, Any]:
+    """Run the 4-case smoke-test promotion gate for a candidate model."""
+    body = await request.json()
+    model_id = str(body.get("model", "")).strip()
+    if not model_id:
+        raise HTTPException(status_code=400, detail="Missing 'model' field")
+    return smoke_test.run_smoke_test(
+        model_id,
+        settings,
+        transport=app.state.sync_transport,
+    )
 
 
 @app.get("/v1/models", dependencies=[Depends(_verify_auth)])
