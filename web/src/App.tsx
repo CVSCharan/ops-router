@@ -19,6 +19,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  Palette,
   Plus,
   RefreshCw,
   Route,
@@ -146,6 +147,10 @@ function GatewayShell() {
   );
   const [cmdOpen, setCmdOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("orp_theme") !== "light");
+  const [themePreset, setThemePreset] = useState<"emerald" | "slate" | "amber">(() => {
+    const saved = localStorage.getItem("orp_theme_preset");
+    return saved === "slate" || saved === "amber" ? saved : "emerald";
+  });
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -158,6 +163,11 @@ function GatewayShell() {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("orp_theme", dark ? "dark" : "light");
   }, [dark]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themePreset;
+    localStorage.setItem("orp_theme_preset", themePreset);
+  }, [themePreset]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -197,8 +207,8 @@ function GatewayShell() {
       )}
 
       {sidebarOpen && (
-        <aside className="fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-border bg-card md:static md:z-auto md:bg-card/60">
-          <div className="flex h-14 items-center justify-between border-b border-border px-4">
+        <aside className="fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-border/80 bg-[var(--sidebar)] md:static md:z-auto">
+          <div className="flex h-13 items-center justify-between border-b border-border/70 px-4">
             <div className="flex items-center gap-2.5">
               <OrpLogo className="h-7 w-7 shrink-0" />
               <div>
@@ -251,11 +261,11 @@ function GatewayShell() {
                       }}
                       className={
                         active
-                          ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                          ? "w-full justify-start gap-2.5 border border-primary/25 bg-primary/10 text-xs font-medium text-foreground hover:bg-primary/15"
                           : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                       }
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-500" : ""}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-primary" : ""}`} />
                       <span className="flex-1 truncate text-left">{item.label}</span>
                       {subItems &&
                         (isExpanded ? (
@@ -294,7 +304,7 @@ function GatewayShell() {
                               }}
                               className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
                                 subActive
-                                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                  ? "font-medium text-primary"
                                   : "text-muted-foreground hover:text-foreground"
                               }`}
                             >
@@ -429,7 +439,7 @@ function GatewayShell() {
       )}
 
       <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
-        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 backdrop-blur-sm px-3 py-2 sm:px-4">
+        <header className="flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/80 backdrop-blur-md px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
@@ -558,6 +568,26 @@ function GatewayShell() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Open Help Guide</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    setThemePreset((p) =>
+                      p === "emerald" ? "slate" : p === "slate" ? "amber" : "emerald",
+                    )
+                  }
+                  aria-label="Cycle color theme preset"
+                  className="h-8 w-8"
+                >
+                  <Palette className="h-4 w-4 text-primary" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Theme preset: {themePreset === "emerald" ? "Obsidian Emerald" : themePreset === "slate" ? "Midnight Slate" : "Amber Studio"} (click to switch)
+              </TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
