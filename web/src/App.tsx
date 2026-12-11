@@ -2,12 +2,15 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
+  BarChart3,
   Bell,
   Brain,
   CheckCircle2,
   HelpCircle,
   KeyRound,
   Layers,
+  LayoutDashboard,
+  ListOrdered,
   Loader2,
   Menu,
   MessageSquare,
@@ -43,7 +46,7 @@ const ProfilesView = lazy(() =>
 const GuardIdeView = lazy(() =>
   import("@/components/views/GuardIdeView").then((m) => ({ default: m.GuardIdeView })),
 );
-import { setStoredKey, type TabId } from "@/lib/api";
+import { setStoredKey, type SpendSubTab, type TabId } from "@/lib/api";
 import { GatewayProvider } from "@/lib/GatewayContext";
 import { useGateway } from "@/lib/useGateway";
 
@@ -53,6 +56,12 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
   { id: "brain", label: "Model Brain", icon: Brain },
   { id: "profiles", label: "Profiles & Smoke", icon: Layers },
   { id: "ide", label: "Connect & Guard", icon: ShieldCheck },
+];
+
+const SPEND_SUB_ITEMS: Array<{ id: SpendSubTab; label: string; icon: typeof LayoutDashboard }> = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "ledger", label: "Spend Ledger", icon: ListOrdered },
+  { id: "insights", label: "Breakdowns", icon: BarChart3 },
 ];
 
 export default function App() {
@@ -67,6 +76,8 @@ function GatewayShell() {
   const {
     tab,
     setTab,
+    spendSubTab,
+    setSpendSubTab,
     apiKey,
     setApiKey,
     keyInput,
@@ -163,23 +174,51 @@ function GatewayShell() {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
-                <Button
-                  key={item.id}
-                  variant={active ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => {
-                    setTab(item.id);
-                    if (window.innerWidth < 768) setSidebarOpen(false);
-                  }}
-                  className={
-                    active
-                      ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
-                      : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                  }
-                >
-                  <Icon className={`h-4 w-4 ${active ? "text-emerald-500" : ""}`} />
-                  {item.label}
-                </Button>
+                <div key={item.id} className="space-y-1">
+                  <Button
+                    variant={active ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => {
+                      setTab(item.id);
+                      if (window.innerWidth < 768) setSidebarOpen(false);
+                    }}
+                    className={
+                      active
+                        ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                        : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    }
+                  >
+                    <Icon className={`h-4 w-4 ${active ? "text-emerald-500" : ""}`} />
+                    {item.label}
+                  </Button>
+                  {item.id === "spend" && active && (
+                    <div className="ml-4 space-y-0.5 border-l border-border pl-2">
+                      {SPEND_SUB_ITEMS.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const subActive = spendSubTab === sub.id;
+                        return (
+                          <Button
+                            key={sub.id}
+                            variant={subActive ? "secondary" : "ghost"}
+                            size="sm"
+                            onClick={() => {
+                              setSpendSubTab(sub.id);
+                              if (window.innerWidth < 768) setSidebarOpen(false);
+                            }}
+                            className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
+                              subActive
+                                ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <SubIcon className="h-3.5 w-3.5" />
+                            {sub.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </nav>
@@ -551,6 +590,20 @@ function GatewayShell() {
                 >
                   <item.icon className="h-4 w-4" />
                   {item.label}
+                </Command.Item>
+              ))}
+              {SPEND_SUB_ITEMS.map((sub) => (
+                <Command.Item
+                  key={sub.id}
+                  value={`FinOps ${sub.label}`}
+                  onSelect={() => {
+                    setSpendSubTab(sub.id);
+                    setCmdOpen(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
+                >
+                  <sub.icon className="h-4 w-4" />
+                  FinOps: {sub.label}
                 </Command.Item>
               ))}
               <Command.Item

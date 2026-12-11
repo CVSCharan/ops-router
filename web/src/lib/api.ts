@@ -163,6 +163,7 @@ export interface ChatSessionDetail extends ChatSessionSummary {
 }
 
 export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide";
+export type SpendSubTab = "overview" | "ledger" | "insights";
 
 export interface ChatMsg {
   id: string;

@@ -103,6 +103,7 @@
 - [x] **M13c (Harness Optimization & Resilience):** Added `src/harness_opt.py` (`stabilize_cache_prefix`, `compact_stale_tool_messages`, `ModelCooldownTracker`), multi-turn utility cascade in `src/router.py`, Pre-Flight Cost & Value Hint in `ChatView.tsx`, optional `$0` Ollama / LM Studio fallback (`OLLAMA_BASE_URL`) for `router/fast` & `router/autocomplete`, and **`$0` Free-Model Prompt Optimizer** (`POST /api/chat/optimize-prompt` + `PromptOptimizeDialog.tsx` review/clarify/confirm flow, **81 passed** in `pytest`, **6 passed** in `vitest`).
 - [x] **M13d (Built-in Stdio MCP Server):** Added zero-dependency `src/mcp_server.py` + `orp-gateway mcp` CLI exposing `orp_get_budget`, `orp_top_models`, `orp_list_worktrees`, and `orp_create_worktree` for Antigravity, Cursor, and Claude Code (`tests/test_mcp_server.py`, **84 passed** in `pytest`).
 - [x] **M13e (Slug Search UX & Multi-Repo Workspaces):** Added searchable Override Slug autocomplete with Found/Profile/Not-Found states in `ChatView.tsx`, `.git/HEAD` branch detection, `POST /api/workspace/folders` multi-repo folder support, and grouped Repo/Worktree selector (**85 passed** in `pytest`, **6 passed** in `vitest`).
+- [x] **M13f (3-Sub-Page FinOps Spend Split):** Split `FinOpsView.tsx` into `FinOpsOverview.tsx`, `FinOpsLedger.tsx`, and `FinOpsInsights.tsx` with expandable **FinOps Spend** sidebar sub-menu (`Overview`, `Spend Ledger`, `Breakdowns`), synced `Tabs`, `#spend/*` hash routing, and `⌘K` entries.
 
 ---
 

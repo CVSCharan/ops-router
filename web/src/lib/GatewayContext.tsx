@@ -12,6 +12,7 @@ import {
   type MasterBrainResponse,
   type ProfileEntry,
   type SpendResponse,
+  type SpendSubTab,
   type TabId,
   type WorktreeItem,
 } from "@/lib/api";
@@ -19,11 +20,19 @@ import { GatewayContext, type BanditRankings } from "@/lib/useGateway";
 import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide"]);
+const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
 
 function readTabFromHash(): TabId {
   if (typeof window === "undefined") return "chat";
-  const raw = window.location.hash.replace(/^#/, "") as TabId;
-  return VALID_TABS.has(raw) ? raw : "chat";
+  const base = window.location.hash.replace(/^#/, "").split("/")[0] as TabId;
+  return VALID_TABS.has(base) ? base : "chat";
+}
+
+function readSpendSubTabFromHash(): SpendSubTab {
+  if (typeof window === "undefined") return "overview";
+  const parts = window.location.hash.replace(/^#/, "").split("/");
+  const sub = parts[1] as SpendSubTab | undefined;
+  return parts[0] === "spend" && sub && VALID_SPEND_SUBTABS.has(sub) ? sub : "overview";
 }
 
 function readStoredCurrency(): CurrencyCode {
@@ -33,6 +42,7 @@ function readStoredCurrency(): CurrencyCode {
 
 export function GatewayProvider({ children }: { children: ReactNode }) {
   const [tab, setTabState] = useState<TabId>(readTabFromHash);
+  const [spendSubTab, setSpendSubTabState] = useState<SpendSubTab>(readSpendSubTabFromHash);
   const [currency, setCurrencyState] = useState<CurrencyCode>(readStoredCurrency);
   const [apiKey, setApiKey] = useState<string>(() => getStoredKey());
   const [keyInput, setKeyInput] = useState<string>(() => getStoredKey());
@@ -50,10 +60,27 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [activeChatId, setActiveChatId] = useState("web-ui-1");
   const [selectedChatModel, setSelectedChatModel] = useState("router/auto");
 
-  const setTab = useCallback((next: TabId) => {
-    setTabState(next);
-    if (typeof window !== "undefined" && window.location.hash !== `#${next}`) {
-      window.location.hash = next;
+  const setTab = useCallback(
+    (next: TabId) => {
+      setTabState(next);
+      if (typeof window !== "undefined") {
+        const targetHash = next === "spend" && spendSubTab !== "overview" ? `spend/${spendSubTab}` : next;
+        if (window.location.hash !== `#${targetHash}`) {
+          window.location.hash = targetHash;
+        }
+      }
+    },
+    [spendSubTab],
+  );
+
+  const setSpendSubTab = useCallback((next: SpendSubTab) => {
+    setTabState("spend");
+    setSpendSubTabState(next);
+    if (typeof window !== "undefined") {
+      const targetHash = next === "overview" ? "spend" : `spend/${next}`;
+      if (window.location.hash !== `#${targetHash}`) {
+        window.location.hash = targetHash;
+      }
     }
   }, []);
 
@@ -202,6 +229,8 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       value={{
         tab,
         setTab,
+        spendSubTab,
+        setSpendSubTab,
         currency,
         setCurrency,
         apiKey,

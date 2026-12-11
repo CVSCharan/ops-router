@@ -8,6 +8,7 @@ import type {
   MasterBrainResponse,
   ProfileEntry,
   SpendResponse,
+  SpendSubTab,
   TabId,
   WorktreeItem,
 } from "@/lib/api";
@@ -21,6 +22,8 @@ export type BanditRankings = Record<
 export interface GatewayContextValue {
   tab: TabId;
   setTab: (next: TabId) => void;
+  spendSubTab: SpendSubTab;
+  setSpendSubTab: (next: SpendSubTab) => void;
   currency: CurrencyCode;
   setCurrency: (next: CurrencyCode) => void;
   apiKey: string;
