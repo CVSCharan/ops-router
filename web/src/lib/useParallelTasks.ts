@@ -42,6 +42,8 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       sessionId,
       model,
       taskId,
+      folderId,
+      runner = "direct",
       prompt,
       images,
       apiKey,
@@ -50,6 +52,8 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       sessionId: string;
       model: string;
       taskId?: string;
+      folderId?: string;
+      runner?: "direct" | "hermes";
       prompt: string;
       images?: Array<{ name: string; dataUrl: string }>;
       apiKey: string;
@@ -98,7 +102,7 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
         ...prev,
         {
           id: jobId,
-          label: `Chat (${sessionId}) · ${model}`,
+          label: `${runner === "hermes" ? "Hermes" : "Chat"} (${sessionId}) · ${model}`,
           kind: "chat",
           targetTab: "chat",
           sessionId,
@@ -112,26 +116,42 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
           : prompt;
 
       try {
-        await apiFetch(`/api/chats/${encodeURIComponent(sessionId)}/messages`, apiKey, {
-          method: "POST",
-          body: JSON.stringify({ role: "user", content: persistedText, model }),
-        }).catch(() => {});
+        if (runner !== "hermes") {
+          await apiFetch(`/api/chats/${encodeURIComponent(sessionId)}/messages`, apiKey, {
+            method: "POST",
+            body: JSON.stringify({ role: "user", content: persistedText, model }),
+          }).catch(() => {});
+        }
 
         const headers: Record<string, string> = {
           ...authHeaders(apiKey),
           "X-Orp-Session-Id": sessionId,
-          "X-Orp-Mode": "web-chat",
+          "X-Orp-Mode": runner === "hermes" ? "hermes-agent" : "web-chat",
         };
         if (taskId && taskId !== "none") {
           headers["X-Orp-Task-Id"] = taskId;
         }
 
-        const resp = await fetch("/v1/chat/completions", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ model, messages: historyPayload, stream: true }),
-          signal: ctrl.signal,
-        });
+        const resp =
+          runner === "hermes"
+            ? await fetch("/api/hermes/run", {
+                method: "POST",
+                headers: { ...headers, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  prompt,
+                  model,
+                  session_id: sessionId,
+                  task_id: taskId,
+                  folder: folderId,
+                }),
+                signal: ctrl.signal,
+              })
+            : await fetch("/v1/chat/completions", {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ model, messages: historyPayload, stream: true }),
+                signal: ctrl.signal,
+              });
 
         if (!resp.ok || !resp.body) {
           const errText = await resp.text();

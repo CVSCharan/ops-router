@@ -68,6 +68,13 @@ export interface SavedWorkspaceSummary {
   active: boolean;
 }
 
+export interface HermesStatus {
+  installed: boolean;
+  connected: boolean;
+  binary_path: string | null;
+  version: string | null;
+}
+
 export interface CustomProviderItem {
   id: string;
   name: string;

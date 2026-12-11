@@ -30,6 +30,7 @@ from src import (
     harness_opt,
     master_brain,
     mcp_registry,
+    routes_hermes,
     routes_workspace,
     secret_guard,
     smoke_test,
@@ -1303,6 +1304,7 @@ def api_refresh_master_brain() -> dict[str, Any]:
 
 
 app.include_router(routes_workspace.build_workspace_router(_verify_auth))
+app.include_router(routes_hermes.build_hermes_router(_verify_auth))
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])

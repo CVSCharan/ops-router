@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Bot,
   CheckCircle2,
   Download,
   FileCode2,
@@ -43,6 +44,7 @@ import { WorkspacesView } from "@/components/views/WorkspacesView";
 import {
   apiFetch,
   downloadWithAuth,
+  type HermesStatus,
   type ActiveWorkspace,
   type ChatMsg,
   type ChatSessionDetail,
@@ -74,6 +76,8 @@ interface ChatViewProps {
     sessionId: string;
     model: string;
     taskId?: string;
+    folderId?: string;
+    runner?: "direct" | "hermes";
     prompt: string;
     images?: Array<{ name: string; dataUrl: string }>;
     apiKey: string;
@@ -158,6 +162,8 @@ export function ChatView({
   const [newWsName, setNewWsName] = useState("");
   const [newWsPath, setNewWsPath] = useState("");
   const [customProviders, setCustomProviders] = useState<CustomProviderItem[]>([]);
+  const [runner, setRunner] = useState<"direct" | "hermes">("direct");
+  const [hermesStatus, setHermesStatus] = useState<HermesStatus | null>(null);
   const attachedLabels = useMemo(() => attachedCtx.map((c) => c.label), [attachedCtx]);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
@@ -361,13 +367,15 @@ export function ChatView({
     let active = true;
     void (async () => {
       try {
-        const [ws, prov] = await Promise.all([
+        const [ws, prov, hermes] = await Promise.all([
           apiFetch<ActiveWorkspace>("/api/workspace", apiKey),
           apiFetch<{ providers: CustomProviderItem[] }>("/api/providers", apiKey),
+          apiFetch<HermesStatus>("/api/hermes/status", apiKey).catch(() => null),
         ]);
         if (active) {
           setWorkspace(ws);
           setCustomProviders(prov.providers || []);
+          setHermesStatus(hermes);
         }
       } catch {
         // ignore when disconnected
@@ -476,10 +484,13 @@ export function ChatView({
 
     const activeSession = sessionId.trim() || "web-ui-1";
     const boundTask = taskId !== "none" && !taskId.startsWith("folder:") ? taskId : undefined;
+    const boundFolder = taskId.startsWith("folder:") ? taskId.slice(7) : undefined;
     await onStartStream({
       sessionId: activeSession,
       model: chosenModel,
       taskId: boundTask,
+      folderId: boundFolder,
+      runner,
       prompt: ctxBlock,
       images: imgsToSend,
       apiKey,
@@ -901,6 +912,32 @@ export function ChatView({
             </TooltipTrigger>
             <TooltipContent>Isolates Loop Guard &amp; chat history per thread</TooltipContent>
           </Tooltip>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Runner
+            <InfoTip
+              label="Execution runner"
+              text="Direct Chat sends single-turn/tool prompts straight to OpenRouter. Hermes Agent runs multi-step autonomous tasks locally using your active workspace and gateway cap."
+            />
+          </span>
+          <Select
+            value={runner}
+            onValueChange={(val) => setRunner(val as "direct" | "hermes")}
+          >
+            <SelectTrigger className="w-40" aria-label="Select chat runner">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="direct">Direct Chat</SelectItem>
+              <SelectItem value="hermes" disabled={!hermesStatus?.connected}>
+                {hermesStatus?.connected
+                  ? "Hermes Agent (Connected)"
+                  : "Hermes Agent (Not installed)"}
+              </SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex w-full flex-col gap-1 sm:w-52">
@@ -1411,7 +1448,11 @@ export function ChatView({
                 sendMessage();
               }
             }}
-            placeholder="Ask anything... (/ for commands, paste .md/images, Enter to send)"
+            placeholder={
+              runner === "hermes"
+                ? `Assign an autonomous task to Hermes${hasWorkspace && workspace ? ` in ${workspace.name}` : ""}...`
+                : "Ask anything... (/ for commands, paste .md/images, Enter to send)"
+            }
             className="min-h-13 resize-none text-sm"
           />
           {streaming ? (
@@ -1440,8 +1481,17 @@ export function ChatView({
                 onClick={() => sendMessage()}
                 disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
               >
-                <Send className="h-4 w-4" />
-                Send
+                {runner === "hermes" ? (
+                  <>
+                    <Bot className="h-4 w-4" />
+                    Run Agent
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Send
+                  </>
+                )}
               </Button>
             </div>
           )}
