@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(cleanup);
@@ -97,6 +97,10 @@ describe("ModelDetailDialog & ModelCompareDialog", () => {
     expect(screen.getByText("Frontier coding and reasoning model.")).toBeInTheDocument();
     expect(screen.getByText("200k")).toBeInTheDocument();
     expect(screen.getByText("64k")).toBeInTheDocument();
+
+    const telemetryTab = screen.getByRole("tab", { name: /Rank & Telemetry/i });
+    fireEvent.mouseDown(telemetryTab, { button: 0 });
+    fireEvent.click(telemetryTab);
     expect(screen.getByText("Smoke Passed")).toBeInTheDocument();
     expect(screen.getByText("90%")).toBeInTheDocument();
   });

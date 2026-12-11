@@ -1,10 +1,13 @@
 import {
+  BarChart3,
   CheckCircle2,
   Copy,
+  Cpu,
   ExternalLink,
   MessageSquare,
   Scale,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -12,6 +15,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -81,9 +85,9 @@ export function ModelDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-label={`Model details for ${model.name}`}
-        className="top-12 max-h-[85vh] max-w-2xl overflow-y-auto p-0"
+        className="flex h-[78vh] max-h-[600px] max-w-3xl flex-col gap-0 overflow-hidden p-0"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               {model.is_free && <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />}
@@ -131,152 +135,188 @@ export function ModelDetailDialog({
           </Button>
         </div>
 
-        <div className="space-y-4 p-5 text-xs">
-          {model.description && (
-            <p className="leading-relaxed text-muted-foreground">{model.description}</p>
-          )}
+        <Tabs
+          defaultValue="overview"
+          orientation="vertical"
+          className="flex min-h-0 flex-1 flex-col sm:flex-row"
+        >
+          <TabsList className="flex h-auto w-full shrink-0 flex-row flex-wrap items-stretch justify-start gap-1 rounded-none border-b border-border bg-muted/20 p-2.5 sm:w-48 sm:flex-col sm:flex-nowrap sm:border-b-0 sm:border-r">
+            {[
+              { value: "overview", label: "Overview & Pricing", icon: SlidersHorizontal },
+              { value: "capabilities", label: "Capabilities", icon: Cpu },
+              { value: "telemetry", label: "Rank & Telemetry", icon: BarChart3 },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  className="w-auto justify-start gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-emerald-500/25 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-foreground data-[state=active]:shadow-none sm:w-full"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                Context Window
-              </div>
-              <div className="mt-1 font-mono text-sm font-semibold">
-                {fmtTokens(model.context_length)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                Max Output
-              </div>
-              <div className="mt-1 font-mono text-sm font-semibold">
-                {fmtTokens(model.max_completion_tokens)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                Input / 1M ({currency})
-              </div>
-              <div className="mt-1 font-mono text-sm font-semibold">
-                {fmtPrice(model.prompt_usd_1m, model.prompt_inr_1m)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                Output / 1M ({currency})
-              </div>
-              <div className="mt-1 font-mono text-sm font-semibold">
-                {fmtPrice(model.completion_usd_1m, model.completion_inr_1m)}
-              </div>
-            </div>
-          </div>
+          <div className="flex-1 overflow-y-auto p-5 text-xs">
+            <TabsContent value="overview" className="mt-0 space-y-4">
+              {model.description && (
+                <p className="leading-relaxed text-muted-foreground">{model.description}</p>
+              )}
 
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
-            <span className="text-[11px] font-medium text-muted-foreground">Specs:</span>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              In: {(model.input_modalities ?? ["text"]).join(", ")}
-            </Badge>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              Out: {(model.output_modalities ?? ["text"]).join(", ")}
-            </Badge>
-            {model.tokenizer && (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                Tokenizer: {model.tokenizer}
-              </Badge>
-            )}
-            {(model.cache_read_usd_1m ?? 0) > 0 && (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                Cache Read/1M: {fmtPrice(model.cache_read_usd_1m, model.cache_read_inr_1m)}
-              </Badge>
-            )}
-            {model.is_moderated && (
-              <Badge variant="secondary" className="font-mono text-[10px]">
-                Moderated
-              </Badge>
-            )}
-          </div>
-
-          {model.supported_parameters.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-muted-foreground">
-                Supported Parameters
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {model.supported_parameters.map((param) => (
-                  <Badge key={param} variant="secondary" className="font-mono text-[10px]">
-                    {param}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Master Brain Score</span>
-                <Badge variant="success" className="font-mono">
-                  {model.master_score} / 100
-                </Badge>
-              </div>
-              <div className="space-y-1.5">
-                {breakdownRows.map((row) => (
-                  <div key={row.label} className="space-y-0.5">
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
-                      <span>{row.label}</span>
-                      <span className="font-mono text-foreground">{row.value}</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-emerald-500"
-                        style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }}
-                      />
-                    </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Context Window
                   </div>
-                ))}
+                  <div className="mt-1 font-mono text-sm font-semibold">
+                    {fmtTokens(model.context_length)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Max Output
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold">
+                    {fmtTokens(model.max_completion_tokens)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Input / 1M ({currency})
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold">
+                    {fmtPrice(model.prompt_usd_1m, model.prompt_inr_1m)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Output / 1M ({currency})
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold">
+                    {fmtPrice(model.completion_usd_1m, model.completion_inr_1m)}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Local Gateway Telemetry</span>
-                {smokePassed ? (
-                  <Badge variant="success" className="gap-1 font-mono text-[10px]">
-                    <CheckCircle2 className="h-3 w-3" /> Smoke Passed
+              {(model.cache_read_usd_1m ?? 0) > 0 && (
+                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2">
+                  <span className="text-muted-foreground">Prompt Cache Read / 1M ({currency})</span>
+                  <span className="font-mono font-semibold">
+                    {fmtPrice(model.cache_read_usd_1m, model.cache_read_inr_1m)}
+                  </span>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="capabilities" className="mt-0 space-y-4">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Specs:</span>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  In: {(model.input_modalities ?? ["text"]).join(", ")}
+                </Badge>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  Out: {(model.output_modalities ?? ["text"]).join(", ")}
+                </Badge>
+                {model.tokenizer && (
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    Tokenizer: {model.tokenizer}
                   </Badge>
-                ) : (
-                  <Badge variant="outline" className="gap-1 font-mono text-[10px]">
-                    <ShieldCheck className="h-3 w-3" /> Not Smoke-Tested
+                )}
+                {model.is_moderated && (
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    Moderated
                   </Badge>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
-                <div className="rounded bg-muted/40 px-2.5 py-1.5">
-                  <div className="text-muted-foreground">Local Calls</div>
-                  <div className="font-mono text-sm font-semibold">{pulls}</div>
-                </div>
-                <div className="rounded bg-muted/40 px-2.5 py-1.5">
-                  <div className="text-muted-foreground">Success Rate</div>
-                  <div className="font-mono text-sm font-semibold">{successRate}</div>
-                </div>
-                <div className="rounded bg-muted/40 px-2.5 py-1.5">
-                  <div className="text-muted-foreground">Fallbacks</div>
-                  <div className="font-mono text-sm font-semibold">
-                    {model.local_telemetry?.fallbacks ?? 0}
+
+              {model.supported_parameters.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    Supported Parameters
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {model.supported_parameters.map((param) => (
+                      <Badge key={param} variant="secondary" className="font-mono text-[10px]">
+                        {param}
+                      </Badge>
+                    ))}
                   </div>
                 </div>
-                <div className="rounded bg-muted/40 px-2.5 py-1.5">
-                  <div className="text-muted-foreground">Loop Guards</div>
-                  <div className="font-mono text-sm font-semibold">
-                    {model.local_telemetry?.loops ?? 0}
+              ) : (
+                <p className="text-muted-foreground">No additional parameter metadata advertised.</p>
+              )}
+            </TabsContent>
+
+            <TabsContent value="telemetry" className="mt-0 space-y-4">
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Weighted Rank Score</span>
+                  <Badge variant="success" className="font-mono">
+                    {model.master_score} / 100
+                  </Badge>
+                </div>
+                <div className="space-y-1.5">
+                  {breakdownRows.map((row) => (
+                    <div key={row.label} className="space-y-0.5">
+                      <div className="flex justify-between text-[11px] text-muted-foreground">
+                        <span>{row.label}</span>
+                        <span className="font-mono text-foreground">{row.value}</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-emerald-500"
+                          style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Local Gateway Telemetry</span>
+                  {smokePassed ? (
+                    <Badge variant="success" className="gap-1 font-mono text-[10px]">
+                      <CheckCircle2 className="h-3 w-3" /> Smoke Passed
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="gap-1 font-mono text-[10px]">
+                      <ShieldCheck className="h-3 w-3" /> Not Smoke-Tested
+                    </Badge>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                  <div className="rounded bg-muted/40 px-2.5 py-1.5">
+                    <div className="text-muted-foreground">Local Calls</div>
+                    <div className="font-mono text-sm font-semibold">{pulls}</div>
+                  </div>
+                  <div className="rounded bg-muted/40 px-2.5 py-1.5">
+                    <div className="text-muted-foreground">Success Rate</div>
+                    <div className="font-mono text-sm font-semibold">{successRate}</div>
+                  </div>
+                  <div className="rounded bg-muted/40 px-2.5 py-1.5">
+                    <div className="text-muted-foreground">Fallbacks</div>
+                    <div className="font-mono text-sm font-semibold">
+                      {model.local_telemetry?.fallbacks ?? 0}
+                    </div>
+                  </div>
+                  <div className="rounded bg-muted/40 px-2.5 py-1.5">
+                    <div className="text-muted-foreground">Loop Guards</div>
+                    <div className="font-mono text-sm font-semibold">
+                      {model.local_telemetry?.loops ?? 0}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </TabsContent>
           </div>
-        </div>
+        </Tabs>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant={inCompare ? "secondary" : "outline"}
