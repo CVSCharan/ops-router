@@ -122,3 +122,11 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 - **Pure-Python UCB1 Scorer (`src/bandit.py`):** Computes a quality-first reward in `[0.0, 1.0]` from SQLite `requests` and `loop_events` (`success_rate - 0.25 * fallback_rate - 0.40 * loop_rate - cost_penalty`), ranking **only** vetted candidates already defined in `config/profiles.yaml`.
 - **Zero Heavy ML Dependencies:** Uses stdlib `math` only (no PyTorch, no weight-training RL). Inspect via `uv run ops-router rank` or `GET /api/bandit`.
 - **External Harnesses (`ide/hermes-agent-setup.md`):** Open-source harnesses like `NousResearch/hermes-agent` connect to `http://127.0.0.1:4000/v1` with `GATEWAY_API_KEY`, sharing the \$15/month cap and loop guard.
+
+---
+
+## 5. Embedded Web UI & Security Boundary
+
+- **Why Embedded UI (`src/ui/index.html`) Instead of Next.js/React:** Keeps the entire tool a single `uv`-managed Python process (`127.0.0.1:4000`) with zero Node.js build steps, zero CORS surface, and fast 3-OS CI.
+- **UI-vs-CLI Boundary:** Read/eval operations (`spend`, `events`, `profiles`, `bandit`, and optional `doctor` / `sync-models` / `smoke-test` triggers) belong in the authenticated UI; secret-writing (`ops-router init`) and git-mutating (`ops-router update`) commands remain **CLI-only**.
+- **Runtime Hardening:** `GET /` enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and XSS-safe DOM rendering (`textContent`); `httpx.AsyncClient` connection pooling and `X-Request-Id` headers are enabled across `/v1/*`.

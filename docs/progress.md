@@ -54,7 +54,7 @@
 - [x] Add `.github/ISSUE_TEMPLATE/agent-task.yml` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
 - [x] Add `.github/CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `src/db.py`, `src/cli.py`, `.github/`, `config/profiles.yaml`) and `.github/dependabot.yml`.
 - [x] Add `ops-router update` (`src/update.py`) to pull only verified **tagged releases** (`v*`), run `pytest`, and roll back on failure.
-- [ ] On GitHub UI: create `agent-ok`/`needs-human` labels, enable branch protection on `main`, and link Jules.
+- [x] On GitHub UI: create `agent-ok` / `needs-human` labels (`DONE`). Remaining on GitHub UI: enable branch protection on `main` and link Jules.
 
 ### Phase 6: Embedded Local Web UI (M6 Done)
 - [x] Serve self-contained local Web UI (`src/ui/index.html`) at `http://127.0.0.1:4000/` alongside `/v1/*` IDE endpoints.
@@ -79,6 +79,8 @@
 | 2026-12-11 | Added SSE `tool_calls` pass-through, `supported_parameters` filtering, smoke-test gate, `127.0.0.1` binding, and Windows `start-gateway.ps1` to close production gaps. | Ensures IDE agents don't break on streaming/tool calls and prevents unvetted models from causing loops. |
 | 2026-12-11 | Resolved doc inconsistencies: standardized profile names (`autocomplete`, `fast`, `plan`, `coding`, `reasoning`, `free`, `auto`), defined `router/auto` heuristic, hash-based loop detection, budget-aware fallbacks, and smoke-testing of fallback models. | Eliminates ambiguity before Phase 1 implementation. |
 | 2026-12-11 | Locked Phase 0 defaults: Custom Python Gateway, Roo Code + Continue, cloud-only start (Ollama-ready), \$15/mo hard cap (\$10 soft alert / \$5 buffer). | Enables immediate Phase 1 scaffolding with clean, minimal setup overhead. |
+| 2026-12-11 | Implemented pure-Python UCB1 outcome scorer (`src/bandit.py`) and documented `NousResearch/hermes-agent` integration (`M7`). | Enables data-driven ranking over vetted models without heavy GPU/RL dependencies. |
 | 2026-12-11 | Adopted two-lane remote workflow (Lane A: local gateway at desk; Lane B: Phone → GitHub Issue → Cloud Agent → PR → tagged release) and added Phase 5. | Enables safe mobile tasking via GitHub without exposing `127.0.0.1:4000` or sharing OpenRouter secrets with cloud agents. |
+| 2026-12-11 | Released `v0.1.0` on `main`, created `agent-ok`/`needs-human` labels, added streaming 5xx fallback + connection pooling + `X-Request-Id`, and kept UI embedded (no Next.js/React). | Keeps single-process simplicity while matching production reliability and UI/CLI security boundaries. |
 | 2026-12-11 | Standardized on cross-platform `uv` + `ops-router` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |
 | 2026-12-11 | Completed M1a & M1b (PR #1 green across Ubuntu, macOS, Windows + gitleaks); deferred M1c containers until after M2. | Core gateway, CLI, packaging, and 3-OS portability verified before starting M2 SQLite telemetry. |

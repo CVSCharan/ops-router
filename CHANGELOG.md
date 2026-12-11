@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed & Improved
+- Streaming (`stream: true`) `502`/`503`/`504` fallback retry to `fallbacks[0]` with SQLite `fallback_used=1` tracking.
+- Safe non-JSON upstream error handling (`_safe_json_error`) preventing crashes on HTML error pages.
+- Shared `httpx.AsyncClient` connection pooling via FastAPI `lifespan` and `X-Request-Id` response headers.
+
 ### Maintenance Chores
 - **Weekly/Monthly:** Run `ops-router sync-models`, review `config/profiles.yaml` diff, run `ops-router smoke-test` on any new primary/fallback models, and merge via PR.
 

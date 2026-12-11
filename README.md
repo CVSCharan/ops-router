@@ -77,7 +77,7 @@ ops-router/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (38 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (44 tests, external sockets blocked)
 └── .github/                # 3-OS CI matrix + gitleaks, issue/PR templates, CODEOWNERS
 ```
 

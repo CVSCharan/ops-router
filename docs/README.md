@@ -29,5 +29,5 @@
 
 ## 3. Current Status
 
-- **Implemented:** **M1a, M1b, M2a, M2b, M2c, M3, M4 (config + service), M5 (templates + updater), and M6 (Embedded Web UI)** — 38 hermetic tests passing, 3-OS CI + `gitleaks` verified.
-- **Pending:** Merging stacked PRs (#3–#7) on GitHub, enabling branch protection + Jules, and running the 1-week live spend test (M1c containers deferred).
+- **Implemented & Released (`v0.1.0`):** **M1a, M1b, M2a, M2b, M2c, M3, M4, M5, M6 (Embedded Web UI), and M7 (UCB1 Bandit + Hermes Agent guide)** — 44 hermetic tests passing, 3-OS CI + `gitleaks` verified, `agent-ok`/`needs-human` labels created.
+- **Pending:** Running `uv run ops-router init` with your OpenRouter key, 1-week live spend test, and optional GitHub branch protection / Jules / M1c containers.
