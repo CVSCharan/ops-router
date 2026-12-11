@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type {
   BrainSubTab,
+  ChatSessionSummary,
   CurrencyCode,
   DailyMetric,
   EventsResponse,
@@ -53,6 +54,11 @@ export interface GatewayContextValue {
   worktrees: WorktreeItem[];
   activeChatId: string;
   setActiveChatId: (id: string) => void;
+  savedChats: ChatSessionSummary[];
+  refreshChats: () => Promise<void>;
+  selectChat: (id: string) => Promise<void>;
+  newChat: () => void;
+  deleteChat: (id: string) => Promise<void>;
   selectedChatModel: string;
   setSelectedChatModel: (model: string) => void;
   refreshAll: (overrideKey?: string) => Promise<void>;

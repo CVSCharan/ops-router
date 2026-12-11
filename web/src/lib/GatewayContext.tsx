@@ -5,6 +5,8 @@ import {
   getStoredKey,
   setStoredKey,
   type BrainSubTab,
+  type ChatSessionDetail,
+  type ChatSessionSummary,
   type CurrencyCode,
   type DailyMetric,
   type EventsResponse,
@@ -91,6 +93,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [masterBrain, setMasterBrain] = useState<MasterBrainResponse | null>(null);
   const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
   const [activeChatId, setActiveChatId] = useState("web-ui-1");
+  const [savedChats, setSavedChats] = useState<ChatSessionSummary[]>([]);
   const [selectedChatModel, setSelectedChatModel] = useState("router/auto");
 
   const setTab = useCallback(
@@ -207,7 +210,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       }
       setConnecting(true);
       try {
-        const [sp, prof, ev, ban, fm, dy, wt, mb] = await Promise.all([
+        const [sp, prof, ev, ban, fm, dy, wt, mb, ch] = await Promise.all([
           apiFetch<SpendResponse>("/api/spend", k),
           apiFetch<{ profiles: Record<string, ProfileEntry> }>("/api/profiles", k),
           apiFetch<EventsResponse>("/api/events", k),
@@ -216,6 +219,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
           apiFetch<{ days: DailyMetric[] }>("/api/analytics/daily?days=14", k),
           apiFetch<{ worktrees: WorktreeItem[] }>("/api/worktrees", k),
           apiFetch<MasterBrainResponse>("/api/master-brain", k),
+          apiFetch<{ chats: ChatSessionSummary[] }>("/api/chats", k).catch(() => ({ chats: [] })),
         ]);
         setSpend(sp);
         setProfiles(prof.profiles || {});
@@ -225,6 +229,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         setDaily(dy.days || []);
         setWorktrees(wt.worktrees || []);
         setMasterBrain(mb);
+        setSavedChats(ch.chats || []);
         setConnected(true);
       } catch (err) {
         if (!overrideKey) {
@@ -296,6 +301,66 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     setMasterBrain(mb);
   }, [apiKey]);
 
+  const refreshChats = useCallback(async () => {
+    if (!apiKey) return;
+    try {
+      const res = await apiFetch<{ chats: ChatSessionSummary[] }>("/api/chats", apiKey);
+      setSavedChats(res.chats || []);
+    } catch {
+      // ignore when disconnected
+    }
+  }, [apiKey]);
+
+  const selectChat = useCallback(
+    async (id: string) => {
+      setActiveChatId(id);
+      setTab("chat");
+      if (!apiKey || parallel.streamingSessions[id] || parallel.chatBuffers[id]?.length) return;
+      try {
+        const detail = await apiFetch<ChatSessionDetail>(
+          `/api/chats/${encodeURIComponent(id)}`,
+          apiKey,
+        );
+        setSelectedChatModel(detail.model || "router/auto");
+        parallel.setSessionMessages(
+          id,
+          (detail.messages || []).map((m) => ({
+            id: String(m.id),
+            role: m.role,
+            content: m.content,
+            meta: m.meta ?? undefined,
+          })),
+        );
+      } catch (err) {
+        toast.error((err as Error).message);
+      }
+    },
+    [apiKey, parallel, setTab],
+  );
+
+  const newChat = useCallback(() => {
+    const id = `web-ui-${Date.now().toString(36).slice(-4)}`;
+    setActiveChatId(id);
+    setTab("chat");
+  }, [setTab]);
+
+  const deleteChat = useCallback(
+    async (id: string) => {
+      if (!apiKey) return;
+      try {
+        await apiFetch(`/api/chats/${encodeURIComponent(id)}`, apiKey, { method: "DELETE" });
+        if (activeChatId === id) {
+          setActiveChatId("web-ui-1");
+        }
+        await refreshChats();
+        toast.success("Chat deleted");
+      } catch (err) {
+        toast.error((err as Error).message);
+      }
+    },
+    [activeChatId, apiKey, refreshChats],
+  );
+
   return (
     <GatewayContext.Provider
       value={{
@@ -329,6 +394,11 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
         worktrees,
         activeChatId,
         setActiveChatId,
+        savedChats,
+        refreshChats,
+        selectChat,
+        newChat,
+        deleteChat,
         selectedChatModel,
         setSelectedChatModel,
         refreshAll,

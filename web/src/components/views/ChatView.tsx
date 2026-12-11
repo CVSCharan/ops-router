@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -8,15 +8,12 @@ import {
   FolderPlus,
   GitBranch,
   ImagePlus,
-  Loader2,
-  MessageSquare,
   Paperclip,
   Plus,
   RefreshCw,
   Search,
   Send,
   Square,
-  Trash2,
   Wand2,
   X,
 } from "lucide-react";
@@ -47,8 +44,6 @@ import {
   type HermesStatus,
   type ActiveWorkspace,
   type ChatMsg,
-  type ChatSessionDetail,
-  type ChatSessionSummary,
   type CustomProviderItem,
   type FreeModel,
   type MasterBrainModel,
@@ -71,7 +66,6 @@ interface ChatViewProps {
   onSessionIdChange: (id: string) => void;
   chatBuffers: Record<string, ChatMsg[]>;
   streamingSessions: Record<string, boolean>;
-  onSetMessages: (sessionId: string, msgs: ChatMsg[]) => void;
   onStartStream: (opts: {
     sessionId: string;
     model: string;
@@ -123,14 +117,13 @@ export function ChatView({
   onSessionIdChange,
   chatBuffers,
   streamingSessions,
-  onSetMessages,
   onStartStream,
   onAbortStream,
   onRefreshFree,
   onAfterTurn,
   onRunTrackedJob,
 }: ChatViewProps) {
-  const { currency } = useGateway();
+  const { currency, refreshChats } = useGateway();
   const [localModel, setLocalModel] = useState("router/auto");
   const model = selectedModel ?? localModel;
   const setModel = (next: string) => {
@@ -142,8 +135,6 @@ export function ChatView({
   const [prompt, setPrompt] = useState("");
   const [loadingFree, setLoadingFree] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [chats, setChats] = useState<ChatSessionSummary[]>([]);
-  const [maxSessions, setMaxSessions] = useState(25);
   const [attachedCtx, setAttachedCtx] = useState<
     Array<{ id: string; kind: string; label: string; content: string }>
   >([]);
@@ -153,7 +144,6 @@ export function ChatView({
   >([]);
   const [dragOver, setDragOver] = useState(false);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
-  const [chatsOpen, setChatsOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [slugOpen, setSlugOpen] = useState(false);
@@ -313,20 +303,6 @@ export function ChatView({
     activeMeta?.supported_parameters?.includes("reasoning") || activeMeta?.level === "reasoning",
   );
 
-  const loadChats = useCallback(async () => {
-    if (!apiKey) return;
-    try {
-      const res = await apiFetch<{ max_sessions: number; chats: ChatSessionSummary[] }>(
-        "/api/chats",
-        apiKey,
-      );
-      setChats(res.chats || []);
-      setMaxSessions(res.max_sessions || 25);
-    } catch {
-      // ignore if disconnected
-    }
-  }, [apiKey]);
-
   useEffect(() => {
     if (!apiKey || mentionQuery === null) return;
     let active = true;
@@ -353,16 +329,6 @@ export function ChatView({
   }, [apiKey, mentionQuery, taskId]);
 
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      if (active) await loadChats();
-    })();
-    return () => {
-      active = false;
-    };
-  }, [loadChats]);
-
-  useEffect(() => {
     if (!apiKey) return;
     let active = true;
     void (async () => {
@@ -385,27 +351,6 @@ export function ChatView({
       active = false;
     };
   }, [apiKey]);
-
-  async function selectChat(id: string) {
-    onSessionIdChange(id);
-    if (!apiKey || streamingSessions[id] || chatBuffers[id]?.length) return;
-    try {
-      const detail = await apiFetch<ChatSessionDetail>(`/api/chats/${encodeURIComponent(id)}`, apiKey);
-      setModel(detail.model || "router/auto");
-      setCustomModel("");
-      onSetMessages(
-        id,
-        (detail.messages || []).map((m) => ({
-          id: String(m.id),
-          role: m.role,
-          content: m.content,
-          meta: m.meta ?? undefined,
-        })),
-      );
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
-  }
 
   async function handleLocalFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
@@ -495,7 +440,7 @@ export function ChatView({
       images: imgsToSend,
       apiKey,
       onDone: async () => {
-        await loadChats();
+        await refreshChats();
         await onAfterTurn();
       },
     });
@@ -581,97 +526,6 @@ export function ChatView({
 
   return (
     <div className="flex flex-1 min-h-0 gap-3">
-      <Card className="hidden w-60 shrink-0 flex-col p-2.5 lg:flex min-h-0">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-xs font-semibold">Saved Chats</span>
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {chats.length}/{maxSessions}
-          </Badge>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mb-2 w-full justify-start gap-1.5 text-xs"
-          onClick={() => {
-            onSessionIdChange(`chat-${crypto.randomUUID().slice(0, 8)}`);
-            toast.info("Started new parallel chat session");
-          }}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Chat
-        </Button>
-        <div className="flex-1 space-y-1 overflow-y-auto">
-          {chats.length === 0 ? (
-            <p className="px-1 py-4 text-center text-[11px] text-muted-foreground">
-              Send a message to save bounded chat history here.
-            </p>
-          ) : (
-            chats.map((c) => (
-              <div
-                key={c.id}
-                className={`group flex items-center gap-1 rounded-md px-1.5 py-1 ${
-                  sessionId === c.id ? "bg-accent" : "hover:bg-accent/50"
-                }`}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void selectChat(c.id)}
-                  className="h-7 flex-1 justify-start gap-1.5 overflow-hidden px-1.5 text-left text-xs font-normal"
-                >
-                  {streamingSessions[c.id] ? (
-                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-amber-500" />
-                  ) : (
-                    <MessageSquare className="h-3 w-3 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="truncate">{c.title}</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 opacity-70 hover:opacity-100"
-                  aria-label={`Export ${c.title}`}
-                  onClick={async () => {
-                    try {
-                      await downloadWithAuth(
-                        `/api/chats/${encodeURIComponent(c.id)}/export?format=md`,
-                        apiKey,
-                        `${c.id}.md`,
-                      );
-                      toast.success("Exported chat as Markdown");
-                    } catch (err) {
-                      toast.error((err as Error).message);
-                    }
-                  }}
-                >
-                  <Download className="h-3 w-3" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 opacity-70 hover:text-destructive hover:opacity-100"
-                  aria-label={`Delete ${c.title}`}
-                  onClick={async () => {
-                    try {
-                      await apiFetch(`/api/chats/${encodeURIComponent(c.id)}`, apiKey, {
-                        method: "DELETE",
-                      });
-                      if (sessionId === c.id) onSetMessages(c.id, []);
-                      await loadChats();
-                      toast.success("Deleted chat");
-                    } catch (err) {
-                      toast.error((err as Error).message);
-                    }
-                  }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-      </Card>
-
       <div className="flex flex-1 flex-col gap-3 min-w-0 min-h-0">
       <Card className="flex shrink-0 flex-wrap items-end gap-2 p-2.5 sm:p-3">
         <div className="flex w-full flex-col gap-1 sm:w-64">
@@ -1045,15 +899,6 @@ export function ChatView({
           </TooltipTrigger>
           <TooltipContent>Create, switch, import/export workspaces &amp; manage .worktrees/</TooltipContent>
         </Tooltip>
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="lg:hidden"
-          onClick={() => setChatsOpen(true)}
-        >
-          Chats ({chats.length})
-        </Button>
 
         <Button
           variant="secondary"
@@ -1843,63 +1688,6 @@ export function ChatView({
           <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
             {previewCtx?.content}
           </pre>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={chatsOpen} onOpenChange={setChatsOpen}>
-        <DialogContent aria-label="Saved chats" className="max-w-md p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-border pb-2">
-            <h3 className="text-sm font-semibold">Saved Chats ({chats.length}/{maxSessions})</h3>
-            <Button variant="ghost" size="sm" onClick={() => setChatsOpen(false)}>
-              Close
-            </Button>
-          </div>
-          <div className="max-h-80 space-y-1 overflow-y-auto">
-            {chats.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                Send a message to save bounded chat history here.
-              </p>
-            ) : (
-              chats.map((c) => (
-                <div
-                  key={c.id}
-                  className={`flex items-center gap-1 rounded-md px-1.5 py-1 ${
-                    sessionId === c.id ? "bg-accent" : "hover:bg-accent/50"
-                  }`}
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void selectChat(c.id);
-                      setChatsOpen(false);
-                    }}
-                    className="h-8 flex-1 justify-start truncate text-xs font-normal"
-                  >
-                    {c.title}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 w-7 p-0"
-                    aria-label={`Delete ${c.title}`}
-                    onClick={async () => {
-                      try {
-                        await apiFetch(`/api/chats/${encodeURIComponent(c.id)}`, apiKey, {
-                          method: "DELETE",
-                        });
-                        await loadChats();
-                      } catch (err) {
-                        toast.error((err as Error).message);
-                      }
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              ))
-            )}
-          </div>
         </DialogContent>
       </Dialog>
 
