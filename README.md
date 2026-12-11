@@ -9,7 +9,7 @@
 1. **Routes requests to the right model:** Exposes virtual profiles (`router/auto`, `router/coding`, `router/plan`, `router/reasoning`, `router/fast`, `router/free`) so planning/coding stays on vetted models while simple tasks use fast or `$0` models.
 2. **Protects your wallet before every call:** Tracks spend in an embedded SQLite ledger (`gateway.db`)—warning at `$10`, halting expensive escalations in the `$10–$15` buffer, and stopping paid routes at your `$15/month` hard cap.
 3. **Stops stuck agent loops:** Hashes repeated tool calls and edit diffs per session, escalating once to `router/reasoning` or halting cleanly after 3 repeats.
-4. **Serves your local cockpit:** Hosts a pre-built `shadcn/ui` Web UI on `http://127.0.0.1:4000/` with Multi-Chat, **Model Brain** (categorized Top-5 rankings & `$0` free models), **Request Spend Ledger** (`$ USD` / `₹ INR`, CSV/JSON export), and **Parallel Workspaces** (`.worktrees/`).
+4. **Serves your local cockpit:** Hosts a pre-built `shadcn/ui` Web UI on `http://127.0.0.1:4000/` with Multi-Chat, **Model Brain** (categorized Top-5 rankings, model inspector modal, and 2–4 model side-by-side comparison), **Request Spend Ledger** (`$ USD` / `₹ INR`, CSV/JSON export), **Settings** (`⌘,`), and **Parallel Workspaces** (`.worktrees/`).
 
 ---
 
@@ -118,7 +118,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (70 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (74 tests, external sockets blocked) + web Vitest suite
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```

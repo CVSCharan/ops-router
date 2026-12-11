@@ -66,8 +66,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Install and build shadcn/ui frontend
+      - name: Lint, test, and build shadcn/ui frontend
         working-directory: web
         run: |
           npm ci
+          npm run lint
+          npm test
           npm run build
