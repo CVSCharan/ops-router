@@ -26,6 +26,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  SquarePen,
   Sun,
   Terminal,
   Trash2,
@@ -208,104 +209,26 @@ function GatewayShell() {
             </Badge>
           </div>
 
-          <nav className="space-y-1 p-2.5">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              const subItems =
-                item.id === "spend"
-                  ? SPEND_SUB_ITEMS
-                  : item.id === "brain"
-                    ? BRAIN_SUB_ITEMS
-                    : item.id === "profiles"
-                      ? PROFILES_SUB_ITEMS
-                      : null;
-              const isExpanded = Boolean(subItems && expandedMenus[item.id]);
-              return (
-                <div key={item.id} className="space-y-1">
-                  <Button
-                    variant={active ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-expanded={subItems ? isExpanded : undefined}
-                    onClick={() => {
-                      if (subItems) {
-                        if (active) {
-                          setExpandedMenus((prev) => ({
-                            ...prev,
-                            [item.id]: !prev[item.id],
-                          }));
-                        } else {
-                          setTab(item.id);
-                          setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
-                          if (window.innerWidth < 768) setSidebarOpen(false);
-                        }
-                      } else {
-                        setTab(item.id);
-                        if (window.innerWidth < 768) setSidebarOpen(false);
-                      }
-                    }}
-                    className={
-                      active
-                        ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
-                        : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                    }
-                  >
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-500" : ""}`} />
-                    <span className="flex-1 truncate text-left">{item.label}</span>
-                    {subItems &&
-                      (isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      ))}
-                  </Button>
-                  {subItems && isExpanded && (
-                    <div className="ml-4 space-y-0.5 border-l border-border pl-2">
-                      {subItems.map((sub) => {
-                        const SubIcon = sub.icon;
-                        const subActive =
-                          active &&
-                          (item.id === "spend"
-                            ? spendSubTab === sub.id
-                            : item.id === "brain"
-                              ? brainSubTab === sub.id
-                              : profilesSubTab === sub.id);
-                        return (
-                          <Button
-                            key={sub.id}
-                            variant={subActive ? "secondary" : "ghost"}
-                            size="sm"
-                            onClick={() => {
-                              setTab(item.id);
-                              setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
-                              if (item.id === "spend") {
-                                setSpendSubTab(sub.id as SpendSubTab);
-                              } else if (item.id === "brain") {
-                                setBrainSubTab(sub.id as BrainSubTab);
-                              } else {
-                                setProfilesSubTab(sub.id as ProfilesSubTab);
-                              }
-                              if (window.innerWidth < 768) setSidebarOpen(false);
-                            }}
-                            className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
-                              subActive
-                                ? "font-medium text-emerald-700 dark:text-emerald-400"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            <SubIcon className="h-3.5 w-3.5" />
-                            {sub.label}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+          <div className="p-2.5 pb-1.5">
+            <Button
+              variant={tab === "chat" ? "secondary" : "default"}
+              size="sm"
+              onClick={() => {
+                newChat();
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
+              className={
+                tab === "chat"
+                  ? "w-full justify-start gap-2 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                  : "w-full justify-start gap-2 text-xs font-medium"
+              }
+            >
+              <SquarePen className={`h-4 w-4 shrink-0 ${tab === "chat" ? "text-emerald-500" : ""}`} />
+              New Chat
+            </Button>
+          </div>
 
-          <div className="flex min-h-0 flex-1 flex-col border-t border-border/70 px-2.5 pt-2.5 pb-2">
+          <div className="flex min-h-0 flex-1 flex-col px-2.5 pt-1.5 pb-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Recent Chats
@@ -378,6 +301,108 @@ function GatewayShell() {
                 })
               )}
             </div>
+          </div>
+
+          <div className="border-t border-border/70 p-2.5">
+            <div className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Gateway
+            </div>
+            <nav className="space-y-1">
+              {NAV_ITEMS.filter((item) => item.id !== "chat").map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                const subItems =
+                  item.id === "spend"
+                    ? SPEND_SUB_ITEMS
+                    : item.id === "brain"
+                      ? BRAIN_SUB_ITEMS
+                      : item.id === "profiles"
+                        ? PROFILES_SUB_ITEMS
+                        : null;
+                const isExpanded = Boolean(subItems && expandedMenus[item.id]);
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <Button
+                      variant={active ? "secondary" : "ghost"}
+                      size="sm"
+                      aria-expanded={subItems ? isExpanded : undefined}
+                      onClick={() => {
+                        if (subItems) {
+                          if (active) {
+                            setExpandedMenus((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }));
+                          } else {
+                            setTab(item.id);
+                            setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                            if (window.innerWidth < 768) setSidebarOpen(false);
+                          }
+                        } else {
+                          setTab(item.id);
+                          if (window.innerWidth < 768) setSidebarOpen(false);
+                        }
+                      }}
+                      className={
+                        active
+                          ? "w-full justify-start gap-2.5 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                          : "w-full justify-start gap-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                      }
+                    >
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-500" : ""}`} />
+                      <span className="flex-1 truncate text-left">{item.label}</span>
+                      {subItems &&
+                        (isExpanded ? (
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        ))}
+                    </Button>
+                    {subItems && isExpanded && (
+                      <div className="ml-4 space-y-0.5 border-l border-border pl-2">
+                        {subItems.map((sub) => {
+                          const SubIcon = sub.icon;
+                          const subActive =
+                            active &&
+                            (item.id === "spend"
+                              ? spendSubTab === sub.id
+                              : item.id === "brain"
+                                ? brainSubTab === sub.id
+                                : profilesSubTab === sub.id);
+                          return (
+                            <Button
+                              key={sub.id}
+                              variant={subActive ? "secondary" : "ghost"}
+                              size="sm"
+                              onClick={() => {
+                                setTab(item.id);
+                                setExpandedMenus((prev) => ({ ...prev, [item.id]: true }));
+                                if (item.id === "spend") {
+                                  setSpendSubTab(sub.id as SpendSubTab);
+                                } else if (item.id === "brain") {
+                                  setBrainSubTab(sub.id as BrainSubTab);
+                                } else {
+                                  setProfilesSubTab(sub.id as ProfilesSubTab);
+                                }
+                                if (window.innerWidth < 768) setSidebarOpen(false);
+                              }}
+                              className={`h-7 w-full justify-start gap-2 px-2 text-[11px] ${
+                                subActive
+                                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <SubIcon className="h-3.5 w-3.5" />
+                              {sub.label}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
           </div>
 
           <div className="border-t border-border p-3 space-y-2">
