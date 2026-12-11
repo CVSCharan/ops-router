@@ -161,6 +161,7 @@ export interface ChatMsg {
   role: "user" | "assistant";
   content: string;
   meta?: string;
+  images?: Array<{ name: string; dataUrl: string }>;
 }
 
 export interface RunningJob {
@@ -220,6 +221,8 @@ export interface MasterBrainModel {
   categories: string[];
   level: string;
   context_length: number;
+  input_modalities?: string[];
+  output_modalities?: string[];
   supported_parameters: string[];
   prompt_usd_1m: number;
   completion_usd_1m: number;

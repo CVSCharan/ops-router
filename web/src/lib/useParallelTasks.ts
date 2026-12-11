@@ -43,6 +43,7 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       model,
       taskId,
       prompt,
+      images,
       apiKey,
       onDone,
     }: {
@@ -50,20 +51,40 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       model: string;
       taskId?: string;
       prompt: string;
+      images?: Array<{ name: string; dataUrl: string }>;
       apiKey: string;
       onDone?: () => Promise<void>;
     }) => {
-      const userMsg: ChatMsg = { id: crypto.randomUUID(), role: "user", content: prompt };
+      const userMsg: ChatMsg = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: prompt,
+        images: images && images.length > 0 ? images : undefined,
+      };
       const assistantId = crypto.randomUUID();
       const jobId = `chat-${sessionId}-${Date.now()}`;
 
-      let historyPayload: Array<{ role: string; content: string }> = [];
+      type ApiContent =
+        | string
+        | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+      let historyPayload: Array<{ role: string; content: ApiContent }> = [];
       setChatBuffers((prev) => {
         const existing = prev[sessionId] ?? [];
-        historyPayload = [...existing, userMsg].map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
+        historyPayload = [...existing, userMsg].map((m) => {
+          if (m.role === "user" && m.images && m.images.length > 0) {
+            return {
+              role: m.role,
+              content: [
+                { type: "text" as const, text: m.content },
+                ...m.images.map((img) => ({
+                  type: "image_url" as const,
+                  image_url: { url: img.dataUrl },
+                })),
+              ],
+            };
+          }
+          return { role: m.role, content: m.content };
+        });
         return {
           ...prev,
           [sessionId]: [...existing, userMsg, { id: assistantId, role: "assistant", content: "" }],
@@ -85,10 +106,15 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
         },
       ]);
 
+      const persistedText =
+        images && images.length > 0
+          ? `${images.map((i) => `[Image: ${i.name}]`).join(" ")}\n${prompt}`
+          : prompt;
+
       try {
         await apiFetch(`/api/chats/${encodeURIComponent(sessionId)}/messages`, apiKey, {
           method: "POST",
-          body: JSON.stringify({ role: "user", content: prompt, model }),
+          body: JSON.stringify({ role: "user", content: persistedText, model }),
         }).catch(() => {});
 
         const headers: Record<string, string> = {

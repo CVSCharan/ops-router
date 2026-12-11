@@ -107,6 +107,9 @@ def score_model(
     completion_usd_1m = _price_per_million(pricing.get("completion"))
     context_len = int(raw.get("context_length") or 0)
     params = [str(p) for p in (raw.get("supported_parameters") or [])]
+    arch = raw.get("architecture") if isinstance(raw.get("architecture"), dict) else {}
+    in_mods = [str(m).lower() for m in (arch.get("input_modalities") or ["text"])]
+    out_mods = [str(m).lower() for m in (arch.get("output_modalities") or ["text"])]
 
     cats, level = _infer_categories_and_level(raw)
 
@@ -141,6 +144,8 @@ def score_model(
         "categories": cats,
         "level": level,
         "context_length": context_len,
+        "input_modalities": in_mods,
+        "output_modalities": out_mods,
         "supported_parameters": params,
         "prompt_usd_1m": prompt_usd_1m,
         "completion_usd_1m": completion_usd_1m,

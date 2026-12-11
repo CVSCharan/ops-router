@@ -10,9 +10,12 @@ import {
   GitBranch,
   GitCompare,
   GitPullRequest,
+  ImagePlus,
   Loader2,
   MessageSquare,
+  Paperclip,
   Plus,
+  RotateCcw,
   Send,
   Sparkles,
   Square,
@@ -71,6 +74,7 @@ interface ChatViewProps {
     model: string;
     taskId?: string;
     prompt: string;
+    images?: Array<{ name: string; dataUrl: string }>;
     apiKey: string;
     onDone?: () => Promise<void>;
   }) => Promise<void>;
@@ -153,12 +157,18 @@ export function ChatView({
   const [attachedCtx, setAttachedCtx] = useState<
     Array<{ id: string; kind: string; label: string; content: string }>
   >([]);
+  const [attachedImages, setAttachedImages] = useState<
+    Array<{ id: string; name: string; dataUrl: string }>
+  >([]);
+  const [dragOver, setDragOver] = useState(false);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [wtOpen, setWtOpen] = useState(false);
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileUploadRef = useRef<HTMLInputElement | null>(null);
+  const imageUploadRef = useRef<HTMLInputElement | null>(null);
 
   const activeModel = customModel.trim() || model;
   const messages = chatBuffers[sessionId] ?? [];
@@ -200,6 +210,14 @@ export function ChatView({
   const selectedProfileCfg = profiles[activeModel];
   const lookupSlug = selectedProfileCfg?.model || activeModel;
   const activeMeta = allBrainModels.find((m) => m.id === lookupSlug);
+  const slugLower = lookupSlug.toLowerCase();
+  const supportsVision = activeMeta?.input_modalities
+    ? activeMeta.input_modalities.includes("image")
+    : ["vision", "claude", "gpt-4o", "gpt-5", "gemini"].some((k) => slugLower.includes(k));
+  const supportsTools = Boolean(activeMeta?.supported_parameters?.includes("tools"));
+  const supportsReasoning = Boolean(
+    activeMeta?.supported_parameters?.includes("reasoning") || activeMeta?.level === "reasoning",
+  );
 
   const loadChats = useCallback(async () => {
     if (!apiKey) return;
@@ -240,9 +258,46 @@ export function ChatView({
     }
   }
 
+  async function handleLocalFiles(files: FileList | File[]) {
+    for (const file of Array.from(files)) {
+      if (file.type.startsWith("image/")) {
+        if (!supportsVision) {
+          toast.error("Selected model is text-only. Switch to a Vision model to attach images.");
+          continue;
+        }
+        if (file.size > 1_400_000) {
+          toast.error(`${file.name} exceeds 1.4 MB limit.`);
+          continue;
+        }
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
+        setAttachedImages((prev) => [
+          ...prev.slice(-3),
+          { id: crypto.randomUUID(), name: file.name || "pasted-image.png", dataUrl },
+        ]);
+        toast.success(`Attached image ${file.name || "from clipboard"}`);
+        continue;
+      }
+      if (file.size > 65_536) {
+        toast.error(`${file.name} exceeds 64 KB text upload limit.`);
+        continue;
+      }
+      const text = await file.text();
+      setAttachedCtx((prev) => [
+        ...prev.filter((item) => item.label !== `upload:${file.name}`),
+        { id: crypto.randomUUID(), kind: "upload", label: `upload:${file.name}`, content: text },
+      ]);
+      toast.success(`Attached ${file.name}`);
+    }
+  }
+
   async function sendMessage(overridePrompt?: string, overrideModel?: string) {
     const text = (overridePrompt ?? prompt).trim();
-    if (!text || streaming) return;
+    if ((!text && attachedImages.length === 0) || streaming) return;
     if (!apiKey) {
       toast.error("Connect your GATEWAY_API_KEY in the top bar first.");
       return;
@@ -256,9 +311,11 @@ export function ChatView({
       attachedCtx.length > 0 && !overridePrompt
         ? `${attachedCtx
             .map((c) => `### Context: ${c.label}\n\`\`\`\n${c.content}\n\`\`\``)
-            .join("\n\n")}\n\n${text}`
-        : text;
+            .join("\n\n")}\n\n${text || "Analyze the attached context."}`
+        : text || "Analyze the attached image(s).";
+    const imgsToSend = !overridePrompt ? attachedImages.map(({ name, dataUrl }) => ({ name, dataUrl })) : [];
     if (!overridePrompt && attachedCtx.length > 0) setAttachedCtx([]);
+    if (!overridePrompt && attachedImages.length > 0) setAttachedImages([]);
 
     const activeSession = sessionId.trim() || "web-ui-1";
     await onStartStream({
@@ -266,12 +323,19 @@ export function ChatView({
       model: chosenModel,
       taskId: taskId !== "none" ? taskId : undefined,
       prompt: ctxBlock,
+      images: imgsToSend,
       apiKey,
       onDone: async () => {
         await loadChats();
         await onAfterTurn();
       },
     });
+  }
+
+  function regenerateLast() {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUser || streaming) return;
+    void sendMessage(lastUser.content);
   }
 
   async function handleRefreshFree() {
@@ -615,6 +679,19 @@ export function ChatView({
               </Badge>
             </>
           )}
+          <Badge variant={supportsVision ? "success" : "outline"} className="font-mono text-[10px]">
+            {supportsVision ? "Vision" : "Text-only"}
+          </Badge>
+          {supportsTools && (
+            <Badge variant="outline" className="font-mono text-[10px]">
+              Tools
+            </Badge>
+          )}
+          {supportsReasoning && (
+            <Badge variant="outline" className="font-mono text-[10px]">
+              Reasoning
+            </Badge>
+          )}
         </div>
         <div className="font-mono text-muted-foreground">
           {activeMeta ? (
@@ -683,7 +760,21 @@ export function ChatView({
                   }`}
                 >
                   {m.role === "user" ? (
-                    <p className="whitespace-pre-wrap">{m.content}</p>
+                    <div className="space-y-2">
+                      {m.images && m.images.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {m.images.map((img, i) => (
+                            <img
+                              key={`${m.id}-img-${i}`}
+                              src={img.dataUrl}
+                              alt={img.name}
+                              className="max-h-36 rounded-md border border-border/40 object-cover"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <p className="whitespace-pre-wrap">{m.content}</p>
+                    </div>
                   ) : (
                     <div className="prose-chat">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -695,19 +786,32 @@ export function ChatView({
                     <div className="mt-2 flex items-center justify-between gap-3 border-t border-border/50 pt-1.5 text-[11px] text-muted-foreground">
                       <span className="font-mono">{m.meta || activeModel}</span>
                       {m.role === "assistant" && m.content && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => copyReply(m)}
-                          className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                        >
-                          {copiedId === m.id ? (
-                            <Check className="h-3 w-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
+                        <div className="flex items-center gap-1">
+                          {m.id === messages[messages.length - 1]?.id && !streaming && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={regenerateLast}
+                              className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Retry
+                            </Button>
                           )}
-                          Copy
-                        </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => copyReply(m)}
+                            className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                          >
+                            {copiedId === m.id ? (
+                              <Check className="h-3 w-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            Copy
+                          </Button>
+                        </div>
                       )}
                     </div>
                   )}
@@ -723,8 +827,83 @@ export function ChatView({
         )}
       </Card>
 
-      <Card className="shrink-0 p-2.5 sm:p-3 space-y-2">
+      <Card
+        className={`shrink-0 p-2.5 sm:p-3 space-y-2 transition-colors ${
+          dragOver ? "border-emerald-500 ring-1 ring-emerald-500/40" : ""
+        }`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          if (e.dataTransfer.files?.length) {
+            void handleLocalFiles(e.dataTransfer.files);
+          }
+        }}
+      >
+        <Input
+          ref={fileUploadRef}
+          type="file"
+          accept=".txt,.md,.py,.ts,.tsx,.js,.jsx,.json,.yaml,.yml,.csv,.log,.sql,.toml"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files?.length) void handleLocalFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <Input
+          ref={imageUploadRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files?.length) void handleLocalFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
         <div className="flex flex-wrap items-center gap-1.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileUploadRef.current?.click()}
+                className="h-7 gap-1 px-2 text-[11px]"
+              >
+                <Paperclip className="h-3 w-3" />
+                Upload File
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Upload text, code, JSON, CSV, or logs (max 64 KB)</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Button
+                  variant={supportsVision ? "outline" : "ghost"}
+                  size="sm"
+                  disabled={!supportsVision}
+                  onClick={() => imageUploadRef.current?.click()}
+                  className={`h-7 gap-1 px-2 text-[11px] ${
+                    supportsVision ? "border-emerald-500/40 text-emerald-500 hover:text-emerald-400" : "opacity-60"
+                  }`}
+                >
+                  <ImagePlus className="h-3 w-3" />
+                  Upload Image
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {supportsVision
+                ? "Upload or paste PNG/JPG/WEBP/GIF (max 1.4 MB) for this vision model"
+                : "Selected model is text-only — switch to a Vision model to upload images"}
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -785,18 +964,47 @@ export function ChatView({
             </Badge>
           ))}
         </div>
+        {attachedImages.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {attachedImages.map((img) => (
+              <div
+                key={img.id}
+                className="relative flex items-center gap-2 rounded-md border border-border bg-muted/40 p-1 pr-2"
+              >
+                <img src={img.dataUrl} alt={img.name} className="h-9 w-9 rounded object-cover" />
+                <span className="max-w-28 truncate font-mono text-[10px]">{img.name}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-4 w-4 p-0"
+                  aria-label={`Remove ${img.name}`}
+                  onClick={() => setAttachedImages((prev) => prev.filter((x) => x.id !== img.id))}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <Textarea
             rows={2}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
+            onPaste={(e) => {
+              const items = Array.from(e.clipboardData?.files ?? []);
+              if (items.length > 0) {
+                e.preventDefault();
+                void handleLocalFiles(items);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 sendMessage();
               }
             }}
-            placeholder="Ask anything... (Enter to send, Shift+Enter for newline)"
+            placeholder="Ask anything... (Enter to send, Shift+Enter for newline, drop files or paste images)"
             className="min-h-13 resize-none text-sm"
           />
           {streaming ? (
@@ -805,7 +1013,10 @@ export function ChatView({
               Stop
             </Button>
           ) : (
-            <Button onClick={() => sendMessage()} disabled={!prompt.trim()}>
+            <Button
+              onClick={() => sendMessage()}
+              disabled={!prompt.trim() && attachedImages.length === 0}
+            >
               <Send className="h-4 w-4" />
               Send
             </Button>
