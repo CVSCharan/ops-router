@@ -5,7 +5,6 @@ import { Bot, Check, Copy, User } from "lucide-react";
 import { OrpLogo } from "@/components/OrpLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import type { ChatMsg } from "@/lib/api";
 
 const STARTERS = [
@@ -181,12 +180,12 @@ export function ChatMessageList({
   onSelectStarter,
 }: ChatMessageListProps) {
   return (
-    <Card ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
+    <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-4 sm:px-4">
       {messages.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-6 py-8 text-center">
           <div className="space-y-2 max-w-md">
             <OrpLogo className="mx-auto h-11 w-11" />
-            <h2 className="text-base font-semibold tracking-tight">ORP Gateway Playground</h2>
+            <h2 className="text-base font-semibold tracking-tight">ORP Gateway</h2>
             <p className="text-xs text-muted-foreground">
               Test virtual routing profiles, prompt caching, and $0 free chat models under your
               local monthly FinOps guardrail.
@@ -229,6 +228,6 @@ export function ChatMessageList({
           ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

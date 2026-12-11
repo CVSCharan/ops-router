@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { ConnectGuide } from "@/components/ConnectGuide";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,9 +84,17 @@ export function GuardIdeView({ apiKey, events, mode = "setup" }: GuardIdeViewPro
         </CardHeader>
         <CardContent>
           {checks.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Click <strong>Run Doctor</strong> above to inspect local environment health.
-            </p>
+            <EmptyState
+              icon={Stethoscope}
+              title="Ready to inspect your local environment"
+              description="Checks Python >= 3.11, .env keys, port 4000 availability, and writable SQLite/log directories."
+              action={
+                <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
+                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {busy ? "Checking..." : "Run Doctor"}
+                </Button>
+              }
+            />
           ) : (
             <Table>
               <TableHeader>

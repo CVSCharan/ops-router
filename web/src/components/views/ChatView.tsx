@@ -9,7 +9,6 @@ import {
   GitBranch,
   ImagePlus,
   Paperclip,
-  Plus,
   RefreshCw,
   Search,
   Send,
@@ -919,63 +918,51 @@ export function ChatView({
           </TooltipTrigger>
           <TooltipContent>Isolate parallel coding branches in .worktrees/&lt;task&gt; &amp; run pytest before merging</TooltipContent>
         </Tooltip>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            onSessionIdChange(`chat-${crypto.randomUUID().slice(0, 8)}`);
-            toast.info("Started new parallel chat session");
-          }}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Chat
-        </Button>
       </Card>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card/60 px-3 py-1.5 text-[11px]">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-medium text-foreground">
             {activeMeta?.name || PROFILE_LABELS[activeModel] || activeModel}
           </span>
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {lookupSlug}
-          </Badge>
+          <span>·</span>
+          <span className="font-mono">{lookupSlug}</span>
           {activeMeta && (
             <>
-              <Badge variant="secondary" className="font-mono text-[10px]">
-                {activeMeta.level}
-              </Badge>
-              <Badge variant="outline" className="font-mono text-[10px]">
-                {Math.round(activeMeta.context_length / 1000)}k ctx
-              </Badge>
+              <span>·</span>
+              <span className="font-mono">{activeMeta.level}</span>
+              <span>·</span>
+              <span className="font-mono">{Math.round(activeMeta.context_length / 1000)}k ctx</span>
             </>
           )}
-          <Badge variant={supportsVision ? "success" : "outline"} className="font-mono text-[10px]">
+          <span>·</span>
+          <span className={supportsVision ? "text-emerald-600 dark:text-emerald-400 font-medium" : ""}>
             {supportsVision ? "Vision" : "Text-only"}
-          </Badge>
+          </span>
           {supportsTools && (
-            <Badge variant="outline" className="font-mono text-[10px]">
-              Tools
-            </Badge>
+            <>
+              <span>·</span>
+              <span>Tools</span>
+            </>
           )}
           {supportsReasoning && (
-            <Badge variant="outline" className="font-mono text-[10px]">
-              Reasoning
-            </Badge>
+            <>
+              <span>·</span>
+              <span>Reasoning</span>
+            </>
           )}
         </div>
-        <div className="font-mono text-muted-foreground">
+        <div className="font-mono tabular-nums">
           {activeMeta ? (
             activeMeta.is_free || (activeMeta.prompt_usd_1m === 0 && activeMeta.completion_usd_1m === 0) ? (
-              <span className="text-emerald-500 font-medium">Free ($0 / ₹0 per 1M tokens)</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Free ($0 / ₹0 per 1M)</span>
             ) : (
               <span>
-                In: ${activeMeta.prompt_usd_1m.toFixed(2)} (₹{activeMeta.prompt_inr_1m.toFixed(1)}) · Out: ${activeMeta.completion_usd_1m.toFixed(2)} (₹{activeMeta.completion_inr_1m.toFixed(1)}) / 1M tokens
+                In ${activeMeta.prompt_usd_1m.toFixed(2)} (₹{activeMeta.prompt_inr_1m.toFixed(1)}) · Out ${activeMeta.completion_usd_1m.toFixed(2)} (₹{activeMeta.completion_inr_1m.toFixed(1)}) / 1M
               </span>
             )
           ) : (
-            <span>Click Sync All Models to load live per-token USD/INR pricing</span>
+            <span>Sync models to load live USD/INR pricing</span>
           )}
         </div>
       </div>
@@ -991,278 +978,160 @@ export function ChatView({
         onSelectStarter={(p, m) => void sendMessage(p, m)}
       />
 
-      <Card
-        className={`shrink-0 p-2.5 sm:p-3 space-y-2 transition-colors ${
-          dragOver ? "border-emerald-500 ring-1 ring-emerald-500/40" : ""
-        }`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          if (e.dataTransfer.files?.length) {
-            void handleLocalFiles(e.dataTransfer.files);
-          }
-        }}
-      >
-        <Input
-          ref={fileUploadRef}
-          type="file"
-          accept=".txt,.md,.py,.ts,.tsx,.js,.jsx,.json,.yaml,.yml,.csv,.log,.sql,.toml"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) void handleLocalFiles(e.target.files);
-            e.target.value = "";
+      <div className="mx-auto w-full max-w-3xl shrink-0 space-y-1.5">
+        <div
+          className={`rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none transition-colors focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/20 space-y-2 ${
+            dragOver ? "border-emerald-500 ring-1 ring-emerald-500/40" : ""
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
           }}
-        />
-        <Input
-          ref={imageUploadRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) void handleLocalFiles(e.target.files);
-            e.target.value = "";
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            if (e.dataTransfer.files?.length) {
+              void handleLocalFiles(e.dataTransfer.files);
+            }
           }}
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fileUploadRef.current?.click()}
-                className="h-7 gap-1 px-2 text-[11px]"
-              >
-                <Paperclip className="h-3 w-3" />
-                Upload File
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Upload text, code, JSON, CSV, or logs (max 64 KB)</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button
-                  variant={supportsVision ? "outline" : "ghost"}
-                  size="sm"
-                  disabled={!supportsVision}
-                  onClick={() => imageUploadRef.current?.click()}
-                  className={`h-7 gap-1 px-2 text-[11px] ${
-                    supportsVision ? "border-emerald-500/40 text-emerald-500 hover:text-emerald-400" : "opacity-60"
-                  }`}
+        >
+          <Input
+            ref={fileUploadRef}
+            type="file"
+            accept=".txt,.md,.py,.ts,.tsx,.js,.jsx,.json,.yaml,.yml,.csv,.log,.sql,.toml"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) void handleLocalFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <Input
+            ref={imageUploadRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) void handleLocalFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          {(attachedCtx.length > 0 || attachedImages.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {attachedCtx.map((c) => (
+                <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto p-0 font-mono text-[10px] hover:underline"
+                    onClick={() => setPreviewCtx({ label: c.label, content: c.content })}
+                  >
+                    {c.label}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-3.5 w-3.5 p-0"
+                    aria-label={`Remove ${c.label}`}
+                    onClick={() => setAttachedCtx((prev) => prev.filter((x) => x.id !== c.id))}
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </Button>
+                </Badge>
+              ))}
+              {attachedImages.map((img) => (
+                <div
+                  key={img.id}
+                  className="relative flex items-center gap-2 rounded-md border border-border bg-muted/40 p-1 pr-2"
                 >
-                  <ImagePlus className="h-3 w-3" />
-                  Upload Image
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {supportsVision
-                ? "Upload or paste PNG/JPG/WEBP/GIF (max 1.4 MB) for this vision model"
-                : "Selected model is text-only — switch to a Vision model to upload images"}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!apiKey || loadingCtx || !hasWorkspace}
-                  onClick={() => void openFilePicker(fileQuery)}
-                  className="h-7 px-2.5 text-[11px]"
-                >
-                  @File
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {hasWorkspace
-                ? "Attach a git-tracked file (blocks .env/secrets, max 16 KB)"
-                : "Create or select a Workspace first to attach repository files"}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!apiKey || loadingCtx || !hasWorkspace}
-                  onClick={() => void attachContext("diff")}
-                  className="h-7 px-2.5 text-[11px]"
-                >
-                  @Git Diff
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {hasWorkspace
-                ? "Attach uncommitted git diff from active workspace or worktree"
-                : "Create or select a Workspace first to attach git diff"}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!apiKey || loadingCtx || !hasWorkspace}
-                  onClick={() => void attachContext("github")}
-                  className="h-7 px-2.5 text-[11px]"
-                >
-                  @GitHub
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {hasWorkspace
-                ? "Attach open GitHub PRs and issues via gh CLI"
-                : "Create or select a Workspace first to inspect GitHub PRs"}
-            </TooltipContent>
-          </Tooltip>
-          {workspace?.rules_file && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={useRules ? "secondary" : "outline"}
-                  size="sm"
-                  onClick={() => setUseRules((r) => !r)}
-                  className={`h-7 px-2.5 font-mono text-[10px] ${
-                    useRules ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400" : "opacity-65"
-                  }`}
-                >
-                  Rules: {workspace.rules_file} {useRules ? "ON" : "OFF"}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                Automatically prepend {workspace.rules_file} project rules to prompts
-              </TooltipContent>
-            </Tooltip>
+                  <img src={img.dataUrl} alt={img.name} className="h-7 w-7 rounded object-cover" />
+                  <span className="max-w-28 truncate font-mono text-[10px]">{img.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-4 w-4 p-0"
+                    aria-label={`Remove ${img.name}`}
+                    onClick={() => setAttachedImages((prev) => prev.filter((x) => x.id !== img.id))}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
           )}
-          {attachedCtx.map((c) => (
-            <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-auto p-0 font-mono text-[10px] hover:underline"
-                onClick={() => setPreviewCtx({ label: c.label, content: c.content })}
-              >
-                {c.label}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-3.5 w-3.5 p-0"
-                aria-label={`Remove ${c.label}`}
-                onClick={() => setAttachedCtx((prev) => prev.filter((x) => x.id !== c.id))}
-              >
-                <X className="h-2.5 w-2.5" />
-              </Button>
-            </Badge>
-          ))}
-        </div>
-        {attachedImages.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {attachedImages.map((img) => (
-              <div
-                key={img.id}
-                className="relative flex items-center gap-2 rounded-md border border-border bg-muted/40 p-1 pr-2"
-              >
-                <img src={img.dataUrl} alt={img.name} className="h-9 w-9 rounded object-cover" />
-                <span className="max-w-28 truncate font-mono text-[10px]">{img.name}</span>
+          {mentionQuery !== null && (
+            <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md space-y-0.5">
+              {("diff".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-4 w-4 p-0"
-                  aria-label={`Remove ${img.name}`}
-                  onClick={() => setAttachedImages((prev) => prev.filter((x) => x.id !== img.id))}
+                  onClick={() => {
+                    setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                    setMentionQuery(null);
+                    void attachContext("diff");
+                  }}
+                  className="w-full justify-between px-2.5 text-xs"
                 >
-                  <X className="h-3 w-3" />
+                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@Git Diff</span>
+                  <span className="text-muted-foreground">Attach uncommitted changes</span>
                 </Button>
-              </div>
-            ))}
-          </div>
-        )}
-        {mentionQuery !== null && (
-          <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md space-y-0.5">
-            {("diff".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
-                  setMentionQuery(null);
-                  void attachContext("diff");
-                }}
-                className="w-full justify-between px-2.5 text-xs"
-              >
-                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@Git Diff</span>
-                <span className="text-muted-foreground">Attach uncommitted changes</span>
-              </Button>
-            )}
-            {("github".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
-                  setMentionQuery(null);
-                  void attachContext("github");
-                }}
-                className="w-full justify-between px-2.5 text-xs"
-              >
-                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@GitHub</span>
-                <span className="text-muted-foreground">Attach open PRs &amp; issues</span>
-              </Button>
-            )}
-            {mentionFiles.map((f) => (
-              <Button
-                key={f}
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
-                  setMentionQuery(null);
-                  void attachContext("file", f);
-                }}
-                className="w-full justify-start gap-2 px-2.5 font-mono text-xs font-normal"
-              >
-                <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{f}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-        {prompt.startsWith("/") && !prompt.includes(" ") && (
-          <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md">
-            {SLASH_COMMANDS.filter((s) => s.cmd.startsWith(prompt.toLowerCase())).map((s) => (
-              <Button
-                key={s.cmd}
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPrompt(`${s.prompt} `);
-                  if (s.attachDiff && apiKey) void attachContext("diff");
-                }}
-                className="w-full justify-between px-2.5 text-xs"
-              >
-                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                  {s.cmd}
-                </span>
-                <span className="truncate text-muted-foreground">{s.desc}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="flex items-end gap-2">
+              )}
+              {("github".includes(mentionQuery.toLowerCase()) || mentionQuery === "") && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                    setMentionQuery(null);
+                    void attachContext("github");
+                  }}
+                  className="w-full justify-between px-2.5 text-xs"
+                >
+                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">@GitHub</span>
+                  <span className="text-muted-foreground">Attach open PRs &amp; issues</span>
+                </Button>
+              )}
+              {mentionFiles.map((f) => (
+                <Button
+                  key={f}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPrompt((p) => p.replace(/(^|\s)@[^\s]*$/, "$1"));
+                    setMentionQuery(null);
+                    void attachContext("file", f);
+                  }}
+                  className="w-full justify-start gap-2 px-2.5 font-mono text-xs font-normal"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{f}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+          {prompt.startsWith("/") && !prompt.includes(" ") && (
+            <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md">
+              {SLASH_COMMANDS.filter((s) => s.cmd.startsWith(prompt.toLowerCase())).map((s) => (
+                <Button
+                  key={s.cmd}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPrompt(`${s.prompt} `);
+                    if (s.attachDiff && apiKey) void attachContext("diff");
+                  }}
+                  className="w-full justify-between px-2.5 text-xs"
+                >
+                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    {s.cmd}
+                  </span>
+                  <span className="truncate text-muted-foreground">{s.desc}</span>
+                </Button>
+              ))}
+            </div>
+          )}
           <Textarea
             rows={2}
             value={prompt}
@@ -1316,54 +1185,184 @@ export function ChatView({
             placeholder={
               runner === "hermes"
                 ? `Assign an autonomous task to Hermes${hasWorkspace && workspace ? ` in ${workspace.name}` : ""}...`
-                : "Ask anything... (/ for commands, paste .md/images, Enter to send)"
+                : "Ask anything... (/ for commands, @ for files/diff, Enter to send)"
             }
-            className="min-h-13 resize-none text-sm"
+            className="min-h-14 w-full resize-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0"
           />
-          {streaming ? (
-            <Button variant="destructive" onClick={() => onAbortStream(sessionId)}>
-              <Square className="h-4 w-4" />
-              Stop
-            </Button>
-          ) : (
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+            <div className="flex flex-wrap items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Optimize prompt with free model"
-                    onClick={() => setOptimizeOpen(true)}
-                    disabled={!apiKey || !prompt.trim()}
-                    className="h-9 w-9 shrink-0"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => fileUploadRef.current?.click()}
+                    className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                   >
-                    <Wand2 className="h-4 w-4 text-emerald-500" />
+                    <Paperclip className="h-3.5 w-3.5" />
+                    File
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Optimize prompt ($0 free model) &amp; review before sending</TooltipContent>
+                <TooltipContent>Upload text, code, JSON, CSV, or logs (max 64 KB)</TooltipContent>
               </Tooltip>
-              <Button
-                onClick={() => sendMessage()}
-                disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
-              >
-                {runner === "hermes" ? (
-                  <>
-                    <Bot className="h-4 w-4" />
-                    Run Agent
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" />
-                    Send
-                  </>
-                )}
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!supportsVision}
+                      onClick={() => imageUploadRef.current?.click()}
+                      className={`h-7 gap-1 px-2 text-[11px] ${
+                        supportsVision
+                          ? "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                          : "text-muted-foreground opacity-50"
+                      }`}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      Image
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {supportsVision
+                    ? "Upload or paste PNG/JPG/WEBP/GIF (max 1.4 MB) for this vision model"
+                    : "Selected model is text-only — switch to a Vision model to upload images"}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!apiKey || loadingCtx || !hasWorkspace}
+                      onClick={() => void openFilePicker(fileQuery)}
+                      className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      @File
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {hasWorkspace
+                    ? "Attach a git-tracked file (blocks .env/secrets, max 16 KB)"
+                    : "Create or select a Workspace first to attach repository files"}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!apiKey || loadingCtx || !hasWorkspace}
+                      onClick={() => void attachContext("diff")}
+                      className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      @Diff
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {hasWorkspace
+                    ? "Attach uncommitted git diff from active workspace or worktree"
+                    : "Create or select a Workspace first to attach git diff"}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!apiKey || loadingCtx || !hasWorkspace}
+                      onClick={() => void attachContext("github")}
+                      className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      @GH
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {hasWorkspace
+                    ? "Attach open GitHub PRs and issues via gh CLI"
+                    : "Create or select a Workspace first to inspect GitHub PRs"}
+                </TooltipContent>
+              </Tooltip>
+              {workspace?.rules_file && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setUseRules((r) => !r)}
+                      className={`h-7 px-2 font-mono text-[10px] ${
+                        useRules
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "text-muted-foreground opacity-65"
+                      }`}
+                    >
+                      Rules: {useRules ? "ON" : "OFF"}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Automatically prepend {workspace.rules_file} project rules to prompts
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </div>
-          )}
+            {streaming ? (
+              <Button variant="destructive" size="sm" onClick={() => onAbortStream(sessionId)}>
+                <Square className="h-3.5 w-3.5" />
+                Stop
+              </Button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Optimize prompt with free model"
+                      onClick={() => setOptimizeOpen(true)}
+                      disabled={!apiKey || !prompt.trim()}
+                      className="h-8 w-8 shrink-0"
+                    >
+                      <Wand2 className="h-3.5 w-3.5 text-emerald-500" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Optimize prompt ($0 free model) &amp; review before sending</TooltipContent>
+                </Tooltip>
+                <Button
+                  size="sm"
+                  onClick={() => sendMessage()}
+                  disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
+                  className="rounded-lg px-3"
+                >
+                  {runner === "hermes" ? (
+                    <>
+                      <Bot className="h-3.5 w-3.5" />
+                      Run Agent
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5" />
+                      Send
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[10px] text-muted-foreground">
-          <span>Type <code className="rounded bg-muted px-1 font-mono">/</code> for prompts · <kbd className="rounded bg-muted px-1 font-mono">↑</kbd> recall · <kbd className="rounded bg-muted px-1 font-mono">Esc</kbd> stop</span>
-          <div className="flex flex-wrap items-center gap-2 font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 text-[10px] text-muted-foreground">
+          <span>
+            <code className="rounded bg-muted px-1 font-mono">/</code> prompts ·{" "}
+            <kbd className="rounded bg-muted px-1 font-mono">↑</kbd> recall ·{" "}
+            <kbd className="rounded bg-muted px-1 font-mono">Esc</kbd> stop
+          </span>
+          <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
             {preflightHint && (
               <span>
                 Est. {preflightHint.label}
@@ -1381,10 +1380,10 @@ export function ChatView({
                 )}
               </span>
             )}
-            <span>~{estInputTokens.toLocaleString()} est. input tokens</span>
+            <span>~{estInputTokens.toLocaleString()} tokens</span>
           </div>
         </div>
-      </Card>
+      </div>
       </div>
 
       <Dialog open={filePickerOpen} onOpenChange={setFilePickerOpen}>

@@ -78,6 +78,8 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.55 0.01 286 / 28%) transparent;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
