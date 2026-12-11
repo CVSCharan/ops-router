@@ -1,0 +1,100 @@
+# Virtual coding-role profiles exposed by http://127.0.0.1:4000/v1/models
+# Any exact OpenRouter model slug (e.g. "anthropic/claude-sonnet-4") can also be
+# passed directly by the client to bypass profile routing.
+# Static allow_params / deny_params handle M1a parameter normalization;
+# catalog-driven filtering (supported_parameters) is added in M3.
+
+profiles:
+  router/autocomplete:
+    description: "Fast inline tab-autocomplete (FIM) for Continue"
+    model: "qwen/qwen-2.5-coder-32b-instruct"
+    fallbacks:
+      - "deepseek/deepseek-chat"
+    max_tokens: 512
+    deny_params:
+      - "tools"
+      - "tool_choice"
+      - "reasoning"
+    provider:
+      sort: "throughput"
+      allow_fallbacks: true
+    paid: true
+
+  router/fast:
+    description: "Zero-risk utility tasks (summaries, commit messages, formatting, Q&A)"
+    model: "openrouter/free"
+    fallbacks:
+      - "google/gemini-2.5-flash"
+    max_tokens: 1500
+    deny_params:
+      - "reasoning"
+    provider:
+      sort: "price"
+      allow_fallbacks: true
+    paid: false
+
+  router/plan:
+    description: "Architect / Planning mode (Roo Code Architect)"
+    model: "anthropic/claude-sonnet-4"
+    fallbacks:
+      - "google/gemini-2.5-pro"
+    max_tokens: 4096
+    prompt_caching: true
+    provider:
+      sort: "throughput"
+      allow_fallbacks: true
+    paid: true
+
+  router/coding:
+    description: "Multi-file code edits & tool calls (Roo Code Code mode)"
+    model: "openrouter/auto-code"
+    allowed_models:
+      - "anthropic/claude-sonnet-4*"
+      - "openai/gpt-5*"
+      - "google/gemini-2.5-pro*"
+      - "deepseek/deepseek-r1*"
+    fallbacks:
+      - "anthropic/claude-sonnet-4"
+      - "google/gemini-2.5-pro"
+    max_tokens: 4096
+    prompt_caching: true
+    provider:
+      sort: "throughput"
+      allow_fallbacks: true
+    paid: true
+
+  router/reasoning:
+    description: "Deep debugging & loop-escalation tier (strictly capped)"
+    model: "anthropic/claude-opus-4"
+    fallbacks:
+      - "openai/o3"
+    max_tokens: 4096
+    prompt_caching: true
+    deny_params:
+      - "temperature"
+      - "top_p"
+    provider:
+      sort: "throughput"
+      allow_fallbacks: true
+    paid: true
+
+  router/free:
+    description: "Zero-cost sandbox ($0/token via OpenRouter free tier)"
+    model: "openrouter/free"
+    fallbacks: []
+    max_tokens: 2048
+    deny_params:
+      - "reasoning"
+    provider:
+      allow_fallbacks: true
+    paid: false
+
+  router/auto:
+    description: "Heuristic router (Phase 2): delegates to fast, coding, or reasoning"
+    model: "openrouter/auto"
+    fallbacks:
+      - "openrouter/auto-code"
+    max_tokens: 4096
+    provider:
+      allow_fallbacks: true
+    paid: true

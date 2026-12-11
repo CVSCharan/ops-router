@@ -1,0 +1,79 @@
+# Implementation Roadmap & Progress Tracker
+
+> **Status:** `PLANNING / REVISED FOR CURSOR-STYLE PERSONAL STACK`  
+> **Rule:** Finalize Phase 0 decisions before writing implementation code. Update checkboxes as each task completes.
+
+---
+
+## Phase Overview
+
+| Phase | Name | Goal | Status |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Stack & Budget Sign-Off | Confirm VS Code agents, MCP selection, hardware (Ollama vs. cloud-only), and monthly budget cap. | `DONE` |
+| **Phase 1** | Cross-Platform Gateway & Packaging | Package `9x-ops` CLI (`pyproject.toml`, `uv.lock`, `init`, `serve`, `doctor`), OpenRouter proxy (`127.0.0.1:4000/v1`), devcontainer, optional Docker, and 3-OS CI matrix. | `IN PROGRESS` |
+| **Phase 2** | Prompt Caching, Fallbacks & Telemetry | Add prompt-caching headers, automatic provider fallbacks, zero-cost `router/auto` heuristic, and local token/spend tracking. | `PENDING` |
+| **Phase 3** | Model Discovery & Update Pipeline | Build `sync_models.py` to query `GET /api/v1/models`, diff new releases/price drops/deprecations, and safely update `profiles.yaml`. | `PENDING` |
+| **Phase 4** | IDE + MCP Integration | Configure VS Code (**Roo Code / Cline** + **Continue**), core **MCP servers**, `.clineignore`/`AGENTS.md`, and optional local Ollama FIM. | `PENDING` |
+| **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `9x-ops` (`serve`/`update`). | `PENDING` |
+
+---
+
+## Detailed Phase Checklists
+
+### Phase 0: Stack & Budget Sign-Off (Done)
+- [x] Confirm VS Code agent setup: **Roo Code** (Architect → `router/plan`, Code → `router/coding`, Cline as fallback) + **Continue** (tab autocomplete → `router/autocomplete`).
+- [x] Confirm hardware strategy: **Start 100% OpenRouter cloud**; keep upstream abstraction Ollama-ready for later (worth adding Ollama only with 16GB+ RAM or 8GB+ VRAM).
+- [x] Confirm target monthly OpenRouter budget cap: **\$15/month hard cap** (OpenRouter key limit with auto-top-up off; **\$10** gateway soft alert, **\$5** hard-stop buffer).
+- [ ] Create OpenRouter account/API key with \$15/month hard limit and add to `.env`.
+
+### Phase 1: Cross-Platform Gateway & Packaging (M1)
+- [ ] Package project with `uv` (`pyproject.toml`, `uv.lock`, `.gitattributes`, `.editorconfig`, `.env.example`, `.gitignore`) and `9x-ops` CLI entry point (`init`, `serve`, `doctor`).
+- [ ] Implement `/health` and `/v1/models` endpoints exposing virtual coding-role profiles + passthrough models.
+- [ ] Implement `/v1/chat/completions` with transparent async SSE `tool_calls` streaming, `include_usage`, and provider parameter normalization.
+- [ ] Bind strictly to `127.0.0.1:4000` with local `GATEWAY_API_KEY` auth and default `max_tokens` guardrails (using `pathlib` + UTF-8 everywhere).
+- [ ] Add `devcontainer.json`, optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only), pre-commit hooks, and 3-OS GitHub Actions CI matrix (Windows, macOS, Ubuntu).
+- [ ] Verify end-to-end `9x-ops doctor`, `/health`, and streaming + tool-call unit tests across all 3 OSes.
+
+### Phase 2: Prompt Caching, Fallbacks & Telemetry
+- [ ] Pass OpenRouter prompt-caching parameters for repeated agent system prompts.
+- [ ] Configure reliability-first, budget-aware fallback chains across **smoke-tested** high-weight coding models (halt at 100% cap, warn/disable auto-escalation at 85%).
+- [ ] Add hash-based loop detection (hashing last 3 tool calls/edit diffs per session) so repeated failed edits escalate once or halt instead of spinning.
+- [ ] Implement zero-cost heuristic router for `router/auto`.
+- [ ] Log per-request `role`, `model`, `prompt_tokens`, `completion_tokens`, `cached_tokens`, and `cost` locally with a CLI summary script and soft context-size alerts (`>32k` tokens).
+
+### Phase 3: Model Discovery & Update Pipeline
+- [ ] Build `sync_models.py` to fetch `https://openrouter.ai/api/v1/models?output_modalities=all` and filter by `supported_parameters` (e.g., `tools` support).
+- [ ] Diff against `data/catalog_snapshot.json` (new models, price drops, `:free` additions, deprecations).
+- [ ] Generate `docs/model-updates.md` report + `--apply` flag to update `config/profiles.yaml` safely.
+- [ ] Add a 4-case smoke-test script (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) to validate both **primary and fallback** models before promoting them to `coding`/`plan`.
+
+### Phase 4: IDE + MCP Integration
+- [ ] Point Roo Code / Cline **Plan** mode to `router/plan` and **Act/Code** mode to `router/coding`.
+- [ ] Point Continue tab-autocomplete to `router/autocomplete` (Ollama or fast cloud model).
+- [ ] Configure lean MCP stack (e.g., Context7 + Git, disabling unused MCPs to save tokens).
+- [ ] Add `.clineignore` / `.rooignore`, concise `AGENTS.md` template, and `9x-ops service install` (Task Scheduler / `launchd` / `systemd`).
+- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run 9x-ops init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
+- [ ] Run a 1-week real-world coding test and review `9x-ops spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
+
+### Phase 5: GitHub Remote Workflow (On-the-Move Lane)
+- [ ] Add `.github/ISSUE_TEMPLATE/` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
+- [ ] Configure repo labels (`agent-ok`, `needs-human`), branch protection on `main`, and `CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `.github/`).
+- [ ] Add Dependabot + free-tier GitHub Actions secret scan (extending the Phase 1 CI matrix).
+- [ ] Configure cloud agent environment (Jules default, using devcontainer) with zero real secrets.
+- [ ] Add tagged-release update check/pull flow so daily machines only pull verified `v0.x.0` tags.
+
+---
+
+## Decision Log
+
+| Date | Decision | Rationale |
+| :--- | :--- | :--- |
+| 2026-12-11 | Created `docs/` context & progress tracking structure before implementation. | Keeps architecture, phase boundaries, and model-update rules clear across sessions. |
+| 2026-12-11 | Revised architecture to a **Personal Cursor-Style Stack** (VS Code + Roo Code/Cline + Continue + lean MCPs + Local OpenRouter Gateway). | Industry best practice: avoids rebuilding an IDE while giving Cursor-grade agentic coding, MCP tools, and strict cost control. |
+| 2026-12-11 | Keep active MCP count lean (3–5 max) and enable prompt caching. | Prevents tool-schema bloat from inflating input token costs on every agent turn. |
+| 2026-12-11 | Adopt **Accuracy-First, Loop-Free** routing: use vetted high-weight models for `plan`/`coding` and restrict `fast`/`free` to non-edit utilities. | Prevents broken diffs, repeated revisions, and retry loops that waste more tokens and time than a strong first-pass model. |
+| 2026-12-11 | Added SSE `tool_calls` pass-through, `supported_parameters` filtering, smoke-test gate, `127.0.0.1` binding, and Windows `start-gateway.ps1` to close production gaps. | Ensures IDE agents don't break on streaming/tool calls and prevents unvetted models from causing loops. |
+| 2026-12-11 | Resolved doc inconsistencies: standardized profile names (`autocomplete`, `fast`, `plan`, `coding`, `reasoning`, `free`, `auto`), defined `router/auto` heuristic, hash-based loop detection, budget-aware fallbacks, and smoke-testing of fallback models. | Eliminates ambiguity before Phase 1 implementation. |
+| 2026-12-11 | Locked Phase 0 defaults: Custom Python Gateway, Roo Code + Continue, cloud-only start (Ollama-ready), \$15/mo hard cap (\$10 soft alert / \$5 buffer). | Enables immediate Phase 1 scaffolding with clean, minimal setup overhead. |
+| 2026-12-11 | Adopted two-lane remote workflow (Lane A: local gateway at desk; Lane B: Phone → GitHub Issue → Cloud Agent → PR → tagged release) and added Phase 5. | Enables safe mobile tasking via GitHub without exposing `127.0.0.1:4000` or sharing OpenRouter secrets with cloud agents. |
+| 2026-12-11 | Standardized on cross-platform `uv` + `9x-ops` CLI (`init`, `serve`, `doctor`, `spend`, `sync-models`, `smoke-test`, `service`), dropping `start-gateway.ps1` and moving 3-OS CI matrix into Phase 1. | Enables "clone, 3 commands, running in <5 min" on Windows, macOS, and Linux with one reproducible toolchain. |

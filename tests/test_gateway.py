@@ -1,0 +1,194 @@
+"""Hermetic unit tests for the 9x-ops M1a local gateway."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from src import gateway
+
+TEST_TIMEOUT_SECONDS = 5.0
+
+
+def _request(method: str, path: str, **kwargs) -> httpx.Response:
+    async def _call() -> httpx.Response:
+        transport = httpx.ASGITransport(app=gateway.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:4000") as client:
+            return await asyncio.wait_for(
+                client.request(method, path, **kwargs),
+                timeout=TEST_TIMEOUT_SECONDS,
+            )
+
+    return asyncio.run(_call())
+
+
+def test_health_endpoint() -> None:
+    resp = _request("GET", "/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert data["profiles_loaded"] >= 6
+    assert data["monthly_cap_usd"] == 15.0
+
+
+def test_models_requires_auth() -> None:
+    resp = _request("GET", "/v1/models")
+    assert resp.status_code == 401
+
+
+def test_models_returns_virtual_profiles() -> None:
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request("GET", "/v1/models", headers=headers)
+    assert resp.status_code == 200
+    ids = {item["id"] for item in resp.json()["data"]}
+    assert {
+        "router/autocomplete",
+        "router/fast",
+        "router/plan",
+        "router/coding",
+        "router/reasoning",
+        "router/free",
+        "router/auto",
+    }.issubset(ids)
+
+
+def test_resolve_payload_enforces_max_tokens_and_allowed_models() -> None:
+    payload, req_model, is_paid = gateway._resolve_payload(
+        {
+            "model": "router/coding",
+            "max_tokens": 99999,
+            "messages": [{"role": "user", "content": "hi"}],
+            "stream": True,
+        }
+    )
+    assert req_model == "router/coding"
+    assert is_paid is True
+    assert payload["model"] == "openrouter/auto-code"
+    assert payload["max_tokens"] == 4096
+    assert payload["stream_options"]["include_usage"] is True
+    assert any(p.get("id") == "auto-router" for p in payload["plugins"])
+
+
+def test_static_param_normalization_strips_denied_params() -> None:
+    reasoning_payload, _, _ = gateway._resolve_payload(
+        {
+            "model": "router/reasoning",
+            "temperature": 0.7,
+            "top_p": 0.9,
+            "messages": [{"role": "user", "content": "solve"}],
+        }
+    )
+    assert "temperature" not in reasoning_payload
+    assert "top_p" not in reasoning_payload
+
+    ac_payload, _, _ = gateway._resolve_payload(
+        {
+            "model": "router/autocomplete",
+            "tools": [{"type": "function", "function": {"name": "read_file"}}],
+            "tool_choice": "auto",
+            "messages": [{"role": "user", "content": "def add("}],
+        }
+    )
+    assert "tools" not in ac_payload
+    assert "tool_choice" not in ac_payload
+
+
+def test_monthly_cap_blocks_paid_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    usage_file = tmp_path / "cap_usage.jsonl"
+    month_prefix = gateway.datetime.now(gateway.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    usage_file.write_text(
+        json.dumps({"timestamp": month_prefix, "cost_usd": 15.5}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gateway.settings, "usage_log_path", usage_file)
+
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/coding", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert resp.status_code == 429
+    assert "Monthly hard cap reached" in resp.json()["detail"]
+
+
+def test_non_streaming_chat_with_mock_upstream_logs_usage() -> None:
+    captured_payload: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_payload.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "model": "anthropic/claude-sonnet-4",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.0005},
+            },
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/plan", "messages": [{"role": "user", "content": "plan"}]},
+    )
+    assert resp.status_code == 200
+    assert captured_payload["model"] == "anthropic/claude-sonnet-4"
+    assert resp.json()["choices"][0]["message"]["content"] == "ok"
+
+    log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
+    assert len(log_lines) == 1
+    entry = json.loads(log_lines[0])
+    assert entry["profile"] == "router/plan"
+    assert entry["cost_usd"] == 0.0005
+
+
+def test_streaming_sse_tool_calls_passthrough_and_include_usage() -> None:
+    captured_payload: dict = {}
+    sse_body = (
+        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"edit_file","arguments":""}}]}}]}\n\n'
+        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"path\\":\\"a.py\\"}"}}]}}]}\n\n'
+        'data: {"id":"1","model":"anthropic/claude-sonnet-4","choices":[],"usage":{"prompt_tokens":50,"completion_tokens":20,"cost":0.0012}}\n\n'
+        "data: [DONE]\n\n"
+    ).encode("utf-8")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_payload.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=sse_body,
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={
+            "model": "router/coding",
+            "stream": True,
+            "messages": [{"role": "user", "content": "edit a.py"}],
+        },
+    )
+    assert resp.status_code == 200
+    assert captured_payload["stream_options"]["include_usage"] is True
+    assert "edit_file" in resp.text
+    assert '"arguments":"{\\"path\\":\\"a.py\\"}"' in resp.text
+    assert "data: [DONE]" in resp.text
+
+    log_lines = gateway.settings.usage_log_path.read_text(encoding="utf-8").splitlines()
+    assert len(log_lines) == 1
+    entry = json.loads(log_lines[0])
+    assert entry["prompt_tokens"] == 50
+    assert entry["completion_tokens"] == 20
+    assert entry["cost_usd"] == 0.0012
