@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -112,6 +112,47 @@ const STARTERS = [
   },
 ];
 
+const SLASH_COMMANDS = [
+  { cmd: "/diff", desc: "Attach @Git Diff and review uncommitted changes", prompt: "Review these uncommitted changes for bugs, edge cases, and code quality:", attachDiff: true },
+  { cmd: "/review", desc: "Principal engineer code & architecture review", prompt: "Review the attached code/context for correctness, security, and maintainability improvements:" },
+  { cmd: "/test", desc: "Generate thorough pytest / unit tests", prompt: "Write comprehensive, hermetic unit tests covering happy paths and edge cases for:" },
+  { cmd: "/explain", desc: "Explain code or markdown spec concisely", prompt: "Summarize and explain the key behavior, tradeoffs, and structure of:" },
+];
+
+function CodeBlockPre({ children, ...props }: HTMLAttributes<HTMLPreElement>) {
+  const [copied, setCopied] = useState(false);
+  const extractText = (node: unknown): string => {
+    if (typeof node === "string") return node;
+    if (Array.isArray(node)) return node.map(extractText).join("");
+    if (node && typeof node === "object" && "props" in node) {
+      const p = (node as { props?: { children?: unknown } }).props;
+      return extractText(p?.children);
+    }
+    return "";
+  };
+  const codeText = extractText(children).replace(/\n$/, "");
+  return (
+    <div className="group relative my-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label="Copy code block"
+        onClick={() => {
+          navigator.clipboard.writeText(codeText);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+        className="absolute right-2 top-2 h-6 gap-1 px-1.5 text-[10px] opacity-80 hover:opacity-100"
+      >
+        {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+        {copied ? "Copied" : "Copy"}
+      </Button>
+      <pre {...props}>{children}</pre>
+    </div>
+  );
+}
+
 const PROFILE_LABELS: Record<string, string> = {
   "router/auto": "Auto Smart Router",
   "router/coding": "Coding Agent",
@@ -157,6 +198,7 @@ export function ChatView({
   const [attachedCtx, setAttachedCtx] = useState<
     Array<{ id: string; kind: string; label: string; content: string }>
   >([]);
+  const [previewCtx, setPreviewCtx] = useState<{ label: string; content: string } | null>(null);
   const [attachedImages, setAttachedImages] = useState<
     Array<{ id: string; name: string; dataUrl: string }>
   >([]);
@@ -502,11 +544,15 @@ export function ChatView({
       </Card>
 
       <div className="flex flex-1 flex-col gap-3 min-w-0 min-h-0">
-      <Card className="flex shrink-0 flex-wrap items-center gap-2 p-2.5 sm:p-3">
-        <Select value={model} onValueChange={setModel}>
-          <SelectTrigger className="w-full sm:w-64">
-            <SelectValue placeholder="Select routing profile or model" />
-          </SelectTrigger>
+      <Card className="flex shrink-0 flex-wrap items-end gap-2 p-2.5 sm:p-3">
+        <div className="flex w-full flex-col gap-1 sm:w-64">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Model / Profile
+          </span>
+          <Select value={model} onValueChange={setModel}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select routing profile or model" />
+            </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectLabel>Smart Routing Profiles</SelectLabel>
@@ -594,6 +640,7 @@ export function ChatView({
             )}
           </SelectContent>
         </Select>
+        </div>
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -605,40 +652,55 @@ export function ChatView({
           <TooltipContent>Fetch live OpenRouter models and update USD/INR pricing</TooltipContent>
         </Tooltip>
 
-        <Input
-          value={customModel}
-          onChange={(e) => setCustomModel(e.target.value)}
-          placeholder="Custom model ID (optional)"
-          aria-label="Custom OpenRouter model ID"
-          className="h-9 flex-1 min-w-44 text-xs"
-        />
+        <div className="flex flex-1 min-w-44 flex-col gap-1">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Override Slug
+          </span>
+          <Input
+            value={customModel}
+            onChange={(e) => setCustomModel(e.target.value)}
+            placeholder="Custom model ID (optional)"
+            aria-label="Custom OpenRouter model ID"
+            className="h-9 text-xs"
+          />
+        </div>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Input
-              value={sessionId}
-              onChange={(e) => onSessionIdChange(e.target.value)}
-              placeholder="Session ID"
-              aria-label="Chat session ID"
-              className="h-9 w-28 font-mono text-xs"
-            />
-          </TooltipTrigger>
-          <TooltipContent>Isolates Loop Guard &amp; chat history per thread</TooltipContent>
-        </Tooltip>
+        <div className="flex flex-col gap-1">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Session
+          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Input
+                value={sessionId}
+                onChange={(e) => onSessionIdChange(e.target.value)}
+                placeholder="Session ID"
+                aria-label="Chat session ID"
+                className="h-9 w-28 font-mono text-xs"
+              />
+            </TooltipTrigger>
+            <TooltipContent>Isolates Loop Guard &amp; chat history per thread</TooltipContent>
+          </Tooltip>
+        </div>
 
-        <Select value={taskId} onValueChange={setTaskId}>
-          <SelectTrigger className="w-full sm:w-40" aria-label="Bind chat to git worktree">
-            <SelectValue placeholder="Worktree" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Main Repo</SelectItem>
-            {worktrees.map((w) => (
-              <SelectItem key={w.task} value={w.task}>
-                Worktree: {w.task}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex w-full flex-col gap-1 sm:w-40">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Workspace
+          </span>
+          <Select value={taskId} onValueChange={setTaskId}>
+            <SelectTrigger className="w-full" aria-label="Bind chat to git worktree">
+              <SelectValue placeholder="Worktree" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Main Repo</SelectItem>
+              {worktrees.map((w) => (
+                <SelectItem key={w.task} value={w.task}>
+                  Worktree: {w.task}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -783,7 +845,10 @@ export function ChatView({
                     </div>
                   ) : (
                     <div className="prose-chat">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{ pre: CodeBlockPre }}
+                      >
                         {m.content || "..."}
                       </ReactMarkdown>
                     </div>
@@ -957,7 +1022,14 @@ export function ChatView({
           </Tooltip>
           {attachedCtx.map((c) => (
             <Badge key={c.id} variant="secondary" className="gap-1 font-mono text-[10px]">
-              {c.label}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto p-0 font-mono text-[10px] hover:underline"
+                onClick={() => setPreviewCtx({ label: c.label, content: c.content })}
+              >
+                {c.label}
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -992,6 +1064,27 @@ export function ChatView({
             ))}
           </div>
         )}
+        {prompt.startsWith("/") && !prompt.includes(" ") && (
+          <div className="rounded-lg border border-border bg-popover p-1.5 shadow-md">
+            {SLASH_COMMANDS.filter((s) => s.cmd.startsWith(prompt.toLowerCase())).map((s) => (
+              <Button
+                key={s.cmd}
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPrompt(`${s.prompt} `);
+                  if (s.attachDiff && apiKey) void attachContext("diff");
+                }}
+                className="w-full justify-between px-2.5 text-xs"
+              >
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  {s.cmd}
+                </span>
+                <span className="truncate text-muted-foreground">{s.desc}</span>
+              </Button>
+            ))}
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <Textarea
             rows={2}
@@ -1002,15 +1095,43 @@ export function ChatView({
               if (items.length > 0) {
                 e.preventDefault();
                 void handleLocalFiles(items);
+                return;
+              }
+              const pasted = e.clipboardData?.getData("text/plain") || "";
+              const lineCount = pasted.split("\n").length;
+              if (pasted.length > 2500 || lineCount > 40) {
+                e.preventDefault();
+                const looksMd = /(^#{1,3}\s|```|^\s*[-*]\s)/m.test(pasted);
+                const ext = looksMd ? "md" : "txt";
+                const kb = (pasted.length / 1024).toFixed(1);
+                const label = `pasted-${ext === "md" ? "notes" : "text"}.${ext} (${lineCount}L · ${kb} KB)`;
+                setAttachedCtx((prev) => [
+                  ...prev,
+                  { id: crypto.randomUUID(), kind: "paste", label, content: pasted.slice(0, 65_536) },
+                ]);
+                toast.success(`Folded long paste into ${label}`);
               }
             }}
             onKeyDown={(e) => {
+              if (e.key === "Escape" && streaming) {
+                e.preventDefault();
+                onAbortStream(sessionId);
+                return;
+              }
+              if (e.key === "ArrowUp" && !prompt.trim()) {
+                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  e.preventDefault();
+                  setPrompt(lastUser.content);
+                }
+                return;
+              }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 sendMessage();
               }
             }}
-            placeholder="Ask anything... (Enter to send, Shift+Enter for newline, drop files or paste images)"
+            placeholder="Ask anything... (/ for commands, paste .md/images, Enter to send)"
             className="min-h-13 resize-none text-sm"
           />
           {streaming ? (
@@ -1021,12 +1142,24 @@ export function ChatView({
           ) : (
             <Button
               onClick={() => sendMessage()}
-              disabled={!prompt.trim() && attachedImages.length === 0}
+              disabled={!prompt.trim() && attachedImages.length === 0 && attachedCtx.length === 0}
             >
               <Send className="h-4 w-4" />
               Send
             </Button>
           )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[10px] text-muted-foreground">
+          <span>Type <code className="rounded bg-muted px-1 font-mono">/</code> for prompts · <kbd className="rounded bg-muted px-1 font-mono">↑</kbd> recall · <kbd className="rounded bg-muted px-1 font-mono">Esc</kbd> stop</span>
+          <span className="font-mono">
+            ~{Math.max(
+              0,
+              Math.ceil(
+                (prompt.length + attachedCtx.reduce((acc, c) => acc + c.content.length, 0)) / 4,
+              ),
+            ).toLocaleString()}{" "}
+            est. input tokens
+          </span>
         </div>
       </Card>
       </div>
@@ -1098,6 +1231,20 @@ export function ChatView({
             onRefresh={onAfterTurn}
             onRunTrackedJob={onRunTrackedJob}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(previewCtx)} onOpenChange={(o) => !o && setPreviewCtx(null)}>
+        <DialogContent aria-label="Context snippet preview" className="max-w-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <h3 className="font-mono text-xs font-semibold">{previewCtx?.label}</h3>
+            <Button variant="ghost" size="sm" onClick={() => setPreviewCtx(null)}>
+              Close
+            </Button>
+          </div>
+          <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
+            {previewCtx?.content}
+          </pre>
         </DialogContent>
       </Dialog>
     </div>
