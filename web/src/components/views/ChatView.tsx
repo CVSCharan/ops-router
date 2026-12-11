@@ -221,7 +221,7 @@ export function ChatView({
     setLoadingFree(true);
     try {
       await onRefreshFree();
-      toast.success("Loaded $0 OpenRouter free models");
+      toast.success("Synced Code, Chat, Image, Audio & $0 Free models");
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -424,7 +424,7 @@ export function ChatView({
 
         <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
           {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          Load Free Models
+          {loadingFree ? "Syncing..." : "Sync All Models"}
         </Button>
 
         <Input

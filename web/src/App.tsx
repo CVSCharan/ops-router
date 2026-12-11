@@ -108,7 +108,26 @@ export default function App() {
   const refreshAll = useCallback(
     async (overrideKey?: string) => {
       await refreshHealth();
-      const k = (overrideKey ?? apiKey).trim();
+      let k = (overrideKey ?? apiKey).trim();
+      if (!k) {
+        try {
+          const localRes = await fetch("/api/local-session");
+          if (localRes.ok) {
+            const ls = (await localRes.json()) as {
+              auto_connect?: boolean;
+              gateway_api_key?: string;
+            };
+            if (ls.auto_connect && ls.gateway_api_key) {
+              k = ls.gateway_api_key.trim();
+              setStoredKey(k);
+              setApiKey(k);
+              setKeyInput(k);
+            }
+          }
+        } catch {
+          // ignore local-session fallback failure
+        }
+      }
       if (!k) {
         setConnected(false);
         return;
@@ -135,6 +154,26 @@ export default function App() {
         setMasterBrain(mb);
         setConnected(true);
       } catch (err) {
+        if (!overrideKey) {
+          try {
+            const localRes = await fetch("/api/local-session");
+            if (localRes.ok) {
+              const ls = (await localRes.json()) as {
+                auto_connect?: boolean;
+                gateway_api_key?: string;
+              };
+              if (ls.auto_connect && ls.gateway_api_key && ls.gateway_api_key.trim() !== k) {
+                const healed = ls.gateway_api_key.trim();
+                setStoredKey(healed);
+                setApiKey(healed);
+                setKeyInput(healed);
+                return;
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
         setConnected(false);
         toast.error(`Auth/API error: ${(err as Error).message}`);
       } finally {
@@ -156,8 +195,12 @@ export default function App() {
   }
 
   async function refreshFreeModels() {
-    const res = await apiFetch<{ models: FreeModel[] }>("/api/free-models?refresh=true", apiKey);
-    setFreeModels(res.models || []);
+    const [fm, mb] = await Promise.all([
+      apiFetch<{ models: FreeModel[] }>("/api/free-models?refresh=true", apiKey),
+      apiFetch<MasterBrainResponse>("/api/master-brain/refresh", apiKey, { method: "POST" }),
+    ]);
+    setFreeModels(fm.models || []);
+    setMasterBrain(mb);
   }
 
   const activeNav = NAV_ITEMS.find((n) => n.id === tab);

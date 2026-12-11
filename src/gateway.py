@@ -320,6 +320,23 @@ def health() -> dict[str, Any]:
     }
 
 
+@app.get("/api/local-session")
+def api_local_session(request: Request) -> dict[str, Any]:
+    """Auto-provide GATEWAY_API_KEY only to same-origin loopback Web UI requests."""
+    sec_fetch = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if sec_fetch and sec_fetch not in {"same-origin", "none"}:
+        raise HTTPException(status_code=403, detail="Cross-site local-session access denied")
+
+    client_host = request.client.host if request.client else ""
+    if client_host not in {"127.0.0.1", "::1", "testclient"}:
+        raise HTTPException(status_code=403, detail="Loopback access only")
+
+    key = settings.gateway_api_key.strip()
+    if not key or key == "local-dev-key-change-me":
+        return {"auto_connect": False}
+    return {"auto_connect": True, "gateway_api_key": key}
+
+
 @app.get("/api/spend", dependencies=[Depends(_verify_auth)])
 def api_spend(month: str | None = None, live: bool = False) -> dict[str, Any]:
     """Return FinOps spend summary from SQLite and optional live OpenRouter balance."""

@@ -47,6 +47,21 @@ def test_api_endpoints_require_auth() -> None:
     assert _request("POST", "/api/actions/smoke-test", json={"model": "x"}).status_code == 401
 
 
+def test_local_session_auto_connect_and_cross_site_guard(monkeypatch) -> None:
+    resp = _request("GET", "/api/local-session")
+    assert resp.status_code == 200
+    assert resp.json()["auto_connect"] is True
+    assert resp.json()["gateway_api_key"] == gateway.settings.gateway_api_key
+
+    cross = _request("GET", "/api/local-session", headers={"Sec-Fetch-Site": "cross-site"})
+    assert cross.status_code == 403
+
+    monkeypatch.setattr(gateway.settings, "gateway_api_key", "local-dev-key-change-me")
+    placeholder = _request("GET", "/api/local-session")
+    assert placeholder.status_code == 200
+    assert placeholder.json() == {"auto_connect": False}
+
+
 def test_api_spend_events_and_profiles_return_metadata_only() -> None:
     db.record_request(
         gateway.settings.db_path,
