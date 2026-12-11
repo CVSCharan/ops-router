@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Brain, Copy, RefreshCw, Sparkles } from "lucide-react";
+import { Copy, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,11 +74,10 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
       <PageHeader
         title="Model Brain"
         badge="WEIGHTED RANKER"
-        icon={<Brain className="h-4 w-4" />}
         description="Weighted Top-5 picks per category (Paper Prior 35% · Local Outcomes 35% · Capabilities 15% · Cost 15%)."
         actions={
           <Button size="sm" disabled={!apiKey || busy} onClick={refreshLive}>
-            <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+            {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
             {busy ? "Refreshing..." : "Refresh Catalog"}
           </Button>
         }

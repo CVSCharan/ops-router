@@ -8,16 +8,12 @@ import {
   Download,
   FileCode2,
   GitBranch,
-  GitCompare,
-  GitPullRequest,
   ImagePlus,
   Loader2,
   MessageSquare,
   Paperclip,
   Plus,
-  RotateCcw,
   Send,
-  Sparkles,
   Square,
   Trash2,
   User,
@@ -673,7 +669,7 @@ export function ChatView({
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="outline" size="sm" onClick={handleRefreshFree} disabled={loadingFree}>
-              {loadingFree ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {loadingFree && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {loadingFree ? "Syncing..." : "Sync Models"}
             </Button>
           </TooltipTrigger>
@@ -900,9 +896,8 @@ export function ChatView({
                               variant="ghost"
                               size="sm"
                               onClick={regenerateLast}
-                              className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                              className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                             >
-                              <RotateCcw className="h-3 w-3" />
                               Retry
                             </Button>
                           )}
@@ -912,12 +907,8 @@ export function ChatView({
                             onClick={() => copyReply(m)}
                             className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                           >
-                            {copiedId === m.id ? (
-                              <Check className="h-3 w-3 text-emerald-500" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
+                            {copiedId === m.id && <Check className="h-3 w-3 text-emerald-500" />}
+                            {copiedId === m.id ? "Copied" : "Copy"}
                           </Button>
                         </div>
                       )}
@@ -1019,9 +1010,8 @@ export function ChatView({
                 size="sm"
                 disabled={!apiKey || loadingCtx}
                 onClick={() => void openFilePicker(fileQuery)}
-                className="h-7 gap-1 px-2 text-[11px]"
+                className="h-7 px-2.5 text-[11px]"
               >
-                <FileCode2 className="h-3 w-3" />
                 @File
               </Button>
             </TooltipTrigger>
@@ -1034,9 +1024,8 @@ export function ChatView({
                 size="sm"
                 disabled={!apiKey || loadingCtx}
                 onClick={() => void attachContext("diff")}
-                className="h-7 gap-1 px-2 text-[11px]"
+                className="h-7 px-2.5 text-[11px]"
               >
-                <GitCompare className="h-3 w-3" />
                 @Git Diff
               </Button>
             </TooltipTrigger>
@@ -1049,9 +1038,8 @@ export function ChatView({
                 size="sm"
                 disabled={!apiKey || loadingCtx}
                 onClick={() => void attachContext("github")}
-                className="h-7 gap-1 px-2 text-[11px]"
+                className="h-7 px-2.5 text-[11px]"
               >
-                <GitPullRequest className="h-3 w-3" />
                 @GitHub
               </Button>
             </TooltipTrigger>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShieldCheck, Stethoscope } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConnectGuide } from "@/components/ConnectGuide";
 import { Badge } from "@/components/ui/badge";
@@ -50,11 +50,10 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
       <PageHeader
         title="Connect &amp; Guard"
         badge="127.0.0.1:4000"
-        icon={<ShieldCheck className="h-4 w-4" />}
         description="Step-by-step client setup, local environment diagnostics, Loop Guard events, and metadata-only telemetry."
         actions={
           <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
-            <Stethoscope className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} />
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {busy ? "Checking..." : "Run Doctor"}
           </Button>
         }

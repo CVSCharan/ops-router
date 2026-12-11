@@ -169,13 +169,12 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
       <PageHeader
         title="FinOps Spend"
         badge="$15/MO CAP"
-        icon={<Activity className="h-4 w-4" />}
         description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="outline" size="sm" disabled={busy} onClick={syncOpenRouterBalance}>
-                <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                 Sync OpenRouter Balance
               </Button>
             </TooltipTrigger>
@@ -270,7 +269,6 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
               disabled={busy}
               onClick={() => sendTelegram("/api/actions/test-telegram", "Test Alert")}
             >
-              <Bell className="h-3.5 w-3.5" />
               Test Telegram Alert
             </Button>
             <Button
