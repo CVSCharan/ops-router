@@ -21,7 +21,6 @@ import { ChatMessageList } from "@/components/chat/ChatMessageList";
 import { PromptOptimizeDialog } from "@/components/PromptOptimizeDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -145,6 +144,7 @@ export function ChatView({
   const [wtOpen, setWtOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [slugOpen, setSlugOpen] = useState(false);
+  const [slugBarOpen, setSlugBarOpen] = useState(false);
   const [newFolderPath, setNewFolderPath] = useState("");
   const [addingFolder, setAddingFolder] = useState(false);
   const [newWsName, setNewWsName] = useState("");
@@ -524,16 +524,14 @@ export function ChatView({
 
   return (
     <div className="flex flex-1 min-h-0 gap-3">
-      <div className="flex flex-1 flex-col gap-3 min-w-0 min-h-0">
-      <Card className="flex shrink-0 flex-wrap items-end gap-2 p-2.5 sm:p-3">
-        <div className="flex w-full flex-col gap-1 sm:w-64">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Model / Profile
-          </span>
-          <Select value={model} onValueChange={setModel}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select routing profile or model" />
-            </SelectTrigger>
+      <div className="flex flex-1 flex-col gap-2.5 min-w-0 min-h-0">
+      <div className="shrink-0 space-y-2 border-b border-border/60 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Select value={model} onValueChange={setModel}>
+              <SelectTrigger className="h-8 w-52 text-xs sm:w-60" aria-label="Select routing profile or model">
+                <SelectValue placeholder="Select routing profile or model" />
+              </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectLabel>Smart Routing Profiles</SelectLabel>
@@ -636,269 +634,325 @@ export function ChatView({
             )}
           </SelectContent>
         </Select>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleRefreshFree}
+                  disabled={loadingFree}
+                  aria-label="Sync OpenRouter models"
+                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingFree ? "animate-spin" : ""}`} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Sync live OpenRouter models &amp; USD/INR pricing</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={slugBarOpen || customModel.trim() ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setSlugBarOpen((o) => !o)}
+                  aria-label="Override model slug"
+                  className={`h-8 gap-1.5 px-2 text-xs ${
+                    customModel.trim()
+                      ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Search className="h-3.5 w-3.5" />
+                  {customModel.trim() ? (
+                    <span className="max-w-28 truncate font-mono text-[11px]">{customModel.trim()}</span>
+                  ) : null}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Search or paste a custom OpenRouter model slug</TooltipContent>
+            </Tooltip>
+
+            <div
+              className="inline-flex h-8 items-center rounded-lg border border-border bg-muted/40 p-0.5"
+              role="group"
+              aria-label="Execution runner"
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setRunner("direct")}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      runner === "direct"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Direct
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Stream directly through ORP Gateway</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <button
+                      type="button"
+                      disabled={!hermesStatus?.connected}
+                      onClick={() => setRunner("hermes")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                        runner === "hermes"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Bot className="h-3 w-3" />
+                      Hermes
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {hermesStatus?.connected
+                    ? `Run autonomous tasks via Hermes Agent (${hermesStatus.version || "connected"})`
+                    : "Hermes Agent CLI not installed on this machine"}
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Select
+              value={taskId}
+              onValueChange={async (val) => {
+                if (val === "ws:__create__") {
+                  setWsOpen(true);
+                  return;
+                }
+                if (val.startsWith("ws:")) {
+                  const targetId = val.slice(3);
+                  try {
+                    const ws = await apiFetch<ActiveWorkspace>(
+                      `/api/workspaces/${encodeURIComponent(targetId)}/activate`,
+                      apiKey,
+                      { method: "POST" },
+                    );
+                    setWorkspace(ws);
+                    setTaskId("none");
+                    toast.success(
+                      ws.active ? `Switched to workspace: ${ws.name}` : "Detached to General Chat",
+                    );
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  }
+                  return;
+                }
+                setTaskId(val);
+              }}
+            >
+              <SelectTrigger className="h-8 w-44 text-xs sm:w-52" aria-label="Select workspace, repo, or worktree">
+                <SelectValue placeholder="No Workspace (General Chat)" />
+              </SelectTrigger>
+              <SelectContent>
+                {hasWorkspace && workspace ? (
+                  <SelectGroup>
+                    <SelectLabel>Active: {workspace.name}</SelectLabel>
+                    <SelectItem value="none">
+                      {workspace.folders[0]
+                        ? `${workspace.folders[0].name}${workspace.folders[0].branch ? ` (${workspace.folders[0].branch})` : ""}`
+                        : workspace.name}
+                    </SelectItem>
+                    {workspace.folders.slice(1).map((f) => (
+                      <SelectItem key={f.id} value={`folder:${f.id}`}>
+                        {f.name}
+                        {f.branch ? ` (${f.branch})` : ""}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="ws:none">Detach (No Workspace)</SelectItem>
+                  </SelectGroup>
+                ) : (
+                  <SelectItem value="none">No Workspace (General Chat)</SelectItem>
+                )}
+                {(workspace?.workspaces ?? []).length > 0 && (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Saved Workspaces</SelectLabel>
+                      {(workspace?.workspaces ?? []).map((w) => (
+                        <SelectItem key={w.id} value={`ws:${w.id}`}>
+                          {w.name} ({w.folder_count}) {w.active ? "· Active" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </>
+                )}
+                {worktrees.length > 0 && (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Isolated Worktrees (.worktrees)</SelectLabel>
+                      {worktrees.map((w) => (
+                        <SelectItem key={w.task} value={w.task}>
+                          {w.task}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </>
+                )}
+                <SelectSeparator />
+                <SelectItem value="ws:__create__">+ Create / Open Workspace...</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Manage workspaces"
+                  onClick={() => setWsOpen(true)}
+                  className="relative h-8 w-8 shrink-0"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  {(workspace?.workspaces?.length ?? 0) > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-semibold text-white">
+                      {workspace?.workspaces?.length}
+                    </span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Create, open, switch, or import/export .code-workspace</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Manage isolated worktrees"
+                  onClick={() => setWtOpen(true)}
+                  className="relative h-8 w-8 shrink-0"
+                >
+                  <GitBranch className="h-3.5 w-3.5" />
+                  {worktrees.length > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-semibold text-white">
+                      {worktrees.length}
+                    </span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Isolate parallel coding branches in .worktrees/&lt;task&gt; &amp; run pytest before merging</TooltipContent>
+            </Tooltip>
+          </div>
         </div>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleRefreshFree}
-              disabled={loadingFree}
-              aria-label="Sync OpenRouter models"
-              className="h-9 w-9 shrink-0"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingFree ? "animate-spin" : ""}`} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Sync live OpenRouter models &amp; USD/INR pricing</TooltipContent>
-        </Tooltip>
-
-        <div className="relative flex flex-1 min-w-48 flex-col gap-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Override Slug
-              <InfoTip
-                label="What is Override Slug?"
-                text="Search or paste any OpenRouter model slug (provider/model). Green check = found in synced catalog; amber = not found."
-              />
-            </span>
-            {slugState === "found" && slugMatchedModel ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-3 w-3" />
-                Found · {Math.round(slugMatchedModel.context_length / 1000)}k
+        {slugBarOpen && (
+          <div className="relative flex flex-col gap-1 rounded-lg border border-border bg-card/80 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Override Model Slug
+                <InfoTip
+                  label="What is Override Slug?"
+                  text="Search or paste any OpenRouter model slug (provider/model). Green check = found in synced catalog; amber = not found."
+                />
               </span>
-            ) : slugState === "profile" ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-3 w-3" />
-                Profile
-              </span>
-            ) : slugState === "not_found" ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="h-3 w-3" />
-                Not found
-              </span>
-            ) : (
-              <a
-                href="https://openrouter.ai/models"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-              >
-                Slugs ↗
-              </a>
-            )}
-          </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={customModel}
-              onFocus={() => setSlugOpen(true)}
-              onBlur={() => window.setTimeout(() => setSlugOpen(false), 150)}
-              onChange={(e) => {
-                setCustomModel(e.target.value);
-                setSlugOpen(true);
-              }}
-              placeholder="Search model or paste slug..."
-              aria-label="Custom OpenRouter model slug"
-              className="h-9 pl-8 pr-7 font-mono text-xs"
-            />
-            {customModel && (
-              <button
-                type="button"
-                aria-label="Clear override slug"
-                onClick={() => setCustomModel("")}
-                className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          {slugOpen && customModel.trim().length > 0 && !slugMatchedModel && !slugIsProfile && (
-            <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
-              {slugSuggestions.length === 0 ? (
-                <div className="px-2.5 py-2 text-[11px] text-muted-foreground">
-                  {(masterBrain?.total_models ?? 0) > 0
-                    ? `No model matching "${customModel.trim()}" in synced catalog.`
-                    : "Sync Catalog to search live OpenRouter models."}
-                </div>
-              ) : (
-                slugSuggestions.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setCustomModel(m.id);
-                      setSlugOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+              <div className="flex items-center gap-2">
+                {slugState === "found" && slugMatchedModel ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Found · {Math.round(slugMatchedModel.context_length / 1000)}k
+                  </span>
+                ) : slugState === "profile" ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Profile
+                  </span>
+                ) : slugState === "not_found" ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="h-3 w-3" />
+                    Not found
+                  </span>
+                ) : (
+                  <a
+                    href="https://openrouter.ai/models"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                   >
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{m.name}</div>
-                      <div className="truncate font-mono text-[10px] text-muted-foreground">{m.id}</div>
-                    </div>
-                    <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
-                      {m.is_free ? "$0" : `$${m.prompt_usd_1m.toFixed(2)}/1M`}
-                    </Badge>
-                  </button>
-                ))
+                    Browse Slugs ↗
+                  </a>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSlugBarOpen(false)}
+                  className="h-5 px-1.5 text-[10px]"
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                autoFocus
+                value={customModel}
+                onFocus={() => setSlugOpen(true)}
+                onBlur={() => window.setTimeout(() => setSlugOpen(false), 150)}
+                onChange={(e) => {
+                  setCustomModel(e.target.value);
+                  setSlugOpen(true);
+                }}
+                placeholder="Search model or paste slug (e.g. anthropic/claude-sonnet-4)..."
+                aria-label="Custom OpenRouter model slug"
+                className="h-8 pl-8 pr-7 font-mono text-xs"
+              />
+              {customModel && (
+                <button
+                  type="button"
+                  aria-label="Clear override slug"
+                  onClick={() => setCustomModel("")}
+                  className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               )}
             </div>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Runner
-            <InfoTip
-              label="Execution runner"
-              text="Direct Chat sends single-turn/tool prompts straight to OpenRouter. Hermes Agent runs multi-step autonomous tasks locally using your active workspace and gateway cap."
-            />
-          </span>
-          <Select
-            value={runner}
-            onValueChange={(val) => setRunner(val as "direct" | "hermes")}
-          >
-            <SelectTrigger className="w-40" aria-label="Select chat runner">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="direct">Direct Chat</SelectItem>
-              <SelectItem value="hermes" disabled={!hermesStatus?.connected}>
-                {hermesStatus?.connected
-                  ? "Hermes Agent (Connected)"
-                  : "Hermes Agent (Not installed)"}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex w-full flex-col gap-1 sm:w-52">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Workspace
-          </span>
-          <Select
-            value={taskId}
-            onValueChange={async (val) => {
-              if (val === "ws:__create__") {
-                setWsOpen(true);
-                return;
-              }
-              if (val.startsWith("ws:")) {
-                const targetId = val.slice(3);
-                try {
-                  const ws = await apiFetch<ActiveWorkspace>(
-                    `/api/workspaces/${encodeURIComponent(targetId)}/activate`,
-                    apiKey,
-                    { method: "POST" },
-                  );
-                  setWorkspace(ws);
-                  setTaskId("none");
-                  toast.success(
-                    ws.active ? `Switched to workspace: ${ws.name}` : "Detached to General Chat",
-                  );
-                } catch (err) {
-                  toast.error((err as Error).message);
-                }
-                return;
-              }
-              setTaskId(val);
-            }}
-          >
-            <SelectTrigger className="w-full" aria-label="Select workspace, repo, or worktree">
-              <SelectValue placeholder="No Workspace (General Chat)" />
-            </SelectTrigger>
-            <SelectContent>
-              {hasWorkspace && workspace ? (
-                <SelectGroup>
-                  <SelectLabel>Active: {workspace.name}</SelectLabel>
-                  <SelectItem value="none">
-                    {workspace.folders[0]
-                      ? `${workspace.folders[0].name}${workspace.folders[0].branch ? ` (${workspace.folders[0].branch})` : ""}`
-                      : workspace.name}
-                  </SelectItem>
-                  {workspace.folders.slice(1).map((f) => (
-                    <SelectItem key={f.id} value={`folder:${f.id}`}>
-                      {f.name}
-                      {f.branch ? ` (${f.branch})` : ""}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="ws:none">Detach (No Workspace)</SelectItem>
-                </SelectGroup>
-              ) : (
-                <SelectItem value="none">No Workspace (General Chat)</SelectItem>
-              )}
-              {(workspace?.workspaces ?? []).length > 0 && (
-                <>
-                  <SelectSeparator />
-                  <SelectGroup>
-                    <SelectLabel>Saved Workspaces</SelectLabel>
-                    {(workspace?.workspaces ?? []).map((w) => (
-                      <SelectItem key={w.id} value={`ws:${w.id}`}>
-                        {w.name} ({w.folder_count}) {w.active ? "· Active" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </>
-              )}
-              {worktrees.length > 0 && (
-                <>
-                  <SelectSeparator />
-                  <SelectGroup>
-                    <SelectLabel>Isolated Worktrees (.worktrees)</SelectLabel>
-                    {worktrees.map((w) => (
-                      <SelectItem key={w.task} value={w.task}>
-                        {w.task}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </>
-              )}
-              <SelectSeparator />
-              <SelectItem value="ws:__create__">+ Create / Open Workspace...</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setWsOpen(true)}
-            >
-              <FolderPlus className="h-3.5 w-3.5" />
-              Workspaces
-              {(workspace?.workspaces?.length ?? 0) > 0 && (
-                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
-                  {workspace?.workspaces?.length}
-                </Badge>
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Create, open, switch, or import/export .code-workspace</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setWtOpen(true)}
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-              Worktrees
-              {worktrees.length > 0 && (
-                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 font-mono text-[10px]">
-                  {worktrees.length}
-                </Badge>
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Isolate parallel coding branches in .worktrees/&lt;task&gt; &amp; run pytest before merging</TooltipContent>
-        </Tooltip>
-      </Card>
+            {slugOpen && customModel.trim().length > 0 && !slugMatchedModel && !slugIsProfile && (
+              <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
+                {slugSuggestions.length === 0 ? (
+                  <div className="px-2.5 py-2 text-[11px] text-muted-foreground">
+                    {(masterBrain?.total_models ?? 0) > 0
+                      ? `No model matching "${customModel.trim()}" in synced catalog.`
+                      : "Sync Catalog to search live OpenRouter models."}
+                  </div>
+                ) : (
+                  slugSuggestions.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setCustomModel(m.id);
+                        setSlugOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{m.name}</div>
+                        <div className="truncate font-mono text-[10px] text-muted-foreground">{m.id}</div>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                        {m.is_free ? "$0" : `$${m.prompt_usd_1m.toFixed(2)}/1M`}
+                      </Badge>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-1.5">
