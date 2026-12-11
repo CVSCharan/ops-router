@@ -55,9 +55,18 @@ interface SettingsDialogProps {
   onOpenChange: (open: boolean) => void;
   dark: boolean;
   onDarkChange: (next: boolean) => void;
+  themePreset: "emerald" | "slate" | "amber";
+  onThemePresetChange: (next: "emerald" | "slate" | "amber") => void;
 }
 
-export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: SettingsDialogProps) {
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  dark,
+  onDarkChange,
+  themePreset,
+  onThemePresetChange,
+}: SettingsDialogProps) {
   const {
     apiKey,
     currency,
@@ -274,11 +283,11 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Appearance Theme
+                  Appearance &amp; Theme Preset
                 </span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant={dark ? "default" : "outline"}
                     size="sm"
@@ -293,6 +302,23 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                   >
                     Light
                   </Button>
+                  <span className="mx-1 self-center text-border">|</span>
+                  {(
+                    [
+                      { id: "emerald", label: "Obsidian Emerald" },
+                      { id: "slate", label: "Midnight Slate" },
+                      { id: "amber", label: "Amber Studio" },
+                    ] as const
+                  ).map((preset) => (
+                    <Button
+                      key={preset.id}
+                      variant={themePreset === preset.id ? "secondary" : "outline"}
+                      size="sm"
+                      onClick={() => onThemePresetChange(preset.id)}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
                 </div>
               </div>
             </div>

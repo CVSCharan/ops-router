@@ -1,4 +1,4 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{J as t,K as n,dt as r,j as i,l as a,s as o}from"./icons-vendor-Djj7BX3P.js";import{A as s,D as c,F as l,L as u,M as d,N as f,P as p,_ as m,a as h,b as g,c as _,g as v,h as y,i as b,j as x,m as S,n as C,o as w,r as T,t as E,v as D,y as O}from"./index-NCS9S12r.js";import{r as k}from"./markdown-vendor-BZVVeyyI.js";import{t as A}from"./empty-state-BBW4g9_Y.js";import{n as j,t as M}from"./pagination-bar-OgbiuJCq.js";var N=e(r(),1),P=k(),F=`Provider: OpenAI Compatible
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{J as t,K as n,dt as r,j as i,l as a,s as o}from"./icons-vendor-Djj7BX3P.js";import{A as s,D as c,F as l,L as u,M as d,N as f,P as p,_ as m,a as h,b as g,c as _,g as v,h as y,i as b,j as x,m as S,n as C,o as w,r as T,t as E,v as D,y as O}from"./index-I03jDSt4.js";import{r as k}from"./markdown-vendor-BZVVeyyI.js";import{t as A}from"./empty-state-BvuOgkIh.js";import{n as j,t as M}from"./pagination-bar-CYS2GW_C.js";var N=e(r(),1),P=k(),F=`Provider: OpenAI Compatible
 Base URL: http://127.0.0.1:4000/v1
 API Key:  <GATEWAY_API_KEY from .env>
 

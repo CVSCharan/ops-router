@@ -412,15 +412,35 @@ function GatewayShell() {
             </div>
           </div>
 
-          <div className="border-t border-border p-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-muted-foreground">Monthly Cap</span>
-              <span className="font-mono font-medium">
-                {formatCost(health?.month_spend_usd ?? 0, currency, masterBrain?.usd_inr_rate ?? 84.5)} /{" "}
-                {currency === "INR"
-                  ? `₹${Math.round((health?.monthly_cap_usd ?? 15) * (masterBrain?.usd_inr_rate ?? 84.5))}`
-                  : `$${health?.monthly_cap_usd ?? 15}`}
-              </span>
+          <div className="border-t border-border/70 p-3 space-y-2.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted-foreground">Monthly Cap</span>
+                <span className="font-mono font-medium">
+                  {formatCost(health?.month_spend_usd ?? 0, currency, masterBrain?.usd_inr_rate ?? 84.5)} /{" "}
+                  {currency === "INR"
+                    ? `₹${Math.round((health?.monthly_cap_usd ?? 15) * (masterBrain?.usd_inr_rate ?? 84.5))}`
+                    : `$${health?.monthly_cap_usd ?? 15}`}
+                </span>
+              </div>
+              {(() => {
+                const cap = Math.max(0.01, health?.monthly_cap_usd ?? 15);
+                const pct = Math.min(100, Math.round(((health?.month_spend_usd ?? 0) / cap) * 100));
+                return (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        pct >= 95
+                          ? "bg-destructive"
+                          : pct >= 70
+                            ? "bg-amber-500"
+                            : "bg-primary"
+                      }`}
+                      style={{ width: `${Math.max(2, pct)}%` }}
+                    />
+                  </div>
+                );
+              })()}
             </div>
             <Button
               variant="outline"
@@ -887,6 +907,8 @@ function GatewayShell() {
         onOpenChange={setSettingsOpen}
         dark={dark}
         onDarkChange={setDark}
+        themePreset={themePreset}
+        onThemePresetChange={setThemePreset}
       />
     </div>
     </TooltipProvider>
