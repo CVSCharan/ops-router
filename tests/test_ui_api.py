@@ -79,7 +79,10 @@ def test_api_spend_events_and_profiles_return_metadata_only() -> None:
 
 
 def test_api_doctor_sync_and_smoke_actions(tmp_path, monkeypatch) -> None:
+    from src import sync_models
+
     monkeypatch.setattr(gateway.settings, "data_dir", tmp_path / "data")
+    monkeypatch.setattr(sync_models, "BASE_DIR", tmp_path)
     headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
 
     doc = _request("GET", "/api/doctor", headers=headers)

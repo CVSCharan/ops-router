@@ -28,10 +28,10 @@
 - [x] Confirm target monthly OpenRouter budget cap: **\$15/month hard cap** (OpenRouter key limit with auto-top-up off; **\$10** gateway soft alert, **\$5** hard-stop buffer).
 - [ ] Create OpenRouter account/API key with \$15/month hard limit and add to `.env`.
 
-### Phase 1: Cross-Platform Gateway & Packaging (M1a + M1b Done; M1c Deferred)
+### Phase 1: Cross-Platform Gateway & Packaging (M1a + M1b + M1c Done)
 - [x] **M1a:** Fix call-time settings lookup, static per-profile `allow_params`/`deny_params` normalization, hermetic `tests/conftest.py` (socket block + timeout + `MockTransport`), and SSE `tool_calls` + `include_usage` tests.
 - [x] **M1b:** Package with `uv` (`pyproject.toml` Python `>=3.11`, `uv.lock`, `.python-version` `3.13`), `ops-router` CLI (`init`, `serve`, `doctor`), `.gitattributes`/`.editorconfig`, pre-commit (`ruff` `0.17.7` + `gitleaks`), and 3-OS CI matrix + `secret-scan` (verified green on PR #1).
-- [ ] **M1c (Deferred):** Add `devcontainer.json` and optional `Dockerfile`/`compose.yaml` (`127.0.0.1` port bind only).
+- [x] **M1c:** Add `.devcontainer/devcontainer.json`, `.dockerignore`, non-root `Dockerfile`, and `compose.yaml` (`127.0.0.1:4000:4000` loopback bind only).
 
 ### Phase 2: Prompt Caching, Fallbacks & Telemetry (M2a + M2b + M2c Done)
 - [x] **M2a:** Embedded SQLite (WAL mode) with 5-table schema (`requests`, `loop_events`, `budget_state`, `catalog_snapshots`/`profile_history`, `smoke_runs`), metadata-only logging, `cached_tokens` separation, request tags (`session_id`, `task_id`, `repo`, `mode`), pre-request `budget_state` enforcement (\$10 buffer halts `reasoning`/`plan`; \$15 halts all paid routes), and `ops-router spend` CLI.
