@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import {
   Activity,
@@ -18,7 +18,8 @@ import {
   Sun,
   XCircle,
 } from "lucide-react";
-import { Toaster, toast } from "sonner";
+import { Toaster } from "sonner";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { HelpDialog } from "@/components/HelpDialog";
 import { OrpLogo } from "@/components/OrpLogo";
 import { Badge } from "@/components/ui/badge";
@@ -31,21 +32,9 @@ import { ChatView } from "@/components/views/ChatView";
 import { FinOpsView } from "@/components/views/FinOpsView";
 import { GuardIdeView } from "@/components/views/GuardIdeView";
 import { ProfilesView } from "@/components/views/ProfilesView";
-import {
-  apiFetch,
-  getStoredKey,
-  setStoredKey,
-  type DailyMetric,
-  type EventsResponse,
-  type FreeModel,
-  type HealthResponse,
-  type MasterBrainResponse,
-  type ProfileEntry,
-  type SpendResponse,
-  type TabId,
-  type WorktreeItem,
-} from "@/lib/api";
-import { useParallelTasks } from "@/lib/useParallelTasks";
+import { setStoredKey, type TabId } from "@/lib/api";
+import { GatewayProvider } from "@/lib/GatewayContext";
+import { useGateway } from "@/lib/useGateway";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }> = [
   { id: "chat", label: "Chat Playground", icon: MessageSquare },
@@ -56,29 +45,48 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>("chat");
+  return (
+    <GatewayProvider>
+      <GatewayShell />
+    </GatewayProvider>
+  );
+}
+
+function GatewayShell() {
+  const {
+    tab,
+    setTab,
+    apiKey,
+    setApiKey,
+    keyInput,
+    setKeyInput,
+    connected,
+    connecting,
+    health,
+    spend,
+    daily,
+    profiles,
+    events,
+    rankings,
+    freeModels,
+    masterBrain,
+    setMasterBrain,
+    worktrees,
+    activeChatId,
+    setActiveChatId,
+    selectedChatModel,
+    setSelectedChatModel,
+    refreshAll,
+    refreshFreeModels,
+    parallel,
+  } = useGateway();
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 768 : true,
   );
   const [cmdOpen, setCmdOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("orp_theme") !== "light");
-  const [apiKey, setApiKey] = useState(() => getStoredKey());
-  const [keyInput, setKeyInput] = useState(() => getStoredKey());
-  const [connected, setConnected] = useState(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [spend, setSpend] = useState<SpendResponse | null>(null);
-  const [daily, setDaily] = useState<DailyMetric[]>([]);
-  const [profiles, setProfiles] = useState<Record<string, ProfileEntry>>({});
-  const [events, setEvents] = useState<EventsResponse | null>(null);
-  const [rankings, setRankings] = useState<Record<string, Array<{ model: string; ucb_score: number; mean_reward: number; pulls: number }>>>({});
-  const [freeModels, setFreeModels] = useState<FreeModel[]>([]);
-  const [masterBrain, setMasterBrain] = useState<MasterBrainResponse | null>(null);
-  const [worktrees, setWorktrees] = useState<WorktreeItem[]>([]);
-  const [activeChatId, setActiveChatId] = useState("web-ui-1");
-  const [selectedChatModel, setSelectedChatModel] = useState("router/auto");
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [connecting, setConnecting] = useState(false);
   const [showKeyEdit, setShowKeyEdit] = useState(false);
 
   useEffect(() => {
@@ -97,116 +105,15 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refreshHealth = useCallback(async () => {
-    try {
-      const r = await fetch("/health");
-      if (r.ok) setHealth((await r.json()) as HealthResponse);
-    } catch {
-      setHealth(null);
-    }
-  }, []);
-
-  const refreshAll = useCallback(
-    async (overrideKey?: string) => {
-      await refreshHealth();
-      let k = (overrideKey ?? apiKey).trim();
-      if (!k) {
-        try {
-          const localRes = await fetch("/api/local-session");
-          if (localRes.ok) {
-            const ls = (await localRes.json()) as {
-              auto_connect?: boolean;
-              gateway_api_key?: string;
-            };
-            if (ls.auto_connect && ls.gateway_api_key) {
-              k = ls.gateway_api_key.trim();
-              setStoredKey(k);
-              setApiKey(k);
-              setKeyInput(k);
-            }
-          }
-        } catch {
-          // ignore local-session fallback failure
-        }
-      }
-      if (!k) {
-        setConnected(false);
-        return;
-      }
-      setConnecting(true);
-      try {
-        const [sp, prof, ev, ban, fm, dy, wt, mb] = await Promise.all([
-          apiFetch<SpendResponse>("/api/spend", k),
-          apiFetch<{ profiles: Record<string, ProfileEntry> }>("/api/profiles", k),
-          apiFetch<EventsResponse>("/api/events", k),
-          apiFetch<{ rankings: Record<string, Array<{ model: string; ucb_score: number; mean_reward: number; pulls: number }>> }>("/api/bandit", k),
-          apiFetch<{ models: FreeModel[] }>("/api/free-models", k),
-          apiFetch<{ days: DailyMetric[] }>("/api/analytics/daily?days=14", k),
-          apiFetch<{ worktrees: WorktreeItem[] }>("/api/worktrees", k),
-          apiFetch<MasterBrainResponse>("/api/master-brain", k),
-        ]);
-        setSpend(sp);
-        setProfiles(prof.profiles || {});
-        setEvents(ev);
-        setRankings(ban.rankings || {});
-        setFreeModels(fm.models || []);
-        setDaily(dy.days || []);
-        setWorktrees(wt.worktrees || []);
-        setMasterBrain(mb);
-        setConnected(true);
-      } catch (err) {
-        if (!overrideKey) {
-          try {
-            const localRes = await fetch("/api/local-session");
-            if (localRes.ok) {
-              const ls = (await localRes.json()) as {
-                auto_connect?: boolean;
-                gateway_api_key?: string;
-              };
-              if (ls.auto_connect && ls.gateway_api_key && ls.gateway_api_key.trim() !== k) {
-                const healed = ls.gateway_api_key.trim();
-                setStoredKey(healed);
-                setApiKey(healed);
-                setKeyInput(healed);
-                return;
-              }
-            }
-          } catch {
-            // ignore
-          }
-        }
-        setConnected(false);
-        toast.error(`Auth/API error: ${(err as Error).message}`);
-      } finally {
-        setConnecting(false);
-      }
-    },
-    [apiKey, refreshHealth],
-  );
-
-  useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
-
   function handleConnect() {
     const clean = keyInput.trim();
     setStoredKey(clean);
     setApiKey(clean);
     setShowKeyEdit(false);
-    refreshAll(clean);
-  }
-
-  async function refreshFreeModels() {
-    const [fm, mb] = await Promise.all([
-      apiFetch<{ models: FreeModel[] }>("/api/free-models?refresh=true", apiKey),
-      apiFetch<MasterBrainResponse>("/api/master-brain/refresh", apiKey, { method: "POST" }),
-    ]);
-    setFreeModels(fm.models || []);
-    setMasterBrain(mb);
+    void refreshAll(clean);
   }
 
   const activeNav = NAV_ITEMS.find((n) => n.id === tab);
-  const parallel = useParallelTasks(refreshAll);
   const unreadCount = parallel.notifications.filter((n) => !n.read).length;
 
   return (
@@ -434,6 +341,7 @@ export default function App() {
               </div>
             </div>
           )}
+          <ErrorBoundary key={tab} fallbackTitle={`Error in ${activeNav?.label ?? "view"}`}>
           {tab === "chat" && (
             <ChatView
               apiKey={apiKey}
@@ -487,6 +395,7 @@ export default function App() {
               {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
             </div>
           )}
+          </ErrorBoundary>
         </main>
       </div>
 

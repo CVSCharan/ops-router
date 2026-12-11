@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   apiFetch,
+  authHeaders,
   downloadWithAuth,
   formatCost,
   type CurrencyCode,
@@ -26,6 +27,7 @@ import {
   type LedgerResponse,
   type SpendResponse,
 } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
 
 interface FinOpsViewProps {
   apiKey: string;
@@ -35,40 +37,77 @@ interface FinOpsViewProps {
 }
 
 export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps) {
+  const { currency, setCurrency } = useGateway();
   const [liveStatus, setLiveStatus] = useState<string>(
     "Click 'Sync OpenRouter Balance' to reconcile local SQLite spend with OpenRouter /api/v1/key.",
   );
   const [busy, setBusy] = useState(false);
-  const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [days, setDays] = useState("60");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [ledger, setLedger] = useState<LedgerResponse | null>(null);
   const [insights, setInsights] = useState<FinOpsInsightsResponse | null>(null);
 
-  const loadLedger = useCallback(async () => {
-    if (!apiKey) return;
-    try {
-      const qs = new URLSearchParams({
-        days,
-        limit: String(pageSize),
-        offset: String(page * pageSize),
-      });
-      if (search.trim()) qs.set("search", search.trim());
-      const [res, ins] = await Promise.all([
-        apiFetch<LedgerResponse>(`/api/ledger?${qs.toString()}`, apiKey),
-        apiFetch<FinOpsInsightsResponse>("/api/analytics/insights?days=30", apiKey),
-      ]);
-      setLedger(res);
-      setInsights(ins);
-    } catch {
-      // ignore if disconnected
-    }
-  }, [apiKey, days, page, pageSize, search]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    void loadLedger();
+    if (!apiKey) return;
+    let active = true;
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const res = await fetch("/api/analytics/insights?days=30", {
+          headers: authHeaders(apiKey),
+          signal: ctrl.signal,
+        });
+        if (res.ok && active) {
+          setInsights((await res.json()) as FinOpsInsightsResponse);
+        }
+      } catch {
+        // ignore abort / disconnect
+      }
+    })();
+    return () => {
+      active = false;
+      ctrl.abort();
+    };
+  }, [apiKey]);
+
+  const loadLedger = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!apiKey) return;
+      try {
+        const qs = new URLSearchParams({
+          days,
+          limit: String(pageSize),
+          offset: String(page * pageSize),
+        });
+        if (debouncedSearch) qs.set("search", debouncedSearch);
+        const res = await fetch(`/api/ledger?${qs.toString()}`, {
+          headers: authHeaders(apiKey),
+          signal,
+        });
+        if (res.ok) {
+          setLedger((await res.json()) as LedgerResponse);
+        }
+      } catch {
+        // ignore abort / disconnect
+      }
+    },
+    [apiKey, days, page, pageSize, debouncedSearch],
+  );
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void (async () => {
+      await loadLedger(ctrl.signal);
+    })();
+    return () => ctrl.abort();
   }, [loadLedger]);
 
   const rate = ledger?.usd_inr_rate ?? 84.5;

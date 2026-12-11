@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Brain, Copy, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, type CurrencyCode, type MasterBrainResponse } from "@/lib/api";
+import { useGateway } from "@/lib/useGateway";
 
 interface CatalogBrainViewProps {
   apiKey: string;
@@ -33,27 +34,12 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrainViewProps) {
-  const [data, setData] = useState<MasterBrainResponse | null>(null);
+  const { currency, setCurrency, masterBrain: data, setMasterBrain } = useGateway();
   const [category, setCategory] = useState("code");
-  const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
-
-  const loadSnapshot = useCallback(async () => {
-    if (!apiKey) return;
-    try {
-      const res = await apiFetch<MasterBrainResponse>("/api/master-brain", apiKey);
-      setData(res);
-    } catch {
-      // ignore when disconnected
-    }
-  }, [apiKey]);
-
-  useEffect(() => {
-    void loadSnapshot();
-  }, [loadSnapshot]);
 
   async function refreshLive() {
     setBusy(true);
@@ -61,7 +47,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
       const res = await apiFetch<MasterBrainResponse>("/api/master-brain/refresh", apiKey, {
         method: "POST",
       });
-      setData(res);
+      setMasterBrain(res);
       if (onUpdated) onUpdated(res);
       toast.success(`Master Brain scored ${res.total_models} live OpenRouter models`);
     } catch (err) {

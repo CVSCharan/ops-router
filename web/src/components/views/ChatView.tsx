@@ -234,7 +234,13 @@ export function ChatView({
   }, [apiKey]);
 
   useEffect(() => {
-    void loadChats();
+    let active = true;
+    void (async () => {
+      if (active) await loadChats();
+    })();
+    return () => {
+      active = false;
+    };
   }, [loadChats]);
 
   async function selectChat(id: string) {
