@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPS Router — Local AI Gateway</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .auth-bar { display: flex; gap: 8px; align-items: center; }
+    input, select, textarea, button {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font: inherit;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #131c31;
+    }
+    nav button.active { background: var(--accent); color: #082f49; }
+    main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .stat-label { color: var(--muted); font-size: 0.8rem; }
+    .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
+    .bar-wrap { height: 10px; background: #0b1220; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; background: var(--ok); transition: width 0.25s; }
+    .chat-box {
+      height: 380px;
+      overflow-y: auto;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg { padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; max-width: 85%; }
+    .msg.user { align-self: flex-end; background: #1d4ed8; }
+    .msg.assistant { align-self: flex-start; background: #1e293b; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <h1>OPS Router</h1>
+      <span class="badge" id="healthBadge">127.0.0.1:4000</span>
+    </div>
+    <div class="auth-bar">
+      <input id="apiKeyInput" type="password" placeholder="GATEWAY_API_KEY (opskey-...)" size="28" />
+      <button onclick="saveKey()">Connect</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="secondary active" data-tab="chat" onclick="showTab('chat', this)">Chat Playground</button>
+    <button class="secondary" data-tab="spend" onclick="showTab('spend', this)">FinOps Spend</button>
+    <button class="secondary" data-tab="profiles" onclick="showTab('profiles', this)">Profiles &amp; Smoke Gate</button>
+    <button class="secondary" data-tab="ide" onclick="showTab('ide', this)">Loop Guard &amp; IDE Connect</button>
+  </nav>
+
+  <main>
+    <section id="tab-chat" class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <select id="modelSelect">
+          <option value="router/auto">router/auto (Heuristic)</option>
+          <option value="router/fast">router/fast (Utility)</option>
+          <option value="router/plan">router/plan (Architect)</option>
+          <option value="router/coding">router/coding (Code Edit)</option>
+          <option value="router/reasoning">router/reasoning (Deep Debug)</option>
+          <option value="router/free">router/free ($0 Free Tier)</option>
+        </select>
+        <input id="customModelInput" type="text" placeholder="Optional override (e.g. anthropic/claude-sonnet-4)" style="flex:1;min-width:220px;" />
+      </div>
+      <div class="chat-box" id="chatBox"></div>
+      <div style="display:flex;gap:8px;">
+        <textarea id="promptInput" rows="2" style="flex:1;" placeholder="Ask anything or test a route..."></textarea>
+        <button onclick="sendChat()">Send</button>
+      </div>
+    </section>
+
+    <section id="tab-spend" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <div class="stat-label">Month Spend</div>
+          <div class="stat-val" id="spendVal">$0.0000</div>
+          <div class="bar-wrap"><div class="bar-fill" id="spendBar" style="width:0%"></div></div>
+          <div class="stat-label" id="spendCapLabel" style="margin-top:6px;">Soft: $10.00 | Cap: $15.00</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Requests</div>
+          <div class="stat-val" id="reqCount">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Cached Tokens Saved</div>
+          <div class="stat-val" id="cachedCount">0</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Spend by Role</h3>
+        <table id="roleTable"><thead><tr><th>Role</th><th>Reqs</th><th>Cost (USD)</th><th>Cached</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-profiles" class="hidden">
+      <div class="card">
+        <h3>Active Routing Profiles (config/profiles.yaml)</h3>
+        <table id="profileTable"><thead><tr><th>Profile</th><th>Primary Model</th><th>Fallbacks</th><th>Max Tokens</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h3>Recent Smoke Runs</h3>
+        <table id="smokeTable"><thead><tr><th>Model</th><th>Tool</th><th>Diff</th><th>JSON</th><th>Reasoning</th><th>Result</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-ide" class="hidden">
+      <div class="card">
+        <h3>Connect VS Code (Roo Code / Continue / Cline / Aider)</h3>
+        <pre>Base URL: http://127.0.0.1:4000/v1
+API Key:  &lt;your GATEWAY_API_KEY from .env&gt;
+
+Roo Code Architect -&gt; router/plan
+Roo Code Code      -&gt; router/coding
+Continue Autocomplete -&gt; router/autocomplete</pre>
+      </div>
+      <div class="card">
+        <h3>Recent Loop Guard Events</h3>
+        <table id="loopTable"><thead><tr><th>Time</th><th>Session</th><th>Action</th><th>Role</th><th>Hash</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const keyInput = document.getElementById("apiKeyInput");
+    keyInput.value = localStorage.getItem("ops_router_key") || "";
+    const chatHistory = [];
+
+    function saveKey() {
+      localStorage.setItem("ops_router_key", keyInput.value.trim());
+      refreshAll();
+    }
+
+    function authHeaders() {
+      const k = localStorage.getItem("ops_router_key") || "";
+      return { "Authorization": "Bearer " + k, "Content-Type": "application/json" };
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + name).classList.remove("hidden");
+      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      refreshAll();
+    }
+
+    async function refreshHealth() {
+      try {
+        const r = await fetch("/health");
+        const d = await r.json();
+        document.getElementById("healthBadge").textContent = `OK · $${d.month_spend_usd.toFixed(4)} / $${d.monthly_cap_usd}`;
+      } catch {}
+    }
+
+    async function refreshAll() {
+      await refreshHealth();
+      if (!localStorage.getItem("ops_router_key")) return;
+      try {
+        const [spendR, profR, evR] = await Promise.all([
+          fetch("/api/spend", { headers: authHeaders() }),
+          fetch("/api/profiles", { headers: authHeaders() }),
+          fetch("/api/events", { headers: authHeaders() }),
+        ]);
+        if (spendR.ok) {
+          const s = await spendR.json();
+          document.getElementById("spendVal").textContent = "$" + s.spent_usd.toFixed(4);
+          document.getElementById("reqCount").textContent = s.total_requests;
+          document.getElementById("cachedCount").textContent = s.total_cached_tokens;
+          const pct = Math.min(100, (s.spent_usd / s.hard_cap_usd) * 100);
+          const bar = document.getElementById("spendBar");
+          bar.style.width = pct + "%";
+          bar.style.background = s.spent_usd >= s.soft_alert_usd ? "var(--warn)" : "var(--ok)";
+          document.querySelector("#roleTable tbody").innerHTML = s.by_role
+            .map(r => `<tr><td>${r.role}</td><td>${r.requests}</td><td>$${Number(r.cost_usd).toFixed(4)}</td><td>${r.cached_tokens}</td></tr>`)
+            .join("");
+        }
+        if (profR.ok) {
+          const p = await profR.json();
+          document.querySelector("#profileTable tbody").innerHTML = Object.entries(p.profiles)
+            .map(([k, v]) => `<tr><td>${k}</td><td>${v.model}</td><td>${(v.fallbacks || []).join(", ")}</td><td>${v.max_tokens}</td></tr>`)
+            .join("");
+        }
+        if (evR.ok) {
+          const e = await evR.json();
+          document.querySelector("#smokeTable tbody").innerHTML = e.smoke_runs
+            .map(r => `<tr><td>${r.model}</td><td>${r.tool_call_ok ? "PASS" : "FAIL"}</td><td>${r.diff_edit_ok ? "PASS" : "FAIL"}</td><td>${r.json_mode_ok ? "PASS" : "FAIL"}</td><td>${r.reasoning_ok ? "PASS" : "FAIL"}</td><td>${r.passed ? "PASS" : "FAIL"}</td></tr>`)
+            .join("");
+          document.querySelector("#loopTable tbody").innerHTML = e.loop_events
+            .map(l => `<tr><td>${l.timestamp}</td><td>${l.session_id}</td><td>${l.action}</td><td>${l.role || ""}</td><td>${l.repeat_hash}</td></tr>`)
+            .join("");
+        }
+      } catch {}
+    }
+
+    async function sendChat() {
+      const promptEl = document.getElementById("promptInput");
+      const text = promptEl.value.trim();
+      if (!text) return;
+      promptEl.value = "";
+      const model = document.getElementById("customModelInput").value.trim() || document.getElementById("modelSelect").value;
+      chatHistory.push({ role: "user", content: text });
+      appendMsg("user", text);
+      const replyDiv = appendMsg("assistant", "...");
+
+      const resp = await fetch("/v1/chat/completions", {
+        method: "POST",
+        headers: { ...authHeaders(), "X-Ops-Session-Id": "web-ui", "X-Ops-Mode": "chat" },
+        body: JSON.stringify({ model, messages: chatHistory, stream: true }),
+      });
+
+      if (!resp.ok) {
+        replyDiv.textContent = "Error " + resp.status + ": " + await resp.text();
+        return;
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let full = "";
+      replyDiv.textContent = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const lines = decoder.decode(value, { stream: true }).split("\n");
+        for (const line of lines) {
+          if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+          try {
+            const chunk = JSON.parse(line.slice(6));
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) {
+              full += delta;
+              replyDiv.textContent = full;
+            }
+          } catch {}
+        }
+      }
+      chatHistory.push({ role: "assistant", content: full });
+      refreshHealth();
+    }
+
+    function appendMsg(role, text) {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

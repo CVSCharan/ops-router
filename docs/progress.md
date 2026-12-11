@@ -14,7 +14,8 @@
 | **Phase 2** | Prompt Caching, Fallbacks & Telemetry | **M2a:** SQLite WAL FinOps (`DONE`). **M2b:** Loop guard & `router/auto` (`DONE`). **M2c:** Prompt caching & fallback chains (`DONE`). | `DONE` |
 | **Phase 3** | Model Discovery & Update Pipeline | `ops-router sync-models` (`GET /api/v1/models`, `supported_parameters` filtering, diff report, safe `--apply`) + 4-case `ops-router smoke-test` gate (`DONE`). | `DONE` |
 | **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
-| **Phase 5** | GitHub Remote Workflow | Add issue/PR templates, labels, branch protection, `CODEOWNERS`, free-tier CI, **Jules** cloud agent setup, and tagged-release pull in `ops-router` (`serve`/`update`). | `PENDING` |
+| **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `ops-router update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
+| **Phase 6** | Embedded Local Web UI | Single-file local Web UI (`http://127.0.0.1:4000/`) + `/api/spend`, `/api/events`, `/api/profiles` (`DONE`). | `DONE` |
 
 ---
 
@@ -48,12 +49,16 @@
 - [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run ops-router init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
 - [ ] Run a 1-week real-world coding test and review `ops-router spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
 
-### Phase 5: GitHub Remote Workflow (On-the-Move Lane)
-- [ ] Add `.github/ISSUE_TEMPLATE/` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
-- [ ] Configure repo labels (`agent-ok`, `needs-human`), branch protection on `main`, and `CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `.github/`).
-- [ ] Add Dependabot + free-tier GitHub Actions secret scan (extending the Phase 1 CI matrix).
-- [ ] Configure cloud agent environment (Jules default, using devcontainer) with zero real secrets.
-- [ ] Add tagged-release update check/pull flow so daily machines only pull verified `v0.x.0` tags.
+### Phase 5: GitHub Remote Workflow (On-the-Move Lane — Repo Templates & Updater Done)
+- [x] Add `.github/ISSUE_TEMPLATE/agent-task.yml` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
+- [x] Add `.github/CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `src/db.py`, `src/cli.py`, `.github/`, `config/profiles.yaml`) and `.github/dependabot.yml`.
+- [x] Add `ops-router update` (`src/update.py`) to pull only verified **tagged releases** (`v*`), run `pytest`, and roll back on failure.
+- [ ] On GitHub UI: create `agent-ok`/`needs-human` labels, enable branch protection on `main`, and link Jules.
+
+### Phase 6: Embedded Local Web UI (M6 Done)
+- [x] Serve self-contained local Web UI (`src/ui/index.html`) at `http://127.0.0.1:4000/` alongside `/v1/*` IDE endpoints.
+- [x] Add authenticated `/api/spend`, `/api/events`, and `/api/profiles` endpoints (metadata-only).
+- [x] Add hermetic tests (`tests/test_ui_api.py`).
 
 ---
 

@@ -1,6 +1,6 @@
 # OPS Router
 
-**OPS (OpenRouter System) Router** is a lightweight, cross-platform OpenAI-compatible local gateway (`http://127.0.0.1:4000/v1`) for personal AI coding in VS Code (**Roo Code** + **Continue**), backed by **OpenRouter**.
+**OPS (OpenRouter System) Router** is a lightweight, cross-platform OpenAI-compatible local gateway (`http://127.0.0.1:4000/v1`) with an **embedded local Web UI** (`http://127.0.0.1:4000/`) for personal AI coding in VS Code (**Roo Code** + **Continue**) and direct browser chat, backed by **OpenRouter**.
 
 ---
 
@@ -34,6 +34,7 @@ uv run ops-router doctor
 | `ops-router sync-models` | Ready | Checks `GET /api/v1/models` for new releases, price drops, and deprecations. |
 | `ops-router smoke-test` | Ready | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
 | `ops-router service` | Ready | Installs/uninstalls native OS autostart (`install [--dry-run]`, `uninstall`). |
+| `ops-router update` | Ready | Pulls latest verified release tag (`v*`), runs `pytest`, and rolls back on failure. |
 
 ---
 

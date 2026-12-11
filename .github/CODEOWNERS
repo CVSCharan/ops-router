@@ -1,0 +1,8 @@
+# Sensitive gateway, budget, auth, and CI files require explicit owner review
+/src/gateway.py @CVSCharan
+/src/config.py @CVSCharan
+/src/db.py @CVSCharan
+/src/cli.py @CVSCharan
+/config/profiles.yaml @CVSCharan
+/.github/ @CVSCharan
+/AGENTS.md @CVSCharan

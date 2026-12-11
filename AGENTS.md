@@ -9,7 +9,7 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **VS Code + Roo Code + Continue:** Daily Cursor-style editor pointing at `http://127.0.0.1:4000/v1`.
 
 ## Explicitly Out of Scope
-- Building a custom IDE, desktop app, web dashboard, multi-user auth, or cloud hosting.
+- Building a custom IDE, desktop app, multi-user auth, or cloud hosting. (An embedded local single-user Web UI on `127.0.0.1:4000/` is included in M6.)
 
 ## Non-Negotiables
 1. **Local-only security:** Bind strictly to `127.0.0.1:4000`, require `GATEWAY_API_KEY` Bearer auth, and **never commit secrets** (`.env`, `logs/`, `data/`, `*.db` stay in `.gitignore`).
@@ -24,7 +24,8 @@ Target quickstart on Windows, macOS, or Linux: `git clone` → `uv sync` → `uv
 - **M2:** SQLite FinOps telemetry (5 tables, metadata-only), prompt caching, reliability-first fallbacks, `router/auto` heuristic, hash-based loop guard, and `ops-router spend`.
 - **M3:** `ops-router sync-models` discovery + diff report + 4-case `ops-router smoke-test` gate (`tool_call`, `diff_edit`, `json_mode`, `reasoning`).
 - **M4:** VS Code IDE config kit (Roo Code + Continue + lean MCPs + `.clineignore`/`.rooignore`), `ops-router service install` autostart, clean-machine 3-OS acceptance check, and 1-week real-world test.
-- **M5:** GitHub remote workflow (`.github/` templates, labels, branch protection, `CODEOWNERS`, Jules/cloud agent setup, tagged-release updates).
+- **M5:** GitHub remote workflow (`.github/` templates, labels, branch protection, `CODEOWNERS`, Dependabot, Jules setup, `ops-router update` tagged-release pulls).
+- **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `src/ui/index.html`, `/api/spend`, `/api/events`, `/api/profiles`) sharing the same gateway and SQLite store as VS Code.
 
 ## Maintenance & Git Rules
 - **Local runtime only:** Do not deploy to a public server. Run locally via `uv run ops-router serve` (or `ops-router service install`).

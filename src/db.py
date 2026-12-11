@@ -362,3 +362,65 @@ def has_passed_smoke_run(db_path: Path, model: str) -> bool:
             (model,),
         ).fetchone()
     return bool(row and row["passed"] == 1)
+
+
+def get_recent_events(db_path: Path, limit: int = 25) -> dict[str, Any]:
+    """Return recent metadata-only requests, loop_events, smoke_runs, and catalog_snapshots."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        reqs = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, timestamp, session_id, mode, role, model, provider,
+                       prompt_tokens, completion_tokens, cached_tokens, cost_usd,
+                       latency_ms, status, fallback_used
+                FROM requests
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        ]
+        loops = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, timestamp, session_id, repeat_hash, action, role, model
+                FROM loop_events
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        ]
+        smokes = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, timestamp, model, tool_call_ok, diff_edit_ok,
+                       json_mode_ok, reasoning_ok, passed
+                FROM smoke_runs
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        ]
+        snapshots = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, timestamp, model_count, diff_summary
+                FROM catalog_snapshots
+                ORDER BY id DESC
+                LIMIT 10
+                """
+            ).fetchall()
+        ]
+    return {
+        "requests": reqs,
+        "loop_events": loops,
+        "smoke_runs": smokes,
+        "catalog_snapshots": snapshots,
+    }

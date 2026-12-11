@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
+- **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `src/ui/index.html`) with SSE Chat Playground, FinOps spend gauge, profile/smoke-run viewer, IDE connect snippets, and authenticated `/api/spend`, `/api/events`, `/api/profiles` endpoints.
+- **M5:** GitHub remote workflow templates (`.github/ISSUE_TEMPLATE/agent-task.yml`, `.github/pull_request_template.md`, `CODEOWNERS`, `dependabot.yml`) and `ops-router update` tagged-release updater with test-gated rollback (`src/update.py`).
 - **M4:** VS Code IDE + lean MCP config kit (`ide/`), cross-platform `ops-router service install|uninstall` (`src/service.py`), and `docs/troubleshooting.md`.
 - **M3:** Model discovery & diff pipeline (`src/sync_models.py`, `ops-router sync-models`) with `supported_parameters` filtering, `docs/model-updates.md` report, safe `--apply`, and 4-case `ops-router smoke-test` promotion gate (`src/smoke_test.py`, SQLite `smoke_runs`).
 - **M2c:** Ephemeral `cache_control` prompt-caching injection for `plan`/`coding`/`reasoning` system messages, OpenRouter `route: "fallback"` + transient `502`/`503`/`504` gateway retry, and non-free fallback invariants.

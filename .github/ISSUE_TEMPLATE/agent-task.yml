@@ -1,0 +1,26 @@
+name: Agent Task
+description: Scoped task for Jules or local coding agent (Lane B mobile-to-PR workflow)
+title: "[agent] "
+labels: ["agent-ok"]
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope (One small milestone slice)
+      description: Describe the exact change required. Keep tasks small and single-purpose.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Bullet list of verifiable checks / unit tests that must pass.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files You May Touch
+      description: List allowed files or directories (e.g. src/router.py, tests/test_router.py).
+    validations:
+      required: true

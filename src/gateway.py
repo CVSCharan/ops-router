@@ -6,11 +6,12 @@ import hmac
 import json
 import logging
 import time
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from src import db
 from src.config import ProfileConfig, Settings, load_profiles
@@ -30,6 +31,7 @@ loop_guard = LoopGuard()
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}
 _TRANSIENT_STATUS_CODES = {502, 503, 504}
+_UI_HTML_PATH = Path(__file__).resolve().parent / "ui" / "index.html"
 
 
 def _verify_auth(authorization: str | None = Header(default=None)) -> None:
@@ -236,6 +238,14 @@ def _record_usage(
     )
 
 
+@app.get("/", response_class=HTMLResponse)
+def web_ui() -> HTMLResponse:
+    """Serve the embedded local Web UI dashboard and chat playground."""
+    if not _UI_HTML_PATH.exists():
+        raise HTTPException(status_code=404, detail="UI bundle not found")
+    return HTMLResponse(content=_UI_HTML_PATH.read_text(encoding="utf-8"))
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     """Health check and current monthly spend summary."""
@@ -247,6 +257,29 @@ def health() -> dict[str, Any]:
         "soft_alert_usd": settings.soft_alert_usd,
         "monthly_cap_usd": settings.monthly_cap_usd,
     }
+
+
+@app.get("/api/spend", dependencies=[Depends(_verify_auth)])
+def api_spend(month: str | None = None) -> dict[str, Any]:
+    """Return FinOps spend summary from SQLite for the local Web UI."""
+    return db.get_spend_summary(
+        settings.db_path,
+        month=month,
+        soft_alert_usd=settings.soft_alert_usd,
+        hard_cap_usd=settings.monthly_cap_usd,
+    )
+
+
+@app.get("/api/events", dependencies=[Depends(_verify_auth)])
+def api_events(limit: int = 25) -> dict[str, Any]:
+    """Return recent metadata-only requests, loop_events, smoke_runs, and snapshots."""
+    return db.get_recent_events(settings.db_path, limit=max(1, min(limit, 100)))
+
+
+@app.get("/api/profiles", dependencies=[Depends(_verify_auth)])
+def api_profiles() -> dict[str, Any]:
+    """Return active virtual routing profiles."""
+    return {"profiles": {name: cfg.model_dump() for name, cfg in profiles.items()}}
 
 
 @app.get("/v1/models", dependencies=[Depends(_verify_auth)])

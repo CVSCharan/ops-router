@@ -14,7 +14,7 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import db, service, smoke_test, sync_models
+from src import db, service, smoke_test, sync_models, update
 from src.config import BASE_DIR, Settings
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
@@ -255,6 +255,13 @@ def cmd_service(action: str, dry_run: bool = False) -> int:
     return 1
 
 
+def cmd_update(dry_run: bool = False) -> int:
+    """Pull latest verified release tag and run tests before keeping it."""
+    rc, msg = update.update_to_latest_tag(dry_run=dry_run)
+    print(msg)
+    return rc
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -297,6 +304,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print generated service definition without registering it",
     )
+
+    upd_p = sub.add_parser("update", help="Update to latest verified release tag (v*)")
+    upd_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show latest release tag without checking it out",
+    )
     return parser
 
 
@@ -317,6 +331,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_smoke_test(model_id=args.model)
     if args.command == "service":
         return cmd_service(action=args.action, dry_run=args.dry_run)
+    if args.command == "update":
+        return cmd_update(dry_run=args.dry_run)
     return 1
 
 
