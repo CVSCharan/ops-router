@@ -209,101 +209,7 @@ function GatewayShell() {
             </Badge>
           </div>
 
-          <div className="p-2.5 pb-1.5">
-            <Button
-              variant={tab === "chat" ? "secondary" : "default"}
-              size="sm"
-              onClick={() => {
-                newChat();
-                if (window.innerWidth < 768) setSidebarOpen(false);
-              }}
-              className={
-                tab === "chat"
-                  ? "w-full justify-start gap-2 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
-                  : "w-full justify-start gap-2 text-xs font-medium"
-              }
-            >
-              <SquarePen className={`h-4 w-4 shrink-0 ${tab === "chat" ? "text-emerald-500" : ""}`} />
-              New Chat
-            </Button>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col px-2.5 pt-1.5 pb-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Recent Chats
-              </span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="New chat"
-                    onClick={() => {
-                      newChat();
-                      if (window.innerWidth < 768) setSidebarOpen(false);
-                    }}
-                    className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>New chat</TooltipContent>
-              </Tooltip>
-            </div>
-            <div className="mt-1.5 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
-              {savedChats.length === 0 ? (
-                <p className="px-2 py-2 text-[11px] text-muted-foreground/80">
-                  No saved chats yet.
-                </p>
-              ) : (
-                savedChats.map((c) => {
-                  const isChatActive = tab === "chat" && activeChatId === c.id;
-                  const isStreaming = Boolean(parallel.streamingSessions[c.id]);
-                  return (
-                    <div
-                      key={c.id}
-                      className={`group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${
-                        isChatActive
-                          ? "bg-emerald-500/10 font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void selectChat(c.id);
-                          if (window.innerWidth < 768) setSidebarOpen(false);
-                        }}
-                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                      >
-                        {isStreaming ? (
-                          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
-                        ) : (
-                          <MessageSquare className="h-3 w-3 shrink-0 opacity-60" />
-                        )}
-                        <span className="truncate">{c.title || c.id}</span>
-                      </button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${c.title || c.id}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void deleteChat(c.id);
-                        }}
-                        className="h-5 w-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="border-t border-border/70 p-2.5">
+          <div className="p-2.5">
             <div className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Gateway
             </div>
@@ -403,6 +309,97 @@ function GatewayShell() {
                 );
               })}
             </nav>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col border-t border-border/70 px-2.5 pt-2.5 pb-2">
+            <Button
+              variant={tab === "chat" ? "secondary" : "default"}
+              size="sm"
+              onClick={() => {
+                newChat();
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
+              className={
+                tab === "chat"
+                  ? "mb-2.5 w-full justify-start gap-2 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                  : "mb-2.5 w-full justify-start gap-2 text-xs font-medium"
+              }
+            >
+              <SquarePen className={`h-4 w-4 shrink-0 ${tab === "chat" ? "text-emerald-500" : ""}`} />
+              New Chat
+            </Button>
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Recent Chats
+              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="New chat"
+                    onClick={() => {
+                      newChat();
+                      if (window.innerWidth < 768) setSidebarOpen(false);
+                    }}
+                    className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>New chat</TooltipContent>
+              </Tooltip>
+            </div>
+            <div className="mt-1.5 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
+              {savedChats.length === 0 ? (
+                <p className="px-2 py-2 text-[11px] text-muted-foreground/80">
+                  No saved chats yet.
+                </p>
+              ) : (
+                savedChats.map((c) => {
+                  const isChatActive = tab === "chat" && activeChatId === c.id;
+                  const isStreaming = Boolean(parallel.streamingSessions[c.id]);
+                  return (
+                    <div
+                      key={c.id}
+                      className={`group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                        isChatActive
+                          ? "bg-emerald-500/10 font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void selectChat(c.id);
+                          if (window.innerWidth < 768) setSidebarOpen(false);
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                      >
+                        {isStreaming ? (
+                          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                        ) : (
+                          <MessageSquare className="h-3 w-3 shrink-0 opacity-60" />
+                        )}
+                        <span className="truncate">{c.title || c.id}</span>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${c.title || c.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteChat(c.id);
+                        }}
+                        className="h-5 w-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
 
           <div className="border-t border-border p-3 space-y-2">
