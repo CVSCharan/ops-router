@@ -107,6 +107,7 @@ orp-gateway/
 │   ├── router.py           # Zero-cost router/auto heuristic classifier
 │   ├── loop_guard.py       # Hash-based 3-repeat loop detector
 │   ├── master_brain.py     # Categorized catalog, USD/INR pricing & Top-5 Master Brain ranker
+│   ├── harness_opt.py      # KV-cache prefix stabilizer, stale tool compactor & failure cooldown
 │   ├── sync_models.py      # OpenRouter catalog diff & docs/model-updates.md generator
 │   ├── smoke_test.py       # 4-case model promotion gate
 │   ├── service.py          # Windows/macOS/Linux autostart generator
@@ -118,7 +119,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (74 tests, external sockets blocked) + web Vitest suite
+├── tests/                  # Hermetic pytest suite (80 tests, external sockets blocked) + web Vitest suite
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```

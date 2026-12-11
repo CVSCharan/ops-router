@@ -1,8 +1,13 @@
-"""Hermetic tests for harness optimization: stale tool compaction and KV-cache prefix stability."""
+"""Hermetic tests for harness optimization: compaction, cooldowns, and Ollama fallback."""
 
 from __future__ import annotations
 
-from src import gateway, harness_opt
+from pathlib import Path
+
+import httpx
+from fastapi.testclient import TestClient
+
+from src import db, gateway, harness_opt
 
 
 def test_compact_stale_tool_messages_preserves_system_and_recent_turns() -> None:
@@ -80,3 +85,67 @@ def test_resolve_payload_respects_compact_stale_tools_flag(monkeypatch) -> None:
     monkeypatch.setattr(gateway.settings, "compact_stale_tools", False)
     payload_off, _, _, _ = gateway._resolve_payload(body)
     assert payload_off["messages"][1]["content"] == huge_old_log
+
+
+def test_model_cooldown_tracker_reorders_fallbacks() -> None:
+    """Cooled-down models are moved behind healthy fallbacks without dropping them."""
+    tracker = harness_opt.ModelCooldownTracker(default_ttl_seconds=60.0)
+    tracker.record_failure("anthropic/claude-sonnet-4")
+
+    ordered = tracker.prioritize_healthy(
+        ["anthropic/claude-sonnet-4", "google/gemini-2.5-pro", "deepseek/deepseek-r1"]
+    )
+    assert ordered == [
+        "google/gemini-2.5-pro",
+        "deepseek/deepseek-r1",
+        "anthropic/claude-sonnet-4",
+    ]
+    tracker.record_success("anthropic/claude-sonnet-4")
+    assert tracker.is_cooled_down("anthropic/claude-sonnet-4") is False
+
+
+def test_ollama_fallback_on_hard_cap_for_fast_route(tmp_path: Path, monkeypatch) -> None:
+    """When monthly hard cap is hit on router/fast, gateway falls back to local Ollama at $0."""
+    db_path = tmp_path / "gateway.db"
+    monkeypatch.setattr(gateway.settings, "db_path", db_path)
+    monkeypatch.setattr(gateway.settings, "monthly_cap_usd", 1.0)
+    monkeypatch.setattr(gateway.settings, "ollama_base_url", "http://127.0.0.1:11434/v1")
+    monkeypatch.setattr(gateway.settings, "ollama_fallback_model", "qwen2.5-coder:7b")
+    monkeypatch.setitem(
+        gateway.profiles,
+        "router/fast",
+        gateway.profiles["router/fast"].model_copy(update={"paid": True}),
+    )
+
+    db.record_request(
+        db_path,
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        cost_usd=2.0,
+    )
+
+    captured: dict[str, str] = {}
+
+    def _mock_ollama(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "id": "ollama-1",
+                "model": "qwen2.5-coder:7b",
+                "choices": [{"message": {"role": "assistant", "content": "local ok"}}],
+            },
+        )
+
+    monkeypatch.setattr(gateway.app.state, "upstream_transport", httpx.MockTransport(_mock_ollama))
+
+    client = TestClient(gateway.app)
+    res = client.post(
+        "/v1/chat/completions",
+        headers={"Authorization": f"Bearer {gateway.settings.gateway_api_key}"},
+        json={"model": "router/fast", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert res.status_code == 200
+    assert res.headers.get("X-Orp-Provider") == "ollama-local"
+    assert captured["url"] == "http://127.0.0.1:11434/v1/chat/completions"
+    assert res.json()["choices"][0]["message"]["content"] == "local ok"

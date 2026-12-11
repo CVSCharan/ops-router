@@ -26,6 +26,8 @@ interface SettingsSnapshot {
   rate_limit_rpm: number;
   redact_outbound_secrets: boolean;
   compact_stale_tools: boolean;
+  ollama_base_url: string;
+  ollama_fallback_model: string;
   openrouter_key_set: boolean;
   openrouter_key_hint: string;
   telegram_configured: boolean;
@@ -63,6 +65,8 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
   const [orKeyInput, setOrKeyInput] = useState("");
   const [tgTokenInput, setTgTokenInput] = useState("");
   const [tgChatId, setTgChatId] = useState("");
+  const [ollamaUrl, setOllamaUrl] = useState("");
+  const [ollamaModel, setOllamaModel] = useState("qwen2.5-coder:7b");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -83,6 +87,8 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
         setRedactSecrets(res.redact_outbound_secrets);
         setCompactTools(res.compact_stale_tools ?? true);
         setTgChatId(res.telegram_chat_id || "");
+        setOllamaUrl(res.ollama_base_url || "");
+        setOllamaModel(res.ollama_fallback_model || "qwen2.5-coder:7b");
         setOrKeyInput("");
         setTgTokenInput("");
       } catch (err) {
@@ -112,6 +118,8 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
         redact_outbound_secrets: redactSecrets,
         compact_stale_tools: compactTools,
         telegram_chat_id: tgChatId.trim(),
+        ollama_base_url: ollamaUrl.trim(),
+        ollama_fallback_model: ollamaModel.trim() || "qwen2.5-coder:7b",
       };
       if (orKeyInput.trim()) payload.openrouter_api_key = orKeyInput.trim();
       if (tgTokenInput.trim()) payload.telegram_bot_token = tgTokenInput.trim();
@@ -370,6 +378,30 @@ export function SettingsDialog({ open, onOpenChange, dark, onDarkChange }: Setti
                 placeholder="Leave blank to keep existing sk-or-v1-... key"
                 className="font-mono text-xs"
               />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Local Ollama / LM Studio URL ($0 Fallback)
+                </span>
+                <Input
+                  value={ollamaUrl}
+                  onChange={(e) => setOllamaUrl(e.target.value)}
+                  placeholder="http://127.0.0.1:11434/v1"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Local Fallback Model
+                </span>
+                <Input
+                  value={ollamaModel}
+                  onChange={(e) => setOllamaModel(e.target.value)}
+                  placeholder="qwen2.5-coder:7b"
+                  className="font-mono text-xs"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">

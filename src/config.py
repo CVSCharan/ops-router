@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     max_request_bytes: int = 2 * 1024 * 1024
     redact_outbound_secrets: bool = True
     compact_stale_tools: bool = True
+    ollama_base_url: str = ""
+    ollama_fallback_model: str = "qwen2.5-coder:7b"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
     openrouter_app_name: str = "orp-gateway"

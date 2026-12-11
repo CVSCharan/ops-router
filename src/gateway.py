@@ -43,6 +43,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 settings = Settings()
 profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
+model_cooldown = harness_opt.ModelCooldownTracker()
 
 
 def _configure_file_logging() -> None:
@@ -230,7 +231,10 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool, l
             payload["messages"] = _apply_prompt_caching(payload["messages"])
 
         if profile.fallbacks:
-            payload["models"] = [profile.model, *profile.fallbacks]
+            ordered = model_cooldown.prioritize_healthy([profile.model, *profile.fallbacks])
+            payload["model"] = ordered[0]
+            payload["models"] = ordered
+            fallbacks = ordered[1:]
             payload.setdefault("route", "fallback")
 
         if profile.provider:
@@ -646,6 +650,8 @@ def _settings_snapshot() -> dict[str, Any]:
         "rate_limit_rpm": settings.rate_limit_rpm,
         "redact_outbound_secrets": settings.redact_outbound_secrets,
         "compact_stale_tools": settings.compact_stale_tools,
+        "ollama_base_url": settings.ollama_base_url,
+        "ollama_fallback_model": settings.ollama_fallback_model,
         "openrouter_key_set": bool(or_hint),
         "openrouter_key_hint": or_hint,
         "telegram_configured": tg_set,
@@ -712,6 +718,16 @@ async def api_update_settings(request: Request) -> dict[str, Any]:
     settings.rate_limit_rpm = rpm
     settings.redact_outbound_secrets = redact
     settings.compact_stale_tools = compact_tools
+
+    if "ollama_base_url" in body:
+        ollama_url = str(body.get("ollama_base_url") or "").strip().rstrip("/")
+        settings.ollama_base_url = ollama_url
+        env_updates["OLLAMA_BASE_URL"] = ollama_url
+
+    if "ollama_fallback_model" in body:
+        ollama_model = str(body.get("ollama_fallback_model") or "").strip() or "qwen2.5-coder:7b"
+        settings.ollama_fallback_model = ollama_model
+        env_updates["OLLAMA_FALLBACK_MODEL"] = ollama_model
 
     new_or_key = str(body.get("openrouter_api_key") or "").strip()
     if new_or_key:
@@ -1152,6 +1168,64 @@ def api_remove_worktree(task: str) -> dict[str, Any]:
     return {"ok": ok, "detail": detail}
 
 
+async def _forward_to_ollama(
+    *,
+    payload: dict[str, Any],
+    requested_model: str,
+    tags: dict[str, str | None],
+    started: float,
+    req_id: str,
+) -> JSONResponse:
+    """Fall back to local Ollama / LM Studio at $0 cost for fast/autocomplete routes."""
+    base = settings.ollama_base_url.strip().rstrip("/")
+    ollama_url = f"{base}/chat/completions"
+    local_model = settings.ollama_fallback_model.strip() or "qwen2.5-coder:7b"
+    clean_payload = {
+        k: v
+        for k, v in payload.items()
+        if k not in {"models", "route", "provider", "plugins", "stream_options"}
+    }
+    clean_payload["model"] = local_model
+    clean_payload["stream"] = False
+
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(connect=5.0, read=60.0, write=10.0, pool=5.0),
+        transport=app.state.upstream_transport,
+    ) as client:
+        resp = await client.post(ollama_url, json=clean_payload)
+
+    latency_ms = int((time.monotonic() - started) * 1000)
+    if resp.status_code >= 400:
+        _record_usage(
+            requested_model=requested_model,
+            primary_model=payload.get("model", requested_model),
+            actual_model=local_model,
+            provider="ollama-local",
+            usage=None,
+            latency_ms=latency_ms,
+            status=resp.status_code,
+            tags=tags,
+        )
+        return JSONResponse(status_code=resp.status_code, content=_safe_json_error(resp))
+
+    data = resp.json()
+    _record_usage(
+        requested_model=requested_model,
+        primary_model=payload.get("model", requested_model),
+        actual_model=data.get("model", local_model),
+        provider="ollama-local",
+        usage={"prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0},
+        latency_ms=latency_ms,
+        status=resp.status_code,
+        tags=tags,
+    )
+    return JSONResponse(
+        status_code=resp.status_code,
+        content=data,
+        headers={"X-Request-Id": req_id, "X-Orp-Provider": "ollama-local"},
+    )
+
+
 @app.get("/v1/models", dependencies=[Depends(_verify_auth)])
 def list_models() -> dict[str, Any]:
     """Expose virtual router/* profiles in OpenAI /v1/models format."""
@@ -1220,6 +1294,10 @@ async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Re
                     ),
                     transport=app.state.upstream_transport,
                 )
+                cooled_target = (
+                    profiles[current_role].model if current_role in profiles else current_role
+                )
+                model_cooldown.record_failure(cooled_target)
                 raise HTTPException(
                     status_code=429,
                     detail=(
@@ -1247,6 +1325,17 @@ async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Re
         )
 
     if is_paid and spend >= settings.monthly_cap_usd:
+        if settings.ollama_base_url.strip() and requested_model in {
+            "router/autocomplete",
+            "router/fast",
+        }:
+            return await _forward_to_ollama(
+                payload=payload,
+                requested_model=requested_model,
+                tags=tags,
+                started=time.monotonic(),
+                req_id=request.headers.get("x-request-id") or uuid.uuid4().hex[:12],
+            )
         await alerts.send_telegram_alert_once(
             settings,
             alert_key=f"hard_cap:{db.current_utc_month()}",
@@ -1294,13 +1383,43 @@ async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Re
     started = time.monotonic()
 
     if not payload.get("stream"):
-        async with _upstream_client() as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
-                retry_payload = {**payload, "model": fallbacks[0]}
-                resp = await client.post(url, headers=headers, json=retry_payload)
+        try:
+            async with _upstream_client() as client:
+                resp = await client.post(url, headers=headers, json=payload)
+                if resp.status_code in _TRANSIENT_STATUS_CODES and fallbacks:
+                    model_cooldown.record_failure(payload["model"])
+                    retry_payload = {**payload, "model": fallbacks[0]}
+                    resp = await client.post(url, headers=headers, json=retry_payload)
+        except httpx.HTTPError:
+            model_cooldown.record_failure(payload["model"])
+            if settings.ollama_base_url.strip() and requested_model in {
+                "router/autocomplete",
+                "router/fast",
+            }:
+                return await _forward_to_ollama(
+                    payload=payload,
+                    requested_model=requested_model,
+                    tags=tags,
+                    started=started,
+                    req_id=req_id,
+                )
+            raise
         latency_ms = int((time.monotonic() - started) * 1000)
         if resp.status_code >= 400:
+            if resp.status_code in _TRANSIENT_STATUS_CODES or resp.status_code in {429, 500}:
+                model_cooldown.record_failure(payload["model"])
+            if (
+                resp.status_code >= 500
+                and settings.ollama_base_url.strip()
+                and requested_model in {"router/autocomplete", "router/fast"}
+            ):
+                return await _forward_to_ollama(
+                    payload=payload,
+                    requested_model=requested_model,
+                    tags=tags,
+                    started=started,
+                    req_id=req_id,
+                )
             _record_usage(
                 requested_model=requested_model,
                 primary_model=payload["model"],
@@ -1313,6 +1432,8 @@ async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Re
             )
             return JSONResponse(status_code=resp.status_code, content=_safe_json_error(resp))
         data = resp.json()
+        actual = data.get("model", payload["model"])
+        model_cooldown.record_success(actual)
         _record_usage(
             requested_model=requested_model,
             primary_model=payload["model"],

@@ -64,7 +64,9 @@ def reset_gateway_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     gateway.app.state.upstream_transport = None
     gateway.app.state.sync_transport = None
     gateway.loop_guard.reset()
+    gateway.model_cooldown.reset()
     yield
     gateway.app.state.upstream_transport = None
     gateway.app.state.sync_transport = None
     gateway.loop_guard.reset()
+    gateway.model_cooldown.reset()

@@ -39,6 +39,20 @@ def test_auto_router_routes_short_utility_to_fast() -> None:
     assert role == "router/fast"
 
 
+def test_auto_router_cascades_short_multiturn_followup_to_fast() -> None:
+    """Short non-code follow-up after a coding turn cascades to router/fast."""
+    role = classify_auto_role(
+        {
+            "messages": [
+                {"role": "user", "content": "Fix this:\n```python\nx=1\n```"},
+                {"role": "assistant", "content": "Fixed it."},
+                {"role": "user", "content": "write a commit message"},
+            ]
+        }
+    )
+    assert role == "router/fast"
+
+
 def test_loop_guard_escalates_on_third_repeat_then_halts() -> None:
     guard = LoopGuard(threshold=3)
     repeated_messages = [
