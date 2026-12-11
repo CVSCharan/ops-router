@@ -68,11 +68,11 @@ uv run orp-gateway serve
 
 ## 3. Using the Embedded Web UI (`http://127.0.0.1:4000/`)
 
-Open `http://127.0.0.1:4000/` in your browser, paste your `GATEWAY_API_KEY` from `.env`, and click **Connect** (supports Dark/Light theme and `Ctrl+K` / `⌘K` command palette).
+Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configured in `.env`, the UI auto-connects immediately (otherwise paste it in the top bar and click **Connect**). Supports Dark/Light theme, `Ctrl+K` / `⌘K` command palette, and `?` Help Guide.
 
 | Tab | What You Can Do |
 | :--- | :--- |
-| **Chat Playground** | Test any profile from `config/profiles.yaml`, switch between bounded **Saved Chats** (exportable as Markdown/JSON), or load `$0` Free Models. |
+| **Chat Playground** | Pick categorized models/profiles, view live per-1M USD/INR token pricing in the **Active Model Info Strip**, attach **`@File`**, **`@Git Diff`**, or **`@GitHub`** context, and run parallel **Saved Chats** (exportable as Markdown/JSON). |
 | **FinOps Spend** | Track monthly spend vs. \$10 soft alert and \$15 cap in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, search/export/prune the **Request Spend Ledger** (`generation_id`), sync OpenRouter balance, or send Telegram alerts. |
 | **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and run **Urgent Refresh** for weighted **Top-5** picks. |
 | **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |

@@ -43,7 +43,7 @@ Confirms Python version, `.env` keys, port `4000` availability, writable directo
 ```bash
 uv run orp-gateway serve
 ```
-- **Open the Web UI:** Visit `http://127.0.0.1:4000/`, paste your `GATEWAY_API_KEY` from `.env`, and click **Connect**.
+- **Open the Web UI:** Visit `http://127.0.0.1:4000/` (auto-connects when `GATEWAY_API_KEY` is set in `.env`, or paste your key and click **Connect**).
 - **Connect VS Code:** Point **Roo Code** / **Continue** to `http://127.0.0.1:4000/v1` using the same `GATEWAY_API_KEY` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
 - **Optional Autostart:** Run `uv run orp-gateway service install` to start automatically on login (Windows Task Scheduler, macOS `launchd`, or Linux `systemd`).
 
@@ -109,12 +109,13 @@ orp-gateway/
 │   ├── service.py          # Windows/macOS/Linux autostart generator
 │   ├── update.py           # Tagged-release updater with test rollback
 │   ├── worktrees.py        # ParaDev-style isolated git worktree orchestrator
+│   ├── context_tools.py    # Read-only @File, @Git Diff & @GitHub context helpers
 │   └── ui/dist/            # Compiled shadcn/ui + React static bundle served at /
 ├── web/                    # Vite + React + TypeScript + Tailwind v4 + shadcn/ui source
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (57 tests, external sockets blocked)
+├── tests/                  # Hermetic pytest suite (60 tests, external sockets blocked)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```
@@ -126,7 +127,7 @@ orp-gateway/
 - [docs/user-guide.md](./docs/user-guide.md) — **Start here:** visual end-to-end user guide (diagrams, Web UI, VS Code, guardrails, daily routine)
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M8) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M9) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `orp-gateway doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration
