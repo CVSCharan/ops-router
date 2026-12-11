@@ -27,7 +27,7 @@
 - [x] Confirm VS Code agent setup: **Roo Code** (Architect → `router/plan`, Code → `router/coding`, Cline as fallback) + **Continue** (tab autocomplete → `router/autocomplete`).
 - [x] Confirm hardware strategy: **Start 100% OpenRouter cloud**; keep upstream abstraction Ollama-ready for later (worth adding Ollama only with 16GB+ RAM or 8GB+ VRAM).
 - [x] Confirm target monthly OpenRouter budget cap: **\$15/month hard cap** (OpenRouter key limit with auto-top-up off; **\$10** gateway soft alert, **\$5** hard-stop buffer).
-- [ ] Create OpenRouter account/API key with \$15/month hard limit and add to `.env`.
+- [x] Create OpenRouter account/API key with \$15/month hard limit and add to `.env` (verified via `ops-router doctor --network`: `openrouter_key_set: configured`, `HTTP 200`).
 
 ### Phase 1: Cross-Platform Gateway & Packaging (M1a + M1b + M1c Done)
 - [x] **M1a:** Fix call-time settings lookup, static per-profile `allow_params`/`deny_params` normalization, hermetic `tests/conftest.py` (socket block + timeout + `MockTransport`), and SSE `tool_calls` + `include_usage` tests.
@@ -55,7 +55,7 @@
 - [x] Add `.github/ISSUE_TEMPLATE/agent-task.yml` (scope, acceptance criteria, allowed files) and `.github/pull_request_template.md`.
 - [x] Add `.github/CODEOWNERS` for sensitive files (`src/gateway.py`, `src/config.py`, `src/db.py`, `src/cli.py`, `.github/`, `config/profiles.yaml`) and `.github/dependabot.yml`.
 - [x] Add `ops-router update` (`src/update.py`) to pull only verified **tagged releases** (`v*`), run `pytest`, and roll back on failure.
-- [x] On GitHub UI: create `agent-ok` / `needs-human` labels (`DONE`). Remaining on GitHub UI: enable branch protection on `main` and link Jules.
+- [x] On GitHub: create `agent-ok` / `needs-human` labels and enable branch protection on `main` (`DONE`). Remaining on GitHub UI: link Jules.
 
 ### Phase 6: Embedded Local Web UI (M6 Done)
 - [x] Serve self-contained local Web UI (`src/ui/index.html`) at `http://127.0.0.1:4000/` alongside `/v1/*` IDE endpoints.
