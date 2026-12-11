@@ -17,10 +17,10 @@ import {
   Search,
   ShieldCheck,
   Sun,
-  Terminal,
   XCircle,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
+import { OrpLogo } from "@/components/OrpLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -80,6 +80,7 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [showKeyEdit, setShowKeyEdit] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -192,6 +193,7 @@ export default function App() {
     const clean = keyInput.trim();
     setStoredKey(clean);
     setApiKey(clean);
+    setShowKeyEdit(false);
     refreshAll(clean);
   }
 
@@ -221,14 +223,17 @@ export default function App() {
 
       {sidebarOpen && (
         <aside className="fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-border bg-card md:static md:z-auto md:bg-card/60">
-          <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Terminal className="h-4 w-4" />
+          <div className="flex h-14 items-center justify-between border-b border-border px-4">
+            <div className="flex items-center gap-2.5">
+              <OrpLogo className="h-7 w-7 shrink-0" />
+              <div>
+                <div className="text-sm font-semibold tracking-tight">ORP Gateway</div>
+                <div className="text-[10px] font-mono text-muted-foreground">127.0.0.1:4000</div>
+              </div>
             </div>
-            <div>
-              <div className="text-sm font-semibold tracking-tight">ORP Gateway</div>
-              <div className="text-[10px] font-mono text-muted-foreground">127.0.0.1:4000</div>
-            </div>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              v0.5
+            </Badge>
           </div>
 
           <nav className="flex-1 space-y-1 p-2.5">
@@ -329,21 +334,36 @@ export default function App() {
                 </span>
               )}
             </Button>
-            <div className="relative flex items-center">
-              <KeyRound className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                type="password"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleConnect()}
-                placeholder="GATEWAY_API_KEY"
-                className="h-8 w-32 sm:w-44 md:w-52 pl-8 font-mono text-xs"
-              />
-            </div>
-            <Button size="sm" disabled={connecting} onClick={handleConnect}>
-              {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {connecting ? "Connecting..." : "Connect"}
-            </Button>
+            {!connected || showKeyEdit ? (
+              <>
+                <div className="relative flex items-center">
+                  <KeyRound className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    type="password"
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleConnect()}
+                    placeholder="GATEWAY_API_KEY"
+                    className="h-8 w-32 sm:w-44 md:w-52 pl-8 font-mono text-xs"
+                  />
+                </div>
+                <Button size="sm" disabled={connecting} onClick={handleConnect}>
+                  {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {connecting ? "Connecting..." : "Connect"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowKeyEdit(true)}
+                className="h-8 gap-1.5 text-xs"
+                title="Change GATEWAY_API_KEY"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="hidden sm:inline">Key Set</span>
+              </Button>
+            )}
             {connected && (
               <Button
                 variant="outline"
@@ -409,36 +429,45 @@ export default function App() {
               onAfterTurn={() => refreshAll()}
             />
           )}
-          {tab === "spend" && (
-            <FinOpsView apiKey={apiKey} spend={spend} daily={daily} onRefresh={() => refreshAll()} />
-          )}
-          {tab === "brain" && (
-            <CatalogBrainView
-              apiKey={apiKey}
-              onUpdated={(mb) => setMasterBrain(mb)}
-              onUseInChat={(id) => {
-                setSelectedChatModel(id);
-                setTab("chat");
-              }}
-            />
-          )}
-          {tab === "profiles" && (
-            <ProfilesView
-              apiKey={apiKey}
-              profiles={profiles}
-              events={events}
-              rankings={rankings}
-              onRefresh={() => refreshAll()}
-            />
-          )}
-          {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
-          {tab === "worktrees" && (
-            <WorkspacesView
-              apiKey={apiKey}
-              worktrees={worktrees}
-              onRefresh={() => refreshAll()}
-              onRunTrackedJob={parallel.runTrackedJob}
-            />
+          {tab !== "chat" && (
+            <div className="mx-auto w-full max-w-7xl space-y-5">
+              {tab === "spend" && (
+                <FinOpsView
+                  apiKey={apiKey}
+                  spend={spend}
+                  daily={daily}
+                  onRefresh={() => refreshAll()}
+                />
+              )}
+              {tab === "brain" && (
+                <CatalogBrainView
+                  apiKey={apiKey}
+                  onUpdated={(mb) => setMasterBrain(mb)}
+                  onUseInChat={(id) => {
+                    setSelectedChatModel(id);
+                    setTab("chat");
+                  }}
+                />
+              )}
+              {tab === "profiles" && (
+                <ProfilesView
+                  apiKey={apiKey}
+                  profiles={profiles}
+                  events={events}
+                  rankings={rankings}
+                  onRefresh={() => refreshAll()}
+                />
+              )}
+              {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
+              {tab === "worktrees" && (
+                <WorkspacesView
+                  apiKey={apiKey}
+                  worktrees={worktrees}
+                  onRefresh={() => refreshAll()}
+                  onRunTrackedJob={parallel.runTrackedJob}
+                />
+              )}
+            </div>
           )}
         </main>
       </div>

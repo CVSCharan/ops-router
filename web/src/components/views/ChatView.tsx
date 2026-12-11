@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { OrpLogo } from "@/components/OrpLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -596,9 +597,7 @@ export function ChatView({
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-6 py-8 text-center">
             <div className="space-y-2 max-w-md">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted">
-                <Bot className="h-5 w-5 text-foreground" />
-              </div>
+              <OrpLogo className="mx-auto h-11 w-11" />
               <h2 className="text-base font-semibold tracking-tight">ORP Gateway Playground</h2>
               <p className="text-xs text-muted-foreground">
                 Test virtual routing profiles, prompt caching, and $0 free chat models under your

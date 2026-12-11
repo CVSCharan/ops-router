@@ -308,6 +308,15 @@ def web_ui() -> HTMLResponse:
     )
 
 
+@app.get("/favicon.svg")
+def web_favicon() -> Response:
+    """Serve the custom ORP Gateway SVG favicon."""
+    fav = _UI_DIR / "dist" / "favicon.svg"
+    if not fav.exists():
+        raise HTTPException(status_code=404, detail="Favicon not found")
+    return Response(content=fav.read_bytes(), media_type="image/svg+xml")
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     """Health check and current monthly spend summary."""

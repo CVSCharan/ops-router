@@ -80,6 +80,24 @@
   body {
     @apply bg-background text-foreground font-sans;
   }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.01 286 / 30%);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.01 286 / 55%);
 }
 
 .prose-chat pre {
