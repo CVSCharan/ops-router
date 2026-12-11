@@ -424,3 +424,46 @@ def get_recent_events(db_path: Path, limit: int = 25) -> dict[str, Any]:
         "smoke_runs": smokes,
         "catalog_snapshots": snapshots,
     }
+
+
+def get_model_outcome_stats(db_path: Path, role: str) -> dict[str, dict[str, float]]:
+    """Aggregate per-model request outcomes and loop counts for a routing role."""
+    init_db(db_path)
+    stats: dict[str, dict[str, float]] = {}
+    with get_connection(db_path) as conn:
+        req_rows = conn.execute(
+            """
+            SELECT model,
+                   COUNT(*) AS pulls,
+                   SUM(CASE WHEN status >= 200 AND status < 300 THEN 1 ELSE 0 END) AS successes,
+                   SUM(fallback_used) AS fallbacks,
+                   COALESCE(AVG(cost_usd), 0.0) AS avg_cost
+            FROM requests
+            WHERE role = ?
+            GROUP BY model
+            """,
+            (role,),
+        ).fetchall()
+        for row in req_rows:
+            stats[str(row["model"])] = {
+                "pulls": float(row["pulls"]),
+                "successes": float(row["successes"] or 0),
+                "fallbacks": float(row["fallbacks"] or 0),
+                "avg_cost": float(row["avg_cost"] or 0.0),
+                "loops": 0.0,
+            }
+
+        loop_rows = conn.execute(
+            """
+            SELECT model, COUNT(*) AS loops
+            FROM loop_events
+            WHERE role = ?
+            GROUP BY model
+            """,
+            (role,),
+        ).fetchall()
+        for row in loop_rows:
+            mid = str(row["model"] or "")
+            if mid in stats:
+                stats[mid]["loops"] = float(row["loops"] or 0)
+    return stats

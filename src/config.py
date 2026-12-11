@@ -71,6 +71,7 @@ class ProfileConfig(BaseModel):
     deny_params: list[str] = Field(default_factory=list)
     provider: dict[str, Any] = Field(default_factory=dict)
     paid: bool = True
+    bandit_rerank: bool = False
 
 
 def load_profiles(path: Path | None = None) -> dict[str, ProfileConfig]:

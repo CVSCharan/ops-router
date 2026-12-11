@@ -14,8 +14,8 @@ from typing import Sequence
 import httpx
 import uvicorn
 
-from src import db, service, smoke_test, sync_models, update
-from src.config import BASE_DIR, Settings
+from src import bandit, db, service, smoke_test, sync_models, update
+from src.config import BASE_DIR, Settings, load_profiles
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1"}
 
@@ -262,6 +262,24 @@ def cmd_update(dry_run: bool = False) -> int:
     return rc
 
 
+def cmd_rank(repo_root: Path | None = None, role: str | None = None) -> int:
+    """Display UCB1 outcome-feedback rankings over SQLite telemetry."""
+    root = repo_root if repo_root is not None else BASE_DIR
+    settings = Settings(_env_file=root / ".env")
+    profiles = load_profiles(settings.profiles_path)
+    targets = {role: profiles[role]} if role and role in profiles else profiles
+    for name, cfg in targets.items():
+        candidates = [cfg.model, *cfg.fallbacks]
+        ranked = bandit.rank_profile_models(settings.db_path, name, candidates)
+        print(f"Role: {name}")
+        for item in ranked:
+            print(
+                f"  - {item['model']}: ucb={item['ucb_score']:.4f} "
+                f"reward={item['mean_reward']:.4f} pulls={item['pulls']}"
+            )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the ops-router CLI argument parser."""
     parser = argparse.ArgumentParser(prog="ops-router", description="OPS Router CLI")
@@ -311,6 +329,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Show latest release tag without checking it out",
     )
+
+    rank_p = sub.add_parser("rank", help="Show UCB1 bandit rankings from SQLite telemetry")
+    rank_p.add_argument(
+        "--role", default=None, help="Filter to a single profile (e.g. router/coding)"
+    )
     return parser
 
 
@@ -333,6 +356,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_service(action=args.action, dry_run=args.dry_run)
     if args.command == "update":
         return cmd_update(dry_run=args.dry_run)
+    if args.command == "rank":
+        return cmd_rank(role=args.role)
     return 1
 
 

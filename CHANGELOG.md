@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
+- **M7:** Pure-Python UCB1 outcome-feedback scorer (`src/bandit.py`), `ops-router rank` CLI, `GET /api/bandit`, and `ide/hermes-agent-setup.md`.
 - **M6:** Embedded local Web UI (`http://127.0.0.1:4000/`, `src/ui/index.html`) with SSE Chat Playground, FinOps spend gauge, profile/smoke-run viewer, IDE connect snippets, and authenticated `/api/spend`, `/api/events`, `/api/profiles` endpoints.
 - **M5:** GitHub remote workflow templates (`.github/ISSUE_TEMPLATE/agent-task.yml`, `.github/pull_request_template.md`, `CODEOWNERS`, `dependabot.yml`) and `ops-router update` tagged-release updater with test-gated rollback (`src/update.py`).
 - **M4:** VS Code IDE + lean MCP config kit (`ide/`), cross-platform `ops-router service install|uninstall` (`src/service.py`), and `docs/troubleshooting.md`.

@@ -13,7 +13,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from src import db
+from src import bandit, db
 from src.config import ProfileConfig, Settings, load_profiles
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -294,6 +294,16 @@ def api_events(limit: int = 25) -> dict[str, Any]:
 def api_profiles() -> dict[str, Any]:
     """Return active virtual routing profiles."""
     return {"profiles": {name: cfg.model_dump() for name, cfg in profiles.items()}}
+
+
+@app.get("/api/bandit", dependencies=[Depends(_verify_auth)])
+def api_bandit() -> dict[str, Any]:
+    """Return UCB1 outcome-feedback rankings for each configured profile."""
+    rankings = {}
+    for name, cfg in profiles.items():
+        candidates = [cfg.model, *cfg.fallbacks]
+        rankings[name] = bandit.rank_profile_models(settings.db_path, name, candidates)
+    return {"rankings": rankings}
 
 
 @app.get("/v1/models", dependencies=[Depends(_verify_auth)])

@@ -16,6 +16,7 @@
 | **Phase 4** | IDE + MCP Integration | VS Code kit (`ide/`), `ops-router service`, `docs/troubleshooting.md` (`DONE`). Pending: 1-week real-world spend test. | `IN PROGRESS` |
 | **Phase 5** | GitHub Remote Workflow | `.github/` issue/PR templates, `CODEOWNERS`, Dependabot, and `ops-router update` tagged-release pull (`DONE`). Repo settings (labels/branch protection/Jules) configured on GitHub. | `DONE` |
 | **Phase 6** | Embedded Local Web UI | Single-file local Web UI (`http://127.0.0.1:4000/`) + `/api/spend`, `/api/events`, `/api/profiles` (`DONE`). | `DONE` |
+| **Phase 7** | Outcome Bandit & Harness | Pure-Python UCB1 scorer (`src/bandit.py`, `ops-router rank`, `/api/bandit`) + `ide/hermes-agent-setup.md` (`DONE`). | `DONE` |
 
 ---
 
@@ -59,6 +60,11 @@
 - [x] Serve self-contained local Web UI (`src/ui/index.html`) at `http://127.0.0.1:4000/` alongside `/v1/*` IDE endpoints.
 - [x] Add authenticated `/api/spend`, `/api/events`, and `/api/profiles` endpoints (metadata-only).
 - [x] Add hermetic tests (`tests/test_ui_api.py`).
+
+### Phase 7: Outcome-Feedback Bandit & Agent Harness Integration (M7 Done)
+- [x] Implement pure-Python UCB1 outcome scorer (`src/bandit.py`) over SQLite `requests` and `loop_events`.
+- [x] Expose `ops-router rank` CLI and authenticated `GET /api/bandit` endpoint.
+- [x] Document `NousResearch/hermes-agent` integration in `ide/hermes-agent-setup.md`.
 
 ---
 

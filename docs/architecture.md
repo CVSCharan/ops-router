@@ -114,3 +114,11 @@ MCP replaces ad-hoc copy-pasting with structured, on-demand tool calls:
 - **Optional Cloud Sync & Remote Access (Deferred Past M4):**
   - Keep embedded **SQLite** as the sole store for M1–M4; **Supabase/Neon** summary sync, **Telegram bot**, and **Tailscale** are deferred until after the 1-week test. `127.0.0.1`-only binding stays the strict default.
   - **Remote Lane Security:** Cloud agents (e.g., Jules in Phase 5) run on their own quota and **never** receive `OPENROUTER_API_KEY` or real secrets. (If an OpenRouter-backed cloud lane is ever added later, it must use a separate low-cap key triggered only by an owner-applied `agent-ok` label.)
+
+---
+
+## 4. Outcome-Feedback Bandit & External Agent Harnesses (M7)
+
+- **Pure-Python UCB1 Scorer (`src/bandit.py`):** Computes a quality-first reward in `[0.0, 1.0]` from SQLite `requests` and `loop_events` (`success_rate - 0.25 * fallback_rate - 0.40 * loop_rate - cost_penalty`), ranking **only** vetted candidates already defined in `config/profiles.yaml`.
+- **Zero Heavy ML Dependencies:** Uses stdlib `math` only (no PyTorch, no weight-training RL). Inspect via `uv run ops-router rank` or `GET /api/bandit`.
+- **External Harnesses (`ide/hermes-agent-setup.md`):** Open-source harnesses like `NousResearch/hermes-agent` connect to `http://127.0.0.1:4000/v1` with `GATEWAY_API_KEY`, sharing the \$15/month cap and loop guard.

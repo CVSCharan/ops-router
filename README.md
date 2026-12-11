@@ -33,6 +33,7 @@ uv run ops-router serve
 | `ops-router smoke-test` | Ready | Runs 4-case validation (`tool_call`, `diff_edit`, `json_mode`, `reasoning`) before promoting models. |
 | `ops-router service` | Ready | Installs/uninstalls native OS autostart (`install [--dry-run]`, `uninstall`). |
 | `ops-router update` | Ready | Pulls latest verified release tag (`v*`), runs `pytest`, and rolls back on failure. |
+| `ops-router rank` | Ready | Displays UCB1 outcome-feedback rankings per role from SQLite telemetry. |
 
 ---
 
@@ -88,4 +89,5 @@ ops-router/
 - [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M6) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `ops-router doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
+- [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration
 - [CHANGELOG.md](./CHANGELOG.md) — Release & change history
