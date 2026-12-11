@@ -99,3 +99,6 @@ orp-gateway/
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration
 - [CHANGELOG.md](./CHANGELOG.md) — Release & change history
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Contributor workflow & CI requirements
+- [SECURITY.md](./SECURITY.md) — Security model & private vulnerability reporting
+- [LICENSE](./LICENSE) — MIT License
