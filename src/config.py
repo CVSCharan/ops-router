@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     max_messages_per_chat: int = 100
     rate_limit_rpm: int = 60
     max_request_bytes: int = 2 * 1024 * 1024
+    redact_outbound_secrets: bool = True
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:4000"
     openrouter_app_name: str = "orp-gateway"

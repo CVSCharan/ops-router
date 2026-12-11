@@ -36,6 +36,12 @@ export OPENAI_API_KEY="<GATEWAY_API_KEY from .env>"
 hermes --model router/coding
 # Optional: tag requests with X-Orp-Task-Id for worktree spend tracking`;
 
+const CLAUDE_CODE_SNIPPET = `export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
+export ANTHROPIC_AUTH_TOKEN="<GATEWAY_API_KEY from .env>"
+
+# Run Claude Code through ORP Gateway (Budget Cap + Loop Guard + Secret Redaction)
+claude --model router/coding`;
+
 const SDK_SNIPPET = `# cURL quick test
 curl http://127.0.0.1:4000/v1/chat/completions \\
   -H "Authorization: Bearer <GATEWAY_API_KEY>" \\
@@ -204,6 +210,7 @@ export function ConnectGuide() {
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="roo">VS Code · Roo Code</TabsTrigger>
             <TabsTrigger value="continue">VS Code · Continue</TabsTrigger>
+            <TabsTrigger value="claude">Claude Code</TabsTrigger>
             <TabsTrigger value="hermes">Hermes Agent</TabsTrigger>
             <TabsTrigger value="sdk">cURL / OpenAI SDK</TabsTrigger>
           </TabsList>
@@ -283,6 +290,45 @@ export function ConnectGuide() {
               </div>
               <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
                 {CONTINUE_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="claude" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="Claude Code" route="/v1/messages" />
+              <StepRow
+                num="01"
+                title="Set ANTHROPIC_BASE_URL & Auth Token"
+                body="ORP Gateway natively translates Anthropic /v1/messages (streaming & tool_use)."
+              />
+              <StepRow
+                num="02"
+                title="Run Claude Code Against Any Profile"
+                body="Use router/coding, router/plan, or router/auto with full Loop Guard & Budget Cap."
+              />
+              <StepRow
+                num="03"
+                title="Outbound Secret Firewall Active"
+                body="Accidental sk-/ghp_/AKIA tokens are automatically redacted before leaving localhost."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  Claude Code CLI
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(CLAUDE_CODE_SNIPPET, "Claude Code env")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {CLAUDE_CODE_SNIPPET}
               </pre>
             </div>
           </TabsContent>

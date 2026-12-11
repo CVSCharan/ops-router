@@ -20,7 +20,18 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from src import alerts, bandit, context_tools, db, master_brain, smoke_test, sync_models, worktrees
+from src import (
+    alerts,
+    anthropic_adapter,
+    bandit,
+    context_tools,
+    db,
+    master_brain,
+    secret_guard,
+    smoke_test,
+    sync_models,
+    worktrees,
+)
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles, persist_env_updates
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
@@ -128,6 +139,22 @@ def _verify_auth(authorization: str | None = Header(default=None)) -> None:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing Bearer token")
     token = authorization.removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(token, settings.gateway_api_key):
+        raise HTTPException(status_code=401, detail="Invalid gateway API key")
+
+
+def _verify_anthropic_or_bearer_auth(
+    authorization: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None, alias="x-api-key"),
+) -> None:
+    """Validate either Anthropic x-api-key or Authorization: Bearer token."""
+    token = ""
+    if x_api_key:
+        token = x_api_key.strip()
+    elif authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing x-api-key or Bearer token")
     if not hmac.compare_digest(token, settings.gateway_api_key):
         raise HTTPException(status_code=401, detail="Invalid gateway API key")
 
@@ -1042,10 +1069,8 @@ def list_models() -> dict[str, Any]:
     return {"object": "list", "data": data}
 
 
-@app.post("/v1/chat/completions", dependencies=[Depends(_verify_auth)])
-async def chat_completions(request: Request) -> Any:
-    """Proxy chat completions (streaming & non-streaming) to OpenRouter."""
-    body = await request.json()
+async def _execute_chat_completion(request: Request, body: dict[str, Any]) -> Response:
+    """Run routing, Loop Guard, secret redaction, budget checks, and OpenRouter proxy."""
     tags = _extract_tags(request, body)
 
     raw_model = str(body.get("model", "")).strip()
@@ -1102,6 +1127,13 @@ async def chat_completions(request: Request) -> Any:
                         "edit diffs; halting to prevent token burn."
                     ),
                 )
+
+    redacted_count = 0
+    if settings.redact_outbound_secrets and isinstance(routed_body.get("messages"), list):
+        cleaned_msgs, redacted_count = secret_guard.redact_messages(routed_body["messages"])
+        if redacted_count > 0:
+            routed_body["messages"] = cleaned_msgs
+            logger.warning("Redacted %d outbound secret(s) before upstream forward", redacted_count)
 
     payload, requested_model, is_paid, fallbacks = _resolve_payload(routed_body)
 
@@ -1195,6 +1227,8 @@ async def chat_completions(request: Request) -> Any:
         resp_headers: dict[str, str] = {"X-Request-Id": req_id}
         if loop_action_header:
             resp_headers["X-Orp-Loop-Action"] = loop_action_header
+        if redacted_count > 0:
+            resp_headers["X-Orp-Secrets-Redacted"] = str(redacted_count)
         return JSONResponse(status_code=resp.status_code, content=data, headers=resp_headers)
 
     async def stream_openrouter() -> AsyncIterator[bytes]:
@@ -1283,6 +1317,44 @@ async def chat_completions(request: Request) -> Any:
     resp_headers: dict[str, str] = {"X-Request-Id": req_id}
     if loop_action_header:
         resp_headers["X-Orp-Loop-Action"] = loop_action_header
+    if redacted_count > 0:
+        resp_headers["X-Orp-Secrets-Redacted"] = str(redacted_count)
     return StreamingResponse(
         stream_openrouter(), media_type="text/event-stream", headers=resp_headers
+    )
+
+
+@app.post("/v1/chat/completions", dependencies=[Depends(_verify_auth)])
+async def chat_completions(request: Request) -> Any:
+    """Proxy OpenAI-compatible chat completions (streaming & non-streaming) to OpenRouter."""
+    body = await request.json()
+    return await _execute_chat_completion(request, body)
+
+
+@app.post("/v1/messages", dependencies=[Depends(_verify_anthropic_or_bearer_auth)])
+async def anthropic_messages(request: Request) -> Any:
+    """Anthropic Messages API (/v1/messages) adapter for Claude Code and Anthropic SDKs."""
+    raw_body = await request.json()
+    requested_model = str(raw_body.get("model") or "router/coding")
+    openai_body = anthropic_adapter.anthropic_to_openai_request(raw_body)
+    resp = await _execute_chat_completion(request, openai_body)
+    if isinstance(resp, StreamingResponse):
+        return StreamingResponse(
+            anthropic_adapter.stream_openai_to_anthropic_sse(
+                resp.body_iterator,
+                requested_model=requested_model,
+            ),
+            media_type="text/event-stream",
+            headers=dict(resp.headers),
+        )
+    if resp.status_code >= 400:
+        return resp
+    data = json.loads(resp.body.decode("utf-8"))
+    return JSONResponse(
+        status_code=resp.status_code,
+        content=anthropic_adapter.openai_to_anthropic_response(
+            data,
+            requested_model=requested_model,
+        ),
+        headers=dict(resp.headers),
     )
