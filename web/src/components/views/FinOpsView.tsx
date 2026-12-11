@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, LayoutDashboard, ListOrdered, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { FinOpsInsights } from "@/components/finops/FinOpsInsights";
 import { FinOpsLedger } from "@/components/finops/FinOpsLedger";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   apiFetch,
@@ -29,8 +28,23 @@ interface FinOpsViewProps {
   onRefresh?: () => Promise<void>;
 }
 
+const SUBPAGE_META: Record<SpendSubTab, { title: string; description: string }> = {
+  overview: {
+    title: "FinOps Overview",
+    description: "Monthly budget caps, OpenRouter balance reconciliation, and 14-day daily spend.",
+  },
+  ledger: {
+    title: "Spend Ledger",
+    description: "Penny-accurate per-call tokens, OpenRouter generation IDs, CSV/JSON export, and retention.",
+  },
+  insights: {
+    title: "FinOps Breakdowns",
+    description: "Spend by role and model, 30d latency/reliability, client mode, and top sessions.",
+  },
+};
+
 export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps) {
-  const { currency, setCurrency, spendSubTab, setSpendSubTab } = useGateway();
+  const { currency, setCurrency, spendSubTab } = useGateway();
   const [liveStatus, setLiveStatus] = useState<string>(
     "Click 'Sync OpenRouter Balance' to reconcile local SQLite spend with OpenRouter /api/v1/key.",
   );
@@ -110,6 +124,7 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
   const rate = ledger?.usd_inr_rate ?? 84.5;
   const soft = spend?.soft_alert_usd ?? 10;
   const cap = spend?.hard_cap_usd ?? 15;
+  const pageMeta = SUBPAGE_META[spendSubTab] ?? SUBPAGE_META.overview;
 
   async function syncOpenRouterBalance() {
     setBusy(true);
@@ -188,9 +203,9 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
   return (
     <div className="space-y-5">
       <PageHeader
-        title="FinOps Spend"
+        title={pageMeta.title}
         badge={`$${cap.toFixed(0)}/MO CAP`}
-        description="Track monthly budget caps, OpenRouter balance reconciliation, burn rate, and per-call spend."
+        description={pageMeta.description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Tooltip>
@@ -223,60 +238,43 @@ export function FinOpsView({ apiKey, spend, daily, onRefresh }: FinOpsViewProps)
         }
       />
 
-      <Tabs value={spendSubTab} onValueChange={(v) => setSpendSubTab(v as SpendSubTab)} className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="overview" className="gap-1.5">
-            <LayoutDashboard className="h-3.5 w-3.5" />
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="ledger" className="gap-1.5">
-            <ListOrdered className="h-3.5 w-3.5" />
-            Spend Ledger
-          </TabsTrigger>
-          <TabsTrigger value="insights" className="gap-1.5">
-            <BarChart3 className="h-3.5 w-3.5" />
-            Breakdowns
-          </TabsTrigger>
-        </TabsList>
+      {spendSubTab === "overview" && (
+        <FinOpsOverview
+          spend={spend}
+          daily={daily}
+          currency={currency}
+          rate={rate}
+          liveStatus={liveStatus}
+          busy={busy}
+          onSendTelegram={sendTelegram}
+        />
+      )}
 
-        <TabsContent value="overview" className="mt-0">
-          <FinOpsOverview
-            spend={spend}
-            daily={daily}
-            currency={currency}
-            rate={rate}
-            liveStatus={liveStatus}
-            busy={busy}
-            onSendTelegram={sendTelegram}
-          />
-        </TabsContent>
+      {spendSubTab === "ledger" && (
+        <FinOpsLedger
+          apiKey={apiKey}
+          currency={currency}
+          setCurrency={setCurrency}
+          rate={rate}
+          days={days}
+          setDays={setDays}
+          search={search}
+          setSearch={setSearch}
+          page={page}
+          setPage={setPage}
+          pageSize={pageSize}
+          setPageSize={setPageSize}
+          ledger={ledger}
+          busy={busy}
+          setBusy={setBusy}
+          onReloadLedger={() => loadLedger()}
+          onRefresh={onRefresh}
+        />
+      )}
 
-        <TabsContent value="ledger" className="mt-0">
-          <FinOpsLedger
-            apiKey={apiKey}
-            currency={currency}
-            setCurrency={setCurrency}
-            rate={rate}
-            days={days}
-            setDays={setDays}
-            search={search}
-            setSearch={setSearch}
-            page={page}
-            setPage={setPage}
-            pageSize={pageSize}
-            setPageSize={setPageSize}
-            ledger={ledger}
-            busy={busy}
-            setBusy={setBusy}
-            onReloadLedger={() => loadLedger()}
-            onRefresh={onRefresh}
-          />
-        </TabsContent>
-
-        <TabsContent value="insights" className="mt-0">
-          <FinOpsInsights spend={spend} insights={insights} currency={currency} rate={rate} />
-        </TabsContent>
-      </Tabs>
+      {spendSubTab === "insights" && (
+        <FinOpsInsights spend={spend} insights={insights} currency={currency} rate={rate} />
+      )}
 
       <Dialog open={budgetOpen} onOpenChange={setBudgetOpen}>
         <DialogContent aria-label="Adjust monthly budget caps" className="max-w-md p-5 space-y-4">
