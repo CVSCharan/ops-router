@@ -22,6 +22,7 @@ import {
   Plus,
   RefreshCw,
   Route,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -84,6 +85,7 @@ const SPEND_SUB_ITEMS: Array<{ id: SpendSubTab; label: string; icon: typeof Layo
 const BRAIN_SUB_ITEMS: Array<{ id: BrainSubTab; label: string; icon: typeof Sparkles }> = [
   { id: "top", label: "Top Picks", icon: Sparkles },
   { id: "catalog", label: "All Models", icon: ListFilter },
+  { id: "compare", label: "Compare", icon: Scale },
 ];
 
 const PROFILES_SUB_ITEMS: Array<{ id: ProfilesSubTab; label: string; icon: typeof Route }> = [

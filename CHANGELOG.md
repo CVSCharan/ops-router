@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Models Top Picks Cards & Compare Sub-Page:** Rendered `Models → Top Picks` (`#brain/top`) as curated cards (with a `#1 Top Pick` spotlight card) and added `Models → Compare` (`#brain/compare`) with 4 model slot pickers and quick presets.
+- **UI/UX Craft & Navigation Hierarchy:** Promoted **IDE Setup** and **Doctor & Logs** to top-level sidebar items with single-open accordion sub-menus, placed **New Chat** + **Recent Chats** in the left sidebar (`Gateway` nav above, `Recent Chats` below), split **Workspaces** and **Isolated Worktrees** into separate dialogs, replaced the Chat header card with a sleek single-row command bar, centered the borderless Chat canvas + unified `rounded-2xl` composer, added workspace-aware starter templates + `EmptyState`, and converted `ModelDetailDialog` to a two-pane sidebar modal.
+
 ## [0.5.1] - 2026-12-12
 
 ### Added

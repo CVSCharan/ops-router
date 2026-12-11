@@ -22,14 +22,15 @@ function fmtTokens(count?: number | null): string {
   return String(count);
 }
 
-export function ModelCompareDialog({
+export function ModelCompareMatrix({
   models,
-  open,
-  onOpenChange,
   onRemoveModel,
-  onClearAll,
   onUseInChat,
-}: ModelCompareDialogProps) {
+}: {
+  models: MasterBrainModel[];
+  onRemoveModel: (modelId: string) => void;
+  onUseInChat?: (modelId: string) => void;
+}) {
   const { currency, masterBrain } = useGateway();
   const usdInrRate = masterBrain?.usd_inr_rate ?? 84.5;
 
@@ -49,7 +50,6 @@ export function ModelCompareDialog({
   }
 
   function estTurnCost(m: MasterBrainModel): { usd: number; label: string } {
-    // Typical coding turn: 20k input tokens, 2k output tokens
     const usd = (m.prompt_usd_1m * 20_000 + m.completion_usd_1m * 2_000) / 1_000_000;
     if (usd === 0) return { usd: 0, label: "$0 / ₹0" };
     if (currency === "INR") {
@@ -59,49 +59,8 @@ export function ModelCompareDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        aria-label="Side-by-side model comparison"
-        className="top-10 max-h-[88vh] max-w-5xl overflow-y-auto p-0"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Scale className="h-4 w-4 text-emerald-500" />
-            <div>
-              <h2 className="text-base font-semibold tracking-tight">
-                Side-by-Side Model Comparison ({models.length}/4)
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Compare Master Brain scores, FinOps pricing ({currency}), capabilities, and local
-                gateway reliability.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onClearAll();
-                onOpenChange(false);
-              }}
-            >
-              Clear All
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Close model comparison"
-              onClick={() => onOpenChange(false)}
-              className="h-8 w-8"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto p-4">
-          <Table>
+    <div className="overflow-x-auto">
+      <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-44">Metric</TableHead>
@@ -281,10 +240,7 @@ export function ModelCompareDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          onOpenChange(false);
-                          onUseInChat(m.id);
-                        }}
+                        onClick={() => onUseInChat(m.id)}
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
                         Use in Chat
@@ -294,7 +250,76 @@ export function ModelCompareDialog({
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+      </Table>
+    </div>
+  );
+}
+
+export function ModelCompareDialog({
+  models,
+  open,
+  onOpenChange,
+  onRemoveModel,
+  onClearAll,
+  onUseInChat,
+}: ModelCompareDialogProps) {
+  const { currency } = useGateway();
+  if (models.length === 0) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-label="Side-by-side model comparison"
+        className="top-10 max-h-[88vh] max-w-5xl overflow-y-auto p-0"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Scale className="h-4 w-4 text-emerald-500" />
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">
+                Side-by-Side Model Comparison ({models.length}/4)
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Compare Master Brain scores, FinOps pricing ({currency}), capabilities, and local
+                gateway reliability.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClearAll();
+                onOpenChange(false);
+              }}
+            >
+              Clear All
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Close model comparison"
+              onClick={() => onOpenChange(false)}
+              className="h-8 w-8"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        <div className="p-4">
+          <ModelCompareMatrix
+            models={models}
+            onRemoveModel={onRemoveModel}
+            onUseInChat={
+              onUseInChat
+                ? (id) => {
+                    onOpenChange(false);
+                    onUseInChat(id);
+                  }
+                : undefined
+            }
+          />
         </div>
       </DialogContent>
     </Dialog>

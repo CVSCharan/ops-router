@@ -26,7 +26,7 @@ import { useParallelTasks } from "@/lib/useParallelTasks";
 
 const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide", "logs"]);
 const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
-const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog"]);
+const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog", "compare"]);
 const VALID_PROFILES_SUBTABS = new Set<ProfilesSubTab>(["routes", "testing"]);
 const VALID_IDE_SUBTABS = new Set<IdeSubTab>(["setup", "logs"]);
 

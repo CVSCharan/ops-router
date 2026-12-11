@@ -112,9 +112,13 @@
 - [x] **M14a (Live Editable & Promotable Profiles):** Added `save_profile_update`, `PUT /api/profiles/{role:path}`, `POST /api/profiles/auto-pick`, live Profile Editor + **Auto-Pick Best** + plain-English copy in `ProfilesView.tsx`, and 1-click **Set for Profile** in `ModelDetailDialog.tsx` (`tests/test_profiles_api.py`, **89 passed** in `pytest`).
 - [x] **M14b (Clean Naming, 2-Sub-Page Connect & Logs, Collapsible Sub-Menus):** Standardized sidebar & `PageHeader` titles, added collapsible `ChevronRight`/`ChevronDown` sidebar sub-menu indicators (`aria-expanded`), and split `Models` (`Top Picks` / `All Models`) and `Smart Routes` (`Route Rules` / `Model Testing`).
 
-### Phase 15: `v0.5.0` Release, Settings Sidebar & Hermes Chat Runner (Completed)
-- [x] **M15a (`v0.5.0` Release & Settings Sidebar):** Bumped version to `0.5.0` (`pyproject.toml`, `uv.lock`, `gateway.py`, `mcp_server.py`), published GitHub Release `v0.5.0`, and converted `SettingsDialog.tsx` to a two-pane vertical sidebar layout.
-- [x] **M15b (Hermes Agent Chat Runner):** Added `src/hermes_bridge.py`, `src/routes_hermes.py` (`GET /api/hermes/status`, `POST /api/hermes/run` SSE), and **Runner** (`Direct Chat` / `Hermes Agent`) selector in `ChatView.tsx` (`tests/test_hermes_bridge.py`, **92 passed** in `pytest`).
+### Phase 15: `v0.5.0`–`v0.5.1` Releases, Settings Sidebar & Hermes Chat Runner (Completed)
+- [x] **M15a (`v0.5.0`–`v0.5.1` Releases & Settings Sidebar):** Published `v0.5.0` and `v0.5.1` GitHub Releases, and converted `SettingsDialog.tsx` to a two-pane vertical sidebar layout.
+- [x] **M15b (Hermes Agent Chat Runner):** Added `src/hermes_bridge.py`, `src/routes_hermes.py` (`GET /api/hermes/status`, `POST /api/hermes/run` SSE), and **Runner** (`Direct` / `Hermes`) toggle in `ChatView.tsx` (`tests/test_hermes_bridge.py`, **92 passed** in `pytest`).
+
+### Phase 16: Bespoke UI/UX Craft, Top Picks Cards & Model Compare (Completed)
+- [x] **M16a (Sidebar, Chat & Modal Polish):** Promoted **IDE Setup** & **Doctor & Logs** to top-level items with single-open accordion sub-menus, moved **New Chat** + **Recent Chats** into the left sidebar, split **Workspaces** vs **Isolated Worktrees** dialogs, redesigned `ChatView` with a single-row command bar + centered borderless canvas + unified `rounded-2xl` composer + workspace-aware starters, added `EmptyState`, and converted `ModelDetailDialog` to a two-pane sidebar modal.
+- [x] **M16b (Top Picks Cards & `Models → Compare` Sub-Page):** Rendered `Models → Top Picks` (`#brain/top`) as structured cards (`#1` spotlight card + 2-column grid) and added `Models → Compare` (`#brain/compare`) with 4 model slots, quick presets, and shared `ModelCompareMatrix`.
 
 ---
 
