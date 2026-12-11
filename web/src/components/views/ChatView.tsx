@@ -341,7 +341,7 @@ export function ChatView({ apiKey, freeModels, onRefreshFree, onAfterTurn }: Cha
               }
             }}
             placeholder="Ask anything... (Enter to send, Shift+Enter for newline)"
-            className="min-h-[52px] resize-none text-sm"
+            className="min-h-13 resize-none text-sm"
           />
           {streaming ? (
             <Button variant="destructive" onClick={() => abortRef.current?.abort()}>
