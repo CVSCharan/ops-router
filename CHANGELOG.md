@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Custom AI Providers (`custom:<provider>/<model>`):** Added `src/custom_providers.py`, `GET/POST/DELETE /api/providers` (write-only keys in `.env`), Settings UI, and Chat Model selector group.
 - **Custom MCP Servers (`mcpServers` Registry):** Added `src/mcp_registry.py`, `/api/mcp-servers*` (form + `mcpServers` JSON import, `Inspect` tool discovery, FinOps schema-token overhead meter), and **Settings → MCP Servers** tab.
 - **Live Editable & Promotable Profiles:** Added `PUT /api/profiles/{role}` and `POST /api/profiles/auto-pick` (`src/config.py`, `src/gateway.py`), live Profile Editor + plain-English copy in `ProfilesView.tsx`, and 1-click **Set for Profile** in `ModelDetailDialog.tsx` & Model Verification rows (`89` Python + `6` Vitest passed).
+- **Navigation & Sidebar Sub-Menu Polish:** Standardized sidebar and header naming (`Chat`, `FinOps`, `Models`, `Routing Profiles`, `Connect & Logs`), split `Connect & Logs` into **Setup Guide** (`#ide/setup`) and **Diagnostics & Logs** (`#ide/logs`), and added collapsible `ChevronRight`/`ChevronDown` sub-menu indicators (`aria-expanded`).
 
 ### Changed
 - Renamed project, package, CLI (`orp-gateway`), `X-Orp-*` headers, `orpkey-` key prefix, OS service identifiers, Web UI titles (`ORP Gateway`), and repository references from `ops-router` to `orp-gateway`.

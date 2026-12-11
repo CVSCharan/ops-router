@@ -110,6 +110,8 @@ orp-gateway/
 │   ├── loop_guard.py       # Hash-based 3-repeat loop detector
 │   ├── master_brain.py     # Categorized catalog, USD/INR pricing & Top-5 Master Brain ranker
 │   ├── harness_opt.py      # KV-cache prefix stabilizer, stale tool compactor & failure cooldown
+│   ├── custom_providers.py # Custom OpenAI-compatible AI provider registry & key storage
+│   ├── mcp_registry.py     # Custom MCP servers registry, tool inspection & schema-token meter
 │   ├── mcp_server.py       # Zero-dependency stdio MCP server (budget, Master Brain, worktrees)
 │   ├── sync_models.py      # OpenRouter catalog diff & docs/model-updates.md generator
 │   ├── smoke_test.py       # 4-case model promotion gate
@@ -122,7 +124,7 @@ orp-gateway/
 ├── config/profiles.yaml    # Virtual model profiles & static param allow/deny lists
 ├── ide/                    # Roo Code, Continue, lean MCP, .rooignore, AGENTS.template.md
 ├── docs/                   # Context hub, architecture, progress tracker, troubleshooting
-├── tests/                  # Hermetic pytest suite (87 tests, external sockets blocked) + web Vitest suite (6 tests)
+├── tests/                  # Hermetic pytest suite (89 tests, external sockets blocked) + web Vitest suite (6 tests)
 ├── Dockerfile / compose.yaml # Optional container runtime (127.0.0.1:4000:4000 only)
 └── .github/                # 3-OS Python CI + web-build + gitleaks, templates, CODEOWNERS
 ```
@@ -134,7 +136,7 @@ orp-gateway/
 - [docs/user-guide.md](./docs/user-guide.md) — **Start here:** visual end-to-end user guide (diagrams, Web UI, VS Code, guardrails, daily routine)
 - [docs/README.md](./docs/README.md) — Context-retrieval hub & status summary
 - [docs/architecture.md](./docs/architecture.md) — System architecture, routing policy, and SQLite data model
-- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M12) & decision log
+- [docs/progress.md](./docs/progress.md) — Implementation milestones (M0–M14) & decision log
 - [docs/troubleshooting.md](./docs/troubleshooting.md) — `orp-gateway doctor` & runtime troubleshooting guide
 - [ide/roo-code-setup.md](./ide/roo-code-setup.md) — VS Code (Roo Code + Continue + MCP) setup kit
 - [ide/hermes-agent-setup.md](./ide/hermes-agent-setup.md) — Hermes Agent autonomous harness integration

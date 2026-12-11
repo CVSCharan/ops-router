@@ -72,11 +72,14 @@ Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configur
 
 | Tab | What You Can Do |
 | :--- | :--- |
-| **Chat Playground** | Pick categorized models/profiles, view live per-1M USD/INR pricing and capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), upload files or images (drag/drop, paste images, or auto-fold long `.md` pastes), use `/` quick prompts or inline `@` autocomplete, toggle `Rules: AGENTS.md`, attach **`@File`**, **`@Git Diff`**, or **`@GitHub`**, import/export **`.code-workspace`**, manage **Worktrees**, and run parallel **Saved Chats**. |
-| **FinOps Spend** | Adjust monthly soft/hard caps live (**Budget** dialog or `orp-gateway budget`), track spend in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate & model reliability insights, search/export/prune the **Request Spend Ledger**, or sync OpenRouter balance. |
-| **Model Brain** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), view USD/INR per-1M pricing, and click **Refresh Catalog** for weighted **Top-5** picks. |
-| **Profiles & Smoke** | Inspect `config/profiles.yaml`, view **UCB1 Bandit** reliability rankings, run **Sync Catalog**, or run the 4-case **Smoke Test** on a candidate model. |
-| **Connect & Guard** | Run **Doctor**, follow the visual **How to Connect** guide (**Roo Code**, **Continue**, **Claude Code** via `/v1/messages`, **Hermes**, **cURL/SDK**), and inspect recent loop events & metadata-only request logs. |
+| **Chat** | Pick categorized models, profiles, or custom providers (`custom:<id>/<model>`), run **`$0` Prompt Optimizer**, view live per-1M USD/INR pricing and capability pills (`Vision`/`Text-only`, `Tools`, `Reasoning`), upload files or images, use `/` quick prompts or inline `@` autocomplete, toggle `Rules: AGENTS.md`, attach **`@File`**, **`@Git Diff`**, or **`@GitHub`**, manage **First-Class Workspaces** (`No Workspace` default + multi-repo + `.code-workspace` Import/Export + **Worktrees**), and run parallel **Saved Chats**. |
+| **FinOps** *(Overview / Ledger / Breakdowns)* | Adjust monthly soft/hard caps live (**Budget** dialog or `orp-gateway budget`), track spend in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate & model reliability insights, search/export/prune the **Request Spend Ledger**, or sync OpenRouter balance. |
+| **Models** | Browse live OpenRouter models by category (`code`, `chat`, `image`, `audio`, `video`, `free`), inspect details (`Eye` modal with 1-click **Set for Profile**), compare **2–4 models side-by-side**, and click **Refresh Catalog** for weighted **Top-5** picks. |
+| **Routing Profiles** | Edit `config/profiles.yaml` live (**Primary Model**, **Fallbacks**, **Max Tokens**, **Prompt Caching**) or **Auto-Pick Best**, view **Live Model Win-Rate** rankings, run **Sync Catalog**, and run 4-case **Model Verification** on candidate models. |
+| **Connect & Logs** *(Setup Guide / Diagnostics & Logs)* | Follow the visual **Setup Guide** (**Roo Code**, **Continue**, **Claude Code** via `/v1/messages`, **Hermes**, **cURL/SDK**) or open **Diagnostics & Logs** to run **Doctor** and inspect loop events & metadata-only request logs. |
+
+> [!TIP]
+> Press **`⌘,`** / **`Ctrl+,`** (or click the gear icon in the top bar) to open **Settings** — configure General defaults, Budget & Retention, Guardrails, Write-Only API Keys, **Custom AI Providers**, and **MCP Servers** (`mcpServers` JSON import + schema-token overhead meter).
 
 ---
 
