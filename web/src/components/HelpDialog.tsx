@@ -118,16 +118,22 @@ const HELP_SECTIONS: Record<
     ],
   },
   ide: {
-    title: "Setup & Health (IDE Setup & Doctor & Logs)",
-    summary: "Verify local environment health, connect VS Code/Hermes, and audit Loop Guard logs.",
+    title: "IDE Setup",
+    summary: "Connect VS Code, Claude Code, Hermes, or any OpenAI/Anthropic SDK to your local gateway.",
+    items: [
+      {
+        name: "Connect VS Code, Claude Code & Hermes",
+        desc: "Copy endpoints for Roo Code, Continue, Claude Code (/v1/messages), and Hermes Agent—with outbound secret redaction active.",
+      },
+    ],
+  },
+  logs: {
+    title: "Doctor & Logs",
+    summary: "Verify local environment health and audit Loop Guard and request logs.",
     items: [
       {
         name: "Run Doctor",
         desc: "Checks Python >= 3.11, .env keys, port 4000, and writable SQLite/log directories.",
-      },
-      {
-        name: "Connect VS Code, Claude Code & Hermes",
-        desc: "Copy endpoints for Roo Code, Continue, Claude Code (/v1/messages), and Hermes Agent—with outbound secret redaction active.",
       },
       {
         name: "Loop Guard & Request Logs",

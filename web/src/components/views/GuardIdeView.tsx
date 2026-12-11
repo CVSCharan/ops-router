@@ -10,7 +10,6 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse } from "@/lib/api";
-import { useGateway } from "@/lib/useGateway";
 
 interface DoctorCheck {
   name: string;
@@ -21,10 +20,10 @@ interface DoctorCheck {
 interface GuardIdeViewProps {
   apiKey: string;
   events: EventsResponse | null;
+  mode?: "setup" | "logs";
 }
 
-export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
-  const { ideSubTab } = useGateway();
+export function GuardIdeView({ apiKey, events, mode = "setup" }: GuardIdeViewProps) {
   const [checks, setChecks] = useState<DoctorCheck[]>([]);
   const [loopPage, setLoopPage] = useState(0);
   const [reqPage, setReqPage] = useState(0);
@@ -51,15 +50,15 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={ideSubTab === "setup" ? "IDE Setup" : "Doctor & Logs"}
+        title={mode === "setup" ? "IDE Setup" : "Doctor & Logs"}
         badge="127.0.0.1:4000"
         description={
-          ideSubTab === "setup"
+          mode === "setup"
             ? "Connect VS Code, Claude Code, Hermes, or any OpenAI/Anthropic SDK to your local gateway."
             : "Local environment diagnostics, Loop Guard events, and metadata-only request logs."
         }
         actions={
-          ideSubTab === "logs" ? (
+          mode === "logs" ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" disabled={busy} onClick={runDoctor}>
@@ -73,7 +72,7 @@ export function GuardIdeView({ apiKey, events }: GuardIdeViewProps) {
         }
       />
 
-      {ideSubTab === "setup" ? (
+      {mode === "setup" ? (
         <ConnectGuide />
       ) : (
         <>

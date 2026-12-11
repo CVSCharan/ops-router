@@ -22,7 +22,7 @@ import {
 import { GatewayContext, type BanditRankings } from "@/lib/useGateway";
 import { useParallelTasks } from "@/lib/useParallelTasks";
 
-const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide"]);
+const VALID_TABS = new Set<TabId>(["chat", "spend", "brain", "profiles", "ide", "logs"]);
 const VALID_SPEND_SUBTABS = new Set<SpendSubTab>(["overview", "ledger", "insights"]);
 const VALID_BRAIN_SUBTABS = new Set<BrainSubTab>(["top", "catalog"]);
 const VALID_PROFILES_SUBTABS = new Set<ProfilesSubTab>(["routes", "testing"]);
@@ -30,7 +30,9 @@ const VALID_IDE_SUBTABS = new Set<IdeSubTab>(["setup", "logs"]);
 
 function readTabFromHash(): TabId {
   if (typeof window === "undefined") return "chat";
-  const base = window.location.hash.replace(/^#/, "").split("/")[0] as TabId;
+  const parts = window.location.hash.replace(/^#/, "").split("/");
+  if (parts[0] === "ide" && parts[1] === "logs") return "logs";
+  const base = parts[0] as TabId;
   return VALID_TABS.has(base) ? base : "chat";
 }
 

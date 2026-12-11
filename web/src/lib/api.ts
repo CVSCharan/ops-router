@@ -212,7 +212,7 @@ export interface ChatSessionDetail extends ChatSessionSummary {
   }>;
 }
 
-export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide";
+export type TabId = "chat" | "spend" | "brain" | "profiles" | "ide" | "logs";
 export type SpendSubTab = "overview" | "ledger" | "insights";
 export type BrainSubTab = "top" | "catalog";
 export type ProfilesSubTab = "routes" | "testing";

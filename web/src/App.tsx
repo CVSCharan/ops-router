@@ -21,7 +21,6 @@ import {
   Moon,
   RefreshCw,
   Route,
-  ScrollText,
   Search,
   Settings,
   ShieldCheck,
@@ -57,7 +56,6 @@ const GuardIdeView = lazy(() =>
 import {
   setStoredKey,
   type BrainSubTab,
-  type IdeSubTab,
   type ProfilesSubTab,
   type SpendSubTab,
   type TabId,
@@ -70,7 +68,8 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof MessageSquare }>
   { id: "spend", label: "Usage & Budget", icon: Activity },
   { id: "brain", label: "Models", icon: Brain },
   { id: "profiles", label: "Smart Routes", icon: Layers },
-  { id: "ide", label: "Setup & Health", icon: ShieldCheck },
+  { id: "ide", label: "IDE Setup", icon: Terminal },
+  { id: "logs", label: "Doctor & Logs", icon: ShieldCheck },
 ];
 
 const SPEND_SUB_ITEMS: Array<{ id: SpendSubTab; label: string; icon: typeof LayoutDashboard }> = [
@@ -87,11 +86,6 @@ const BRAIN_SUB_ITEMS: Array<{ id: BrainSubTab; label: string; icon: typeof Spar
 const PROFILES_SUB_ITEMS: Array<{ id: ProfilesSubTab; label: string; icon: typeof Route }> = [
   { id: "routes", label: "Route Rules", icon: Route },
   { id: "testing", label: "Model Testing", icon: FlaskConical },
-];
-
-const IDE_SUB_ITEMS: Array<{ id: IdeSubTab; label: string; icon: typeof Terminal }> = [
-  { id: "setup", label: "IDE Setup", icon: Terminal },
-  { id: "logs", label: "Doctor & Logs", icon: ScrollText },
 ];
 
 export default function App() {
@@ -112,8 +106,6 @@ function GatewayShell() {
     setBrainSubTab,
     profilesSubTab,
     setProfilesSubTab,
-    ideSubTab,
-    setIdeSubTab,
     apiKey,
     setApiKey,
     keyInput,
@@ -151,7 +143,6 @@ function GatewayShell() {
     spend: tab === "spend",
     brain: tab === "brain",
     profiles: tab === "profiles",
-    ide: tab === "ide",
   }));
 
   useEffect(() => {
@@ -222,9 +213,7 @@ function GatewayShell() {
                     ? BRAIN_SUB_ITEMS
                     : item.id === "profiles"
                       ? PROFILES_SUB_ITEMS
-                      : item.id === "ide"
-                        ? IDE_SUB_ITEMS
-                        : null;
+                      : null;
               const isExpanded = Boolean(subItems && expandedMenus[item.id]);
               return (
                 <div key={item.id} className="space-y-1">
@@ -274,9 +263,7 @@ function GatewayShell() {
                             ? spendSubTab === sub.id
                             : item.id === "brain"
                               ? brainSubTab === sub.id
-                              : item.id === "profiles"
-                                ? profilesSubTab === sub.id
-                                : ideSubTab === sub.id);
+                              : profilesSubTab === sub.id);
                         return (
                           <Button
                             key={sub.id}
@@ -289,10 +276,8 @@ function GatewayShell() {
                                 setSpendSubTab(sub.id as SpendSubTab);
                               } else if (item.id === "brain") {
                                 setBrainSubTab(sub.id as BrainSubTab);
-                              } else if (item.id === "profiles") {
-                                setProfilesSubTab(sub.id as ProfilesSubTab);
                               } else {
-                                setIdeSubTab(sub.id as IdeSubTab);
+                                setProfilesSubTab(sub.id as ProfilesSubTab);
                               }
                               if (window.innerWidth < 768) setSidebarOpen(false);
                             }}
@@ -559,7 +544,8 @@ function GatewayShell() {
                     onRefresh={() => refreshAll()}
                   />
                 )}
-                {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} />}
+                {tab === "ide" && <GuardIdeView apiKey={apiKey} events={events} mode="setup" />}
+                {tab === "logs" && <GuardIdeView apiKey={apiKey} events={events} mode="logs" />}
               </Suspense>
             </div>
           )}
@@ -726,21 +712,6 @@ function GatewayShell() {
                 >
                   <sub.icon className="h-4 w-4" />
                   Smart Routes: {sub.label}
-                </Command.Item>
-              ))}
-              {IDE_SUB_ITEMS.map((sub) => (
-                <Command.Item
-                  key={sub.id}
-                  value={`Setup Health ${sub.label}`}
-                  onSelect={() => {
-                    setIdeSubTab(sub.id);
-                    setExpandedMenus((prev) => ({ ...prev, ide: true }));
-                    setCmdOpen(false);
-                  }}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs hover:bg-accent aria-selected:bg-accent"
-                >
-                  <sub.icon className="h-4 w-4" />
-                  Setup &amp; Health: {sub.label}
                 </Command.Item>
               ))}
               <Command.Item
