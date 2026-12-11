@@ -62,5 +62,7 @@ def reset_gateway_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(gateway.settings, "usage_log_path", tmp_path / "usage.jsonl")
     monkeypatch.setattr(gateway.settings, "openrouter_api_key", "sk-or-v1-test-key")
     gateway.app.state.upstream_transport = None
+    gateway.loop_guard.reset()
     yield
     gateway.app.state.upstream_transport = None
+    gateway.loop_guard.reset()

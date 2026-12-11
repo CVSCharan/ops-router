@@ -298,3 +298,106 @@ def test_socket_guard_blocks_external_connection() -> None:
             sock.connect(("93.184.216.34", 80))
     finally:
         sock.close()
+
+
+def test_gateway_loop_guard_escalates_once_then_halts_and_logs_events() -> None:
+    seen_models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_models.append(body["model"])
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-loop",
+                "model": body["model"],
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0001},
+            },
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {
+        "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
+        "X-Ops-Session-Id": "loop-sess-1",
+    }
+    payload = {
+        "model": "router/coding",
+        "messages": [
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {"function": {"name": "apply_diff", "arguments": '{"file":"x.py"}'}}
+                ],
+            },
+            {"role": "user", "content": "failed again"},
+        ],
+    }
+
+    r1 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
+    r2 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
+    r3 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
+    r4 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r3.status_code == 200
+    assert r3.headers.get("X-Ops-Loop-Action") == "escalated"
+    assert seen_models[-1] == "anthropic/claude-opus-4"
+    assert r4.status_code == 429
+    assert "Loop detected" in r4.json()["detail"]
+
+    with db.get_connection(gateway.settings.db_path) as conn:
+        events = [
+            dict(row)
+            for row in conn.execute("SELECT action FROM loop_events ORDER BY id").fetchall()
+        ]
+    assert [e["action"] for e in events] == ["escalated", "halted"]
+
+
+def test_gateway_loop_guard_halts_instead_of_escalating_in_budget_buffer() -> None:
+    db.record_request(
+        gateway.settings.db_path,
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        cost_usd=10.5,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-ok",
+                "model": "openrouter/auto-code",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0001},
+            },
+        )
+
+    gateway.app.state.upstream_transport = httpx.MockTransport(handler)
+    headers = {
+        "Authorization": f"Bearer {gateway.settings.gateway_api_key}",
+        "X-Ops-Session-Id": "loop-sess-buf",
+    }
+    payload = {
+        "model": "router/coding",
+        "messages": [
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {"function": {"name": "apply_diff", "arguments": '{"file":"y.py"}'}}
+                ],
+            },
+            {"role": "user", "content": "failed"},
+        ],
+    }
+
+    assert (
+        _request("POST", "/v1/chat/completions", headers=headers, json=payload).status_code == 200
+    )
+    assert (
+        _request("POST", "/v1/chat/completions", headers=headers, json=payload).status_code == 200
+    )
+    r3 = _request("POST", "/v1/chat/completions", headers=headers, json=payload)
+    assert r3.status_code == 429
+    assert "Loop detected" in r3.json()["detail"]

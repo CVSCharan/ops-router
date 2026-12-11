@@ -261,3 +261,25 @@ def get_spend_summary(
         "by_role": by_role,
         "by_model": by_model,
     }
+
+
+def record_loop_event(
+    db_path: Path,
+    *,
+    session_id: str,
+    repeat_hash: str,
+    action: str,
+    role: str | None = None,
+    model: str | None = None,
+) -> None:
+    """Persist a loop-detection escalation or halt event in SQLite."""
+    init_db(db_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO loop_events (timestamp, session_id, repeat_hash, action, role, model)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (now_iso, session_id, repeat_hash, action, role, model),
+        )

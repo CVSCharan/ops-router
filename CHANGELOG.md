@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **M1a:** Gateway core (`src/gateway.py`, `src/config.py`, `config/profiles.yaml`), static per-profile parameter normalization, hermetic `tests/conftest.py` socket guard, and mocked SSE `tool_calls` + `include_usage` tests.
+- **M2b:** Zero-cost `router/auto` heuristic (`src/router.py`) and hash-based loop guard (`src/loop_guard.py`) with `loop_events` SQLite logging, one-time `router/reasoning` escalation, and budget-aware halt.
 - **M2a:** Embedded SQLite (WAL mode) FinOps store (`src/db.py`) with 5 tables, metadata-only request logging, `cached_tokens` accounting, `X-Ops-*` request tagging, pre-request `budget_state` enforcement (\$10 escalation buffer / \$15 hard cap), and `ops-router spend` CLI.
 - **M1b:** `pyproject.toml` (Python `>=3.11`), `uv.lock`, `.python-version` (`3.13`), cross-platform `ops-router` CLI (`init`, `serve`, `doctor`), `platformdirs` data/log paths, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml` (`ruff` `0.17.7` + `gitleaks`), and 3-OS GitHub Actions CI matrix + `secret-scan`.
 - Project documentation (`README.md`, `docs/README.md`, `docs/architecture.md`, `docs/progress.md`) and Antigravity rules/workflows (`AGENTS.md`, `.agents/`).

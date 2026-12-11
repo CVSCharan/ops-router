@@ -14,6 +14,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from src import db
 from src.config import ProfileConfig, Settings, load_profiles
+from src.loop_guard import LoopGuard
+from src.router import classify_auto_role
 
 logger = logging.getLogger("ops-router-gateway")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -23,6 +25,7 @@ profiles: dict[str, ProfileConfig] = load_profiles(settings.profiles_path)
 
 app = FastAPI(title="OPS Router Local AI Gateway", version="0.2.0")
 app.state.upstream_transport = None  # Injectable httpx.AsyncBaseTransport for hermetic tests
+loop_guard = LoopGuard()
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}
@@ -231,9 +234,55 @@ async def chat_completions(request: Request) -> Any:
     """Proxy chat completions (streaming & non-streaming) to OpenRouter."""
     body = await request.json()
     tags = _extract_tags(request, body)
-    payload, requested_model, is_paid = _resolve_payload(body)
+
+    raw_model = str(body.get("model", "")).strip()
+    routed_body = dict(body)
+    if raw_model == "router/auto":
+        routed_body["model"] = classify_auto_role(routed_body, mode=tags.get("mode"))
 
     spend = _current_month_spend_usd()
+    loop_action_header: str | None = None
+    messages = routed_body.get("messages")
+    if isinstance(messages, list):
+        session_key = tags.get("session_id") or "default"
+        repeat_hash, loop_action = loop_guard.check(session_key, messages)
+        if loop_action in {"escalate", "halt"} and repeat_hash is not None:
+            current_role = str(routed_body.get("model", ""))
+            can_escalate = (
+                loop_action == "escalate"
+                and spend < settings.soft_alert_usd
+                and current_role != "router/reasoning"
+            )
+            if can_escalate:
+                routed_body["model"] = "router/reasoning"
+                loop_action_header = "escalated"
+                db.record_loop_event(
+                    settings.db_path,
+                    session_id=session_key,
+                    repeat_hash=repeat_hash,
+                    action="escalated",
+                    role=current_role,
+                    model="router/reasoning",
+                )
+            else:
+                db.record_loop_event(
+                    settings.db_path,
+                    session_id=session_key,
+                    repeat_hash=repeat_hash,
+                    action="halted",
+                    role=current_role,
+                    model=current_role,
+                )
+                raise HTTPException(
+                    status_code=429,
+                    detail=(
+                        f"Loop detected (hash={repeat_hash}): repeated identical tool calls or "
+                        "edit diffs; halting to prevent token burn."
+                    ),
+                )
+
+    payload, requested_model, is_paid = _resolve_payload(routed_body)
+
     if is_paid and spend >= settings.monthly_cap_usd:
         raise HTTPException(
             status_code=429,
@@ -288,7 +337,8 @@ async def chat_completions(request: Request) -> Any:
             status=resp.status_code,
             tags=tags,
         )
-        return JSONResponse(status_code=resp.status_code, content=data)
+        resp_headers = {"X-Ops-Loop-Action": loop_action_header} if loop_action_header else None
+        return JSONResponse(status_code=resp.status_code, content=data, headers=resp_headers)
 
     async def stream_openrouter() -> AsyncIterator[bytes]:
         actual_model = payload["model"]
@@ -337,4 +387,7 @@ async def chat_completions(request: Request) -> Any:
             tags=tags,
         )
 
-    return StreamingResponse(stream_openrouter(), media_type="text/event-stream")
+    resp_headers = {"X-Ops-Loop-Action": loop_action_header} if loop_action_header else None
+    return StreamingResponse(
+        stream_openrouter(), media_type="text/event-stream", headers=resp_headers
+    )
