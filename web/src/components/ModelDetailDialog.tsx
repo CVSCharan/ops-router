@@ -12,7 +12,14 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import type { MasterBrainModel } from "@/lib/api";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiFetch, type MasterBrainModel } from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface ModelDetailDialogProps {
@@ -46,7 +53,7 @@ export function ModelDetailDialog({
   onToggleCompare,
   onUseInChat,
 }: ModelDetailDialogProps) {
-  const { currency } = useGateway();
+  const { apiKey, currency, refreshAll } = useGateway();
 
   if (!model) return null;
 
@@ -270,14 +277,42 @@ export function ModelDetailDialog({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-3">
-          <Button
-            variant={inCompare ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => onToggleCompare(model.id)}
-          >
-            <Scale className="h-3.5 w-3.5" />
-            {inCompare ? "Remove from Compare" : "Add to Compare"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={inCompare ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => onToggleCompare(model.id)}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              {inCompare ? "Remove from Compare" : "Add to Compare"}
+            </Button>
+            {apiKey && (
+              <Select
+                onValueChange={async (role) => {
+                  try {
+                    await apiFetch(`/api/profiles/${role}`, apiKey, {
+                      method: "PUT",
+                      body: JSON.stringify({ model: model.id }),
+                    });
+                    toast.success(`Set ${model.id} as primary for ${role}`);
+                    await refreshAll();
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-8 w-36 font-mono text-[11px]">
+                  <SelectValue placeholder="Set for Profile..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="router/coding">router/coding</SelectItem>
+                  <SelectItem value="router/plan">router/plan</SelectItem>
+                  <SelectItem value="router/fast">router/fast</SelectItem>
+                  <SelectItem value="router/autocomplete">router/autocomplete</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
               Close

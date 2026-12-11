@@ -35,7 +35,14 @@ from src import (
     smoke_test,
     sync_models,
 )
-from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles, persist_env_updates
+from src.config import (
+    BASE_DIR,
+    ProfileConfig,
+    Settings,
+    load_profiles,
+    persist_env_updates,
+    save_profile_update,
+)
 from src.loop_guard import LoopGuard
 from src.router import classify_auto_role
 
@@ -469,6 +476,108 @@ def api_events(limit: int = 50) -> dict[str, Any]:
 def api_profiles() -> dict[str, Any]:
     """Return active virtual routing profiles."""
     return {"profiles": {name: cfg.model_dump() for name, cfg in profiles.items()}}
+
+
+@app.post("/api/profiles/auto-pick", dependencies=[Depends(_verify_auth)])
+def api_auto_pick_profiles() -> dict[str, Any]:
+    """Update router/coding, router/plan, and router/fast from Master Brain Top-5 picks."""
+    snap = master_brain.get_master_brain_snapshot(settings)
+    cats = snap.get("categories") or {}
+    code_top = (cats.get("code") or {}).get("top") or []
+    free_top = (cats.get("free") or {}).get("top") or []
+
+    updated_roles: list[str] = []
+    if code_top and "router/coding" in profiles:
+        coding_primary = str(code_top[0]["id"])
+        coding_fbs = [str(m["id"]) for m in code_top[1:3] if m.get("id")]
+        reloaded = save_profile_update(
+            "router/coding",
+            model=coding_primary,
+            fallbacks=coding_fbs or None,
+            path=settings.profiles_path,
+        )
+        profiles.clear()
+        profiles.update(reloaded)
+        updated_roles.append("router/coding")
+
+    reasoning_cands = [
+        m
+        for m in code_top
+        if m.get("level") in {"reasoning", "architect"}
+        or "reasoning" in (m.get("supported_parameters") or [])
+    ]
+    plan_pool = reasoning_cands or code_top
+    if plan_pool and "router/plan" in profiles:
+        plan_primary = str(plan_pool[0]["id"])
+        plan_fbs = [str(m["id"]) for m in plan_pool[1:3] if m.get("id")]
+        reloaded = save_profile_update(
+            "router/plan",
+            model=plan_primary,
+            fallbacks=plan_fbs or None,
+            path=settings.profiles_path,
+        )
+        profiles.clear()
+        profiles.update(reloaded)
+        updated_roles.append("router/plan")
+
+    if free_top and "router/fast" in profiles:
+        reloaded = save_profile_update(
+            "router/fast",
+            model=str(free_top[0]["id"]),
+            path=settings.profiles_path,
+        )
+        profiles.clear()
+        profiles.update(reloaded)
+        updated_roles.append("router/fast")
+
+    return {
+        "updated": updated_roles,
+        "profiles": {name: cfg.model_dump() for name, cfg in profiles.items()},
+    }
+
+
+@app.put("/api/profiles/{role:path}", dependencies=[Depends(_verify_auth)])
+async def api_update_profile(role: str, request: Request) -> dict[str, Any]:
+    """Update a virtual profile in profiles.yaml and reload live without restarting."""
+    body = await request.json()
+    raw_fb = body.get("fallbacks")
+    fallbacks: list[str] | None = None
+    if raw_fb is not None:
+        fallbacks = (
+            [str(f) for f in raw_fb]
+            if isinstance(raw_fb, list)
+            else [s.strip() for s in str(raw_fb).split(",") if s.strip()]
+        )
+    max_tok: int | None = None
+    if "max_tokens" in body and body["max_tokens"] is not None:
+        try:
+            max_tok = int(body["max_tokens"])
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid max_tokens") from exc
+
+    caching: bool | None = bool(body["prompt_caching"]) if "prompt_caching" in body else None
+    model_val = (
+        str(body["model"]).strip() if "model" in body and body["model"] is not None else None
+    )
+
+    try:
+        reloaded = save_profile_update(
+            role,
+            model=model_val,
+            fallbacks=fallbacks,
+            max_tokens=max_tok,
+            prompt_caching=caching,
+            path=settings.profiles_path,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    profiles.clear()
+    profiles.update(reloaded)
+    return {
+        "profile": profiles[role].model_dump(),
+        "profiles": {name: cfg.model_dump() for name, cfg in profiles.items()},
+    }
 
 
 @app.get("/api/bandit", dependencies=[Depends(_verify_auth)])

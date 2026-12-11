@@ -38,9 +38,11 @@ export interface DailyMetric {
 }
 
 export interface ProfileEntry {
+  description?: string;
   model: string;
   fallbacks?: string[];
   max_tokens: number;
+  prompt_caching?: boolean;
   temperature?: number;
 }
 

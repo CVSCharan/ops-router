@@ -96,6 +96,44 @@ def load_profiles(path: Path | None = None) -> dict[str, ProfileConfig]:
     return {name: ProfileConfig(**cfg) for name, cfg in profiles_raw.items()}
 
 
+def save_profile_update(
+    role: str,
+    *,
+    model: str | None = None,
+    fallbacks: list[str] | None = None,
+    max_tokens: int | None = None,
+    prompt_caching: bool | None = None,
+    path: Path | None = None,
+) -> dict[str, ProfileConfig]:
+    """Update a virtual profile in profiles.yaml and return the reloaded profile map."""
+    target = path if path is not None else DEFAULT_PROFILES_PATH
+    raw = yaml.safe_load(target.read_text(encoding="utf-8")) if target.exists() else {}
+    raw = raw if isinstance(raw, dict) else {}
+    profiles_raw = raw.setdefault("profiles", {})
+    if role not in profiles_raw or not isinstance(profiles_raw[role], dict):
+        raise ValueError(f"Unknown profile '{role}'")
+
+    entry = dict(profiles_raw[role])
+    if model is not None:
+        cleaned_model = model.strip()
+        if not cleaned_model:
+            raise ValueError("Primary model cannot be empty")
+        entry["model"] = cleaned_model
+    if fallbacks is not None:
+        entry["fallbacks"] = [str(f).strip() for f in fallbacks if str(f).strip()][:8]
+    if max_tokens is not None:
+        if not (64 <= max_tokens <= 32768):
+            raise ValueError("max_tokens must be between 64 and 32768")
+        entry["max_tokens"] = int(max_tokens)
+    if prompt_caching is not None:
+        entry["prompt_caching"] = bool(prompt_caching)
+
+    profiles_raw[role] = entry
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    return load_profiles(target)
+
+
 def persist_env_updates(updates: dict[str, str], env_path: Path | None = None) -> None:
     """Safely update or append key=value pairs in .env while preserving other lines."""
     target = env_path if env_path is not None else (BASE_DIR / ".env")

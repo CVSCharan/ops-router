@@ -1,15 +1,33 @@
 import { useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiFetch, type EventsResponse, type ProfileEntry } from "@/lib/api";
+
+const PROFILE_USAGE_HINT: Record<string, string> = {
+  "router/auto": "Default smart router (routes utility → fast, code → coding)",
+  "router/coding": "Roo Code Code mode · Claude Code · multi-file edits",
+  "router/plan": "Roo Code Architect mode · system planning",
+  "router/reasoning": "Deep debugging & Loop Guard escalation",
+  "router/fast": "Short Q&A, summaries & commit messages ($0)",
+  "router/autocomplete": "Continue inline tab-autocomplete (FIM)",
+  "router/free": "Free-tier chat & testing ($0)",
+};
 
 interface BanditItem {
   model: string;
@@ -36,8 +54,85 @@ export function ProfilesView({
   const [smokeModel, setSmokeModel] = useState("");
   const [smokePage, setSmokePage] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [editRole, setEditRole] = useState<string | null>(null);
+  const [editModel, setEditModel] = useState("");
+  const [editFallbacks, setEditFallbacks] = useState("");
+  const [editMaxTokens, setEditMaxTokens] = useState("4096");
+  const [editCaching, setEditCaching] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const smokeRuns = events?.smoke_runs ?? [];
   const pagedSmoke = smokeRuns.slice(smokePage * 10, (smokePage + 1) * 10);
+
+  function openEditProfile(role: string, cfg: ProfileEntry) {
+    setEditRole(role);
+    setEditModel(cfg.model);
+    setEditFallbacks((cfg.fallbacks || []).join(", "));
+    setEditMaxTokens(String(cfg.max_tokens || 4096));
+    setEditCaching(Boolean(cfg.prompt_caching));
+  }
+
+  async function saveProfileEdit() {
+    if (!editRole) return;
+    const maxTok = Number.parseInt(editMaxTokens, 10);
+    if (!editModel.trim() || !Number.isFinite(maxTok) || maxTok < 64 || maxTok > 32768) {
+      toast.error("Enter a valid model slug and max_tokens (64–32768).");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await apiFetch(`/api/profiles/${editRole}`, apiKey, {
+        method: "PUT",
+        body: JSON.stringify({
+          model: editModel.trim(),
+          fallbacks: editFallbacks,
+          max_tokens: maxTok,
+          prompt_caching: editCaching,
+        }),
+      });
+      toast.success(`Updated ${editRole} live`);
+      setEditRole(null);
+      await onRefresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function promoteToProfile(role: string, modelId: string) {
+    setBusy(true);
+    try {
+      await apiFetch(`/api/profiles/${role}`, apiKey, {
+        method: "PUT",
+        body: JSON.stringify({ model: modelId }),
+      });
+      toast.success(`Set ${modelId} as primary for ${role}`);
+      await onRefresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function autoPickProfiles() {
+    setBusy(true);
+    try {
+      const res = await apiFetch<{ updated: string[] }>("/api/profiles/auto-pick", apiKey, {
+        method: "POST",
+      });
+      if (res.updated.length === 0) {
+        toast.info("Sync Model Brain catalog first to auto-pick top models.");
+      } else {
+        toast.success(`Auto-updated ${res.updated.join(", ")} from Model Brain`);
+        await onRefresh();
+      }
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function runSmokeTest() {
     const model = smokeModel.trim();
@@ -82,25 +177,37 @@ export function ProfilesView({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Profiles & Smoke"
-        badge="ROUTING & GATES"
-        description="Inspect virtual routing profiles, run the 4-case smoke gate, and review UCB1 bandit rankings."
+        title="Routing Profiles"
+        badge="ROUTING & VERIFICATION"
+        description="Smart aliases (router/*) with auto-fallbacks, prompt caching, token caps, and model verification."
+        actions={
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" variant="outline" disabled={!apiKey || busy} onClick={() => void autoPickProfiles()}>
+                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                Auto-Pick Best
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Update router/coding, router/plan, and router/fast from Model Brain Top Picks</TooltipContent>
+          </Tooltip>
+        }
       />
       <Card>
         <CardHeader>
-          <CardTitle>Virtual Routing Profiles (config/profiles.yaml)</CardTitle>
+          <CardTitle>Active Routing Profiles (Live Editable)</CardTitle>
           <CardDescription>
-            Coding and planning routes stay strictly on vetted models with reliability-first fallbacks.
+            Point VS Code, Claude Code, or Hermes to a profile instead of hardcoding one model — switch models live anytime.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Profile</TableHead>
+                <TableHead>Profile &amp; Where Used</TableHead>
                 <TableHead>Primary Model</TableHead>
                 <TableHead>Fallbacks</TableHead>
                 <TableHead>Max Tokens</TableHead>
+                <TableHead className="text-right">Edit</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -110,12 +217,25 @@ export function ProfilesView({
                     <Badge variant="secondary" className="font-mono">
                       {name}
                     </Badge>
+                    <div className="mt-1 text-[11px] text-muted-foreground">
+                      {PROFILE_USAGE_HINT[name] || cfg.description || "Custom routing alias"}
+                    </div>
                   </TableCell>
-                  <TableCell className="font-mono">{cfg.model}</TableCell>
-                  <TableCell className="font-mono text-muted-foreground">
+                  <TableCell className="font-mono text-xs">{cfg.model}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
                     {(cfg.fallbacks || []).join(", ") || "—"}
                   </TableCell>
-                  <TableCell className="font-mono">{cfg.max_tokens}</TableCell>
+                  <TableCell className="font-mono text-xs">{cfg.max_tokens}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit ${name}`}
+                      onClick={() => openEditProfile(name, cfg)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -126,9 +246,9 @@ export function ProfilesView({
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <CardTitle>4-Case Smoke-Test Promotion Gate</CardTitle>
+            <CardTitle>Model Verification Gate (4-Case Test)</CardTitle>
             <CardDescription>
-              Validate tool_call, diff_edit, json_mode, and reasoning before promoting any model.
+              Verify tool_call, diff_edit, json_mode, and reasoning before promoting any model to a profile.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -159,13 +279,14 @@ export function ProfilesView({
                 <TableHead>JSON Mode</TableHead>
                 <TableHead>Reasoning</TableHead>
                 <TableHead>Result</TableHead>
+                <TableHead className="text-right">Promote</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pagedSmoke.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
-                    No smoke tests run yet. Enter a candidate model above and click Run Smoke Test.
+                  <TableCell colSpan={7} className="py-6 text-center text-xs text-muted-foreground">
+                    No verification tests run yet. Enter a candidate model above and click Smoke Test.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -180,6 +301,23 @@ export function ProfilesView({
                       <Badge variant={r.passed ? "success" : "destructive"}>
                         {r.passed ? "PASS" : "FAIL"}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {r.passed ? (
+                        <Select onValueChange={(role) => void promoteToProfile(role, r.model)}>
+                          <SelectTrigger className="h-7 w-32 text-[11px] font-mono ml-auto">
+                            <SelectValue placeholder="Promote..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="router/coding">router/coding</SelectItem>
+                            <SelectItem value="router/plan">router/plan</SelectItem>
+                            <SelectItem value="router/fast">router/fast</SelectItem>
+                            <SelectItem value="router/autocomplete">router/autocomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -201,14 +339,14 @@ export function ProfilesView({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-1.5">
-              UCB1 Bandit Rankings (Telemetry Feedback)
+              Live Outcome Win-Rate
               <InfoTip
-                label="UCB1 bandit explanation"
-                text="Upper Confidence Bound score balancing historical success rate, latency, and cost per role."
+                label="Live outcome win-rate explanation"
+                text="Balances observed success rate, latency, and cost per profile using local SQLite telemetry (UCB1)."
               />
             </CardTitle>
             <CardDescription>
-              Higher UCB score means stronger observed reliability and cost-efficiency for that role.
+              Higher score means stronger observed reliability and cost-efficiency for that profile.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -288,6 +426,77 @@ export function ProfilesView({
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={Boolean(editRole)} onOpenChange={(o) => !o && setEditRole(null)}>
+        <DialogContent aria-label="Edit routing profile" className="max-w-md p-5 space-y-4">
+          <div className="space-y-1 border-b border-border pb-3">
+            <h3 className="text-sm font-semibold font-mono">Edit {editRole}</h3>
+            <p className="text-xs text-muted-foreground">
+              Saves to config/profiles.yaml and applies live with zero restart.
+            </p>
+          </div>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Primary Model Slug
+              </span>
+              <Input
+                value={editModel}
+                onChange={(e) => setEditModel(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Fallback Models (comma-separated)
+              </span>
+              <Input
+                value={editFallbacks}
+                onChange={(e) => setEditFallbacks(e.target.value)}
+                placeholder="google/gemini-2.5-pro, deepseek/deepseek-chat"
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Max Tokens
+                </span>
+                <Input
+                  type="number"
+                  min="64"
+                  max="32768"
+                  value={editMaxTokens}
+                  onChange={(e) => setEditMaxTokens(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Prompt Caching
+                </span>
+                <Button
+                  type="button"
+                  variant={editCaching ? "default" : "outline"}
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setEditCaching((v) => !v)}
+                >
+                  {editCaching ? "Enabled" : "Disabled"}
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="outline" size="sm" onClick={() => setEditRole(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={savingProfile} onClick={() => void saveProfileEdit()}>
+              {savingProfile ? "Saving..." : "Save Profile"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
