@@ -25,14 +25,13 @@ from src import (
     alerts,
     anthropic_adapter,
     bandit,
-    context_tools,
     db,
     harness_opt,
     master_brain,
+    routes_workspace,
     secret_guard,
     smoke_test,
     sync_models,
-    worktrees,
 )
 from src.config import BASE_DIR, ProfileConfig, Settings, load_profiles, persist_env_updates
 from src.loop_guard import LoopGuard
@@ -1083,122 +1082,7 @@ def api_refresh_master_brain() -> dict[str, Any]:
     )
 
 
-def _ctx_kwargs() -> dict[str, Any]:
-    runner = getattr(app.state, "context_runner", None)
-    return {"runner": runner} if runner is not None else {}
-
-
-@app.get("/api/workspace", dependencies=[Depends(_verify_auth)])
-def api_get_workspace() -> dict[str, Any]:
-    """Return active workspace folders and detected .code-workspace files."""
-    return context_tools.get_active_workspace(settings, base_dir=BASE_DIR)
-
-
-@app.post("/api/workspace/import", dependencies=[Depends(_verify_auth)])
-async def api_import_workspace(request: Request) -> dict[str, Any]:
-    """Import a VS Code / Antigravity .code-workspace file from content or repo filename."""
-    body = await request.json()
-    filename = str(body.get("filename") or "").strip()
-    content = str(body.get("content") or "")
-    name = str(body.get("name") or "").strip() or None
-    if filename:
-        candidate = (BASE_DIR / filename).resolve()
-        if not candidate.is_relative_to(BASE_DIR.resolve()) or not candidate.is_file():
-            raise HTTPException(status_code=400, detail=f"Workspace file not found: {filename}")
-        content = candidate.read_text(encoding="utf-8", errors="replace")
-        if not name:
-            name = candidate.stem
-    if not content.strip():
-        raise HTTPException(status_code=400, detail="Provide .code-workspace content or filename")
-    try:
-        return context_tools.import_code_workspace(
-            settings,
-            content,
-            name=name,
-            base_dir=BASE_DIR,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.delete("/api/workspace", dependencies=[Depends(_verify_auth)])
-def api_reset_workspace() -> dict[str, Any]:
-    """Reset active workspace back to the default repository root."""
-    return context_tools.reset_active_workspace(settings, base_dir=BASE_DIR)
-
-
-@app.post("/api/workspace/folders", dependencies=[Depends(_verify_auth)])
-async def api_add_workspace_folder(request: Request) -> dict[str, Any]:
-    """Add an existing local directory/repo to the active multi-root workspace."""
-    body = await request.json()
-    folder_path = str(body.get("path") or "")
-    try:
-        return context_tools.add_workspace_folder(settings, folder_path, base_dir=BASE_DIR)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.get("/api/workspace/export", dependencies=[Depends(_verify_auth)])
-def api_export_workspace() -> Response:
-    """Export a secret-free .code-workspace JSON for VS Code or Antigravity."""
-    wt_items = worktrees.list_worktrees(repo_root=BASE_DIR)
-    payload = context_tools.build_export_code_workspace(settings, wt_items, base_dir=BASE_DIR)
-    ws_name = context_tools.get_active_workspace(settings, base_dir=BASE_DIR)["name"]
-    safe_name = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in ws_name) or "orp"
-    return Response(
-        content=json.dumps(payload, indent=2),
-        media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}.code-workspace"'},
-    )
-
-
-@app.get("/api/context/files", dependencies=[Depends(_verify_auth)])
-def api_context_files(
-    q: str = "",
-    task: str | None = None,
-    folder: str | None = None,
-    limit: int = 50,
-) -> dict[str, Any]:
-    """List git-tracked non-sensitive workspace files for Chat context attachment."""
-    try:
-        root = context_tools.resolve_context_root(
-            BASE_DIR,
-            task=task,
-            folder_id=folder,
-            settings=settings,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    files = context_tools.list_repo_files(root, query=q, limit=limit, **_ctx_kwargs())
-    return {"files": files, "task": task, "folder": folder}
-
-
-@app.get("/api/context/snippet", dependencies=[Depends(_verify_auth)])
-def api_context_snippet(
-    kind: str,
-    path: str | None = None,
-    task: str | None = None,
-    folder: str | None = None,
-) -> dict[str, Any]:
-    """Return a bounded read-only file, git diff, or GitHub PR/issue snippet."""
-    try:
-        root = context_tools.resolve_context_root(
-            BASE_DIR,
-            task=task,
-            folder_id=folder,
-            settings=settings,
-        )
-        if kind == "file":
-            return context_tools.read_file_snippet(root, path or "")
-        if kind == "diff":
-            return context_tools.get_git_diff_snippet(root, **_ctx_kwargs())
-        if kind == "github":
-            return context_tools.get_github_summary(root, **_ctx_kwargs())
-        if kind == "rules":
-            return context_tools.get_rules_snippet(root)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    raise HTTPException(status_code=400, detail="kind must be 'file', 'diff', 'github', or 'rules'")
+app.include_router(routes_workspace.build_workspace_router(_verify_auth))
 
 
 @app.post("/api/actions/daily-digest", dependencies=[Depends(_verify_auth)])
@@ -1213,84 +1097,6 @@ def api_daily_digest(send: bool = True) -> dict[str, Any]:
         transport=app.state.sync_transport,
     )
     return {"ok": ok, "detail": detail, "digest": digest}
-
-
-def _wt_kwargs() -> dict[str, Any]:
-    """Optional injected subprocess runner for hermetic worktree tests."""
-    runner = getattr(app.state, "worktree_runner", None)
-    return {"runner": runner} if runner is not None else {}
-
-
-@app.get("/api/worktrees", dependencies=[Depends(_verify_auth)])
-def api_list_worktrees() -> dict[str, Any]:
-    """List ParaDev-style isolated git worktrees with per-task FinOps spend."""
-    items = worktrees.list_worktrees(
-        repo_root=BASE_DIR,
-        db_path=settings.db_path,
-        **_wt_kwargs(),
-    )
-    return {"worktrees": items}
-
-
-@app.post("/api/worktrees", dependencies=[Depends(_verify_auth)])
-async def api_create_worktree(request: Request) -> dict[str, Any]:
-    """Create an isolated git worktree + branch for a parallel coding task."""
-    body = await request.json()
-    task = str(body.get("task", "")).strip()
-    base = str(body.get("base", "main")).strip() or "main"
-    try:
-        info = worktrees.create_worktree(
-            task,
-            repo_root=BASE_DIR,
-            base_branch=base,
-            **_wt_kwargs(),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return info
-
-
-@app.get("/api/worktrees/{task}/diff", dependencies=[Depends(_verify_auth)])
-def api_diff_worktree(task: str, base: str = "main") -> dict[str, str]:
-    """Return git diff --stat and unified diff for a task worktree."""
-    try:
-        return worktrees.diff_worktree(
-            task,
-            repo_root=BASE_DIR,
-            base_branch=base,
-            **_wt_kwargs(),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.post("/api/worktrees/{task}/merge", dependencies=[Depends(_verify_auth)])
-def api_merge_worktree(task: str, base: str = "main") -> dict[str, Any]:
-    """Run pytest inside the worktree and fast-forward/merge into base if green."""
-    try:
-        ok, detail = worktrees.merge_worktree(
-            task,
-            repo_root=BASE_DIR,
-            base_branch=base,
-            **_wt_kwargs(),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": ok, "detail": detail}
-
-
-@app.delete("/api/worktrees/{task}", dependencies=[Depends(_verify_auth)])
-def api_remove_worktree(task: str) -> dict[str, Any]:
-    """Remove an isolated task worktree and its branch."""
-    try:
-        ok, detail = worktrees.remove_worktree(
-            task,
-            repo_root=BASE_DIR,
-            **_wt_kwargs(),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": ok, "detail": detail}
 
 
 async def _forward_to_ollama(
