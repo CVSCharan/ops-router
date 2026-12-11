@@ -768,15 +768,78 @@ def _ctx_kwargs() -> dict[str, Any]:
     return {"runner": runner} if runner is not None else {}
 
 
+@app.get("/api/workspace", dependencies=[Depends(_verify_auth)])
+def api_get_workspace() -> dict[str, Any]:
+    """Return active workspace folders and detected .code-workspace files."""
+    return context_tools.get_active_workspace(settings, base_dir=BASE_DIR)
+
+
+@app.post("/api/workspace/import", dependencies=[Depends(_verify_auth)])
+async def api_import_workspace(request: Request) -> dict[str, Any]:
+    """Import a VS Code / Antigravity .code-workspace file from content or repo filename."""
+    body = await request.json()
+    filename = str(body.get("filename") or "").strip()
+    content = str(body.get("content") or "")
+    name = str(body.get("name") or "").strip() or None
+    if filename:
+        candidate = (BASE_DIR / filename).resolve()
+        if not candidate.is_relative_to(BASE_DIR.resolve()) or not candidate.is_file():
+            raise HTTPException(status_code=400, detail=f"Workspace file not found: {filename}")
+        content = candidate.read_text(encoding="utf-8", errors="replace")
+        if not name:
+            name = candidate.stem
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="Provide .code-workspace content or filename")
+    try:
+        return context_tools.import_code_workspace(
+            settings,
+            content,
+            name=name,
+            base_dir=BASE_DIR,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/workspace", dependencies=[Depends(_verify_auth)])
+def api_reset_workspace() -> dict[str, Any]:
+    """Reset active workspace back to the default repository root."""
+    return context_tools.reset_active_workspace(settings, base_dir=BASE_DIR)
+
+
+@app.get("/api/workspace/export", dependencies=[Depends(_verify_auth)])
+def api_export_workspace() -> Response:
+    """Export a secret-free .code-workspace JSON for VS Code or Antigravity."""
+    wt_items = worktrees.list_worktrees(repo_root=BASE_DIR)
+    payload = context_tools.build_export_code_workspace(settings, wt_items, base_dir=BASE_DIR)
+    ws_name = context_tools.get_active_workspace(settings, base_dir=BASE_DIR)["name"]
+    safe_name = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in ws_name) or "orp"
+    return Response(
+        content=json.dumps(payload, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}.code-workspace"'},
+    )
+
+
 @app.get("/api/context/files", dependencies=[Depends(_verify_auth)])
-def api_context_files(q: str = "", task: str | None = None, limit: int = 50) -> dict[str, Any]:
+def api_context_files(
+    q: str = "",
+    task: str | None = None,
+    folder: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
     """List git-tracked non-sensitive workspace files for Chat context attachment."""
     try:
-        root = context_tools.resolve_context_root(BASE_DIR, task=task)
+        root = context_tools.resolve_context_root(
+            BASE_DIR,
+            task=task,
+            folder_id=folder,
+            settings=settings,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     files = context_tools.list_repo_files(root, query=q, limit=limit, **_ctx_kwargs())
-    return {"files": files, "task": task}
+    return {"files": files, "task": task, "folder": folder}
 
 
 @app.get("/api/context/snippet", dependencies=[Depends(_verify_auth)])
@@ -784,10 +847,16 @@ def api_context_snippet(
     kind: str,
     path: str | None = None,
     task: str | None = None,
+    folder: str | None = None,
 ) -> dict[str, Any]:
     """Return a bounded read-only file, git diff, or GitHub PR/issue snippet."""
     try:
-        root = context_tools.resolve_context_root(BASE_DIR, task=task)
+        root = context_tools.resolve_context_root(
+            BASE_DIR,
+            task=task,
+            folder_id=folder,
+            settings=settings,
+        )
         if kind == "file":
             return context_tools.read_file_snippet(root, path or "")
         if kind == "diff":

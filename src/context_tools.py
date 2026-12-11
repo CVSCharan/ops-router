@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
 from src import worktrees
-from src.config import BASE_DIR
+from src.config import BASE_DIR, Settings
 
 Runner = Callable[[list[str], Path], subprocess.CompletedProcess[str]]
 
@@ -30,9 +31,25 @@ def _is_sensitive_path(rel: Path) -> bool:
     return rel.suffix.lower() in _BLOCKED_SUFFIXES
 
 
-def resolve_context_root(base_dir: Path | None = None, task: str | None = None) -> Path:
-    """Return workspace root or validated .worktrees/<task> directory."""
+def resolve_context_root(
+    base_dir: Path | None = None,
+    task: str | None = None,
+    *,
+    folder_id: str | None = None,
+    settings: Settings | None = None,
+) -> Path:
+    """Return workspace root, imported .code-workspace folder, or .worktrees/<task>."""
     root = (base_dir or BASE_DIR).resolve()
+    if folder_id and folder_id.strip() and settings is not None:
+        ws = get_active_workspace(settings, base_dir=root)
+        for folder in ws["folders"]:
+            if folder["id"] == folder_id.strip():
+                candidate = Path(folder["path"]).resolve()
+                if candidate.is_dir():
+                    root = candidate
+                    break
+        else:
+            raise ValueError(f"Workspace folder '{folder_id}' not found")
     if task and task.strip() and task.strip() != "none":
         safe_task = worktrees.validate_task_name(task)
         wt = (root / ".worktrees" / safe_task).resolve()
@@ -40,6 +57,131 @@ def resolve_context_root(base_dir: Path | None = None, task: str | None = None) 
             raise ValueError(f"Worktree '{safe_task}' does not exist")
         return wt
     return root
+
+
+def _strip_jsonc(raw: str) -> str:
+    """Strip // comments and trailing commas from VS Code .code-workspace JSONC."""
+    no_line_comments = re.sub(r"(?m)^\s*//.*$", "", raw)
+    no_trailing_commas = re.sub(r",\s*([}\]])", r"\1", no_line_comments)
+    return no_trailing_commas.strip()
+
+
+def _workspace_state_path(settings: Settings) -> Path:
+    return settings.data_dir / "active_workspace.json"
+
+
+def _detect_workspace_files(base_dir: Path) -> list[str]:
+    files: list[str] = []
+    for p in sorted(base_dir.glob("*.code-workspace")):
+        if p.is_file():
+            files.append(p.name)
+    return files[:20]
+
+
+def get_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
+    """Return the active workspace folders and auto-detected .code-workspace files."""
+    root = (base_dir or BASE_DIR).resolve()
+    detected = _detect_workspace_files(root)
+    state_file = _workspace_state_path(settings)
+    if state_file.exists():
+        try:
+            saved = json.loads(state_file.read_text(encoding="utf-8"))
+            valid_folders = [
+                f
+                for f in saved.get("folders", [])
+                if isinstance(f, dict) and Path(str(f.get("path", ""))).is_dir()
+            ]
+            if valid_folders:
+                return {
+                    "name": str(saved.get("name") or root.name),
+                    "imported": True,
+                    "folders": valid_folders,
+                    "detected_files": detected,
+                }
+        except (OSError, ValueError):
+            pass
+    return {
+        "name": root.name,
+        "imported": False,
+        "folders": [{"id": "root", "name": root.name, "path": str(root)}],
+        "detected_files": detected,
+    }
+
+
+def import_code_workspace(
+    settings: Settings,
+    raw_text: str,
+    *,
+    name: str | None = None,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Validate and activate a VS Code / Antigravity .code-workspace JSON/JSONC file."""
+    root = (base_dir or BASE_DIR).resolve()
+    try:
+        parsed = json.loads(_strip_jsonc(raw_text))
+    except ValueError as exc:
+        raise ValueError(f"Invalid .code-workspace JSON: {exc}") from exc
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("folders"), list):
+        raise ValueError(".code-workspace must contain a 'folders' array")
+
+    folders: list[dict[str, str]] = []
+    for idx, entry in enumerate(parsed["folders"][:16]):
+        if not isinstance(entry, dict) or not entry.get("path"):
+            continue
+        raw_path = Path(str(entry["path"]))
+        resolved = raw_path.resolve() if raw_path.is_absolute() else (root / raw_path).resolve()
+        if not resolved.is_dir():
+            raise ValueError(f"Workspace folder does not exist: {entry['path']}")
+        label = str(entry.get("name") or resolved.name).strip() or f"folder-{idx}"
+        folders.append({"id": f"f{idx}", "name": label, "path": str(resolved)})
+
+    if not folders:
+        raise ValueError("No valid existing directories found in .code-workspace 'folders'")
+
+    ws_name = (name or folders[0]["name"] or root.name).strip()
+    if ws_name.endswith(".code-workspace"):
+        ws_name = ws_name[: -len(".code-workspace")]
+    payload = {"name": ws_name, "folders": folders}
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    _workspace_state_path(settings).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return get_active_workspace(settings, base_dir=root)
+
+
+def reset_active_workspace(settings: Settings, *, base_dir: Path | None = None) -> dict[str, Any]:
+    """Clear any imported .code-workspace and return to the default repo root."""
+    state_file = _workspace_state_path(settings)
+    if state_file.exists():
+        state_file.unlink()
+    return get_active_workspace(settings, base_dir=base_dir)
+
+
+def build_export_code_workspace(
+    settings: Settings,
+    worktree_items: list[dict[str, Any]],
+    *,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Build a secret-free VS Code / Antigravity .code-workspace payload."""
+    active = get_active_workspace(settings, base_dir=base_dir)
+    folders = [{"name": f["name"], "path": f["path"]} for f in active["folders"]]
+    seen_paths = {Path(f["path"]).resolve() for f in folders}
+    for wt in worktree_items:
+        wt_path = str(wt.get("path") or "").strip()
+        task = str(wt.get("task") or "").strip()
+        if wt_path and task and Path(wt_path).resolve() not in seen_paths:
+            folders.append({"name": f"worktree: {task}", "path": wt_path})
+            seen_paths.add(Path(wt_path).resolve())
+
+    return {
+        "folders": folders,
+        "settings": {
+            "orpGateway.baseUrl": "http://127.0.0.1:4000/v1",
+            "roo-cline.apiProvider": "openai",
+            "roo-cline.openAiBaseUrl": "http://127.0.0.1:4000/v1",
+            "roo-cline.openAiModelId": "router/coding",
+            "continue.telemetryEnabled": False,
+        },
+    }
 
 
 def list_repo_files(

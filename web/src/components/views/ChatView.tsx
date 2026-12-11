@@ -46,6 +46,7 @@ import { WorkspacesView } from "@/components/views/WorkspacesView";
 import {
   apiFetch,
   downloadWithAuth,
+  type ActiveWorkspace,
   type ChatMsg,
   type ChatSessionDetail,
   type ChatSessionSummary,
@@ -208,9 +209,11 @@ export function ChatView({
   const [fileQuery, setFileQuery] = useState("");
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [loadingCtx, setLoadingCtx] = useState(false);
+  const [workspace, setWorkspace] = useState<ActiveWorkspace | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileUploadRef = useRef<HTMLInputElement | null>(null);
   const imageUploadRef = useRef<HTMLInputElement | null>(null);
+  const wsUploadRef = useRef<HTMLInputElement | null>(null);
 
   const activeModel = customModel.trim() || model;
   const messages = chatBuffers[sessionId] ?? [];
@@ -284,6 +287,22 @@ export function ChatView({
       active = false;
     };
   }, [loadChats]);
+
+  useEffect(() => {
+    if (!apiKey) return;
+    let active = true;
+    void (async () => {
+      try {
+        const ws = await apiFetch<ActiveWorkspace>("/api/workspace", apiKey);
+        if (active) setWorkspace(ws);
+      } catch {
+        // ignore when disconnected
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [apiKey]);
 
   async function selectChat(id: string) {
     onSessionIdChange(id);
@@ -366,10 +385,11 @@ export function ChatView({
     if (!overridePrompt && attachedImages.length > 0) setAttachedImages([]);
 
     const activeSession = sessionId.trim() || "web-ui-1";
+    const boundTask = taskId !== "none" && !taskId.startsWith("folder:") ? taskId : undefined;
     await onStartStream({
       sessionId: activeSession,
       model: chosenModel,
-      taskId: taskId !== "none" ? taskId : undefined,
+      taskId: boundTask,
       prompt: ctxBlock,
       images: imgsToSend,
       apiKey,
@@ -413,7 +433,11 @@ export function ChatView({
     try {
       const qs = new URLSearchParams({ kind });
       if (path) qs.set("path", path);
-      if (taskId !== "none") qs.set("task", taskId);
+      if (taskId.startsWith("folder:")) {
+        qs.set("folder", taskId.slice(7));
+      } else if (taskId !== "none") {
+        qs.set("task", taskId);
+      }
       const res = await apiFetch<{ kind: string; label: string; content: string }>(
         `/api/context/snippet?${qs.toString()}`,
         apiKey,
@@ -440,7 +464,11 @@ export function ChatView({
     setLoadingCtx(true);
     try {
       const qs = new URLSearchParams({ q: query, limit: "40" });
-      if (taskId !== "none") qs.set("task", taskId);
+      if (taskId.startsWith("folder:")) {
+        qs.set("folder", taskId.slice(7));
+      } else if (taskId !== "none") {
+        qs.set("task", taskId);
+      }
       const res = await apiFetch<{ files: string[] }>(`/api/context/files?${qs.toString()}`, apiKey);
       setRepoFiles(res.files || []);
     } catch (err) {
@@ -692,7 +720,16 @@ export function ChatView({
               <SelectValue placeholder="Worktree" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Main Repo</SelectItem>
+              <SelectItem value="none">
+                {workspace?.imported ? `Workspace: ${workspace.name}` : "Main Repo"}
+              </SelectItem>
+              {(workspace?.folders ?? [])
+                .filter((f) => f.id !== "root")
+                .map((f) => (
+                  <SelectItem key={f.id} value={`folder:${f.id}`}>
+                    Folder: {f.name}
+                  </SelectItem>
+                ))}
               {worktrees.map((w) => (
                 <SelectItem key={w.task} value={w.task}>
                   Worktree: {w.task}
@@ -1224,6 +1261,111 @@ export function ChatView({
             <Button variant="ghost" size="sm" onClick={() => setWtOpen(false)}>
               Close
             </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 p-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <span>VS Code / Antigravity (.code-workspace)</span>
+                <Badge variant={workspace?.imported ? "success" : "outline"} className="font-mono text-[10px]">
+                  {workspace?.name || "orp-gateway"} ({workspace?.folders.length ?? 1} folders)
+                </Badge>
+              </div>
+              {workspace?.detected_files && workspace.detected_files.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span>Detected:</span>
+                  {workspace.detected_files.map((fname) => (
+                    <Button
+                      key={fname}
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 font-mono text-[10px]"
+                      onClick={async () => {
+                        try {
+                          const ws = await apiFetch<ActiveWorkspace>("/api/workspace/import", apiKey, {
+                            method: "POST",
+                            body: JSON.stringify({ filename: fname }),
+                          });
+                          setWorkspace(ws);
+                          setTaskId("none");
+                          toast.success(`Opened ${fname}`);
+                        } catch (err) {
+                          toast.error((err as Error).message);
+                        }
+                      }}
+                    >
+                      {fname}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Input
+                ref={wsUploadRef}
+                type="file"
+                accept=".code-workspace,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    const content = await file.text();
+                    const ws = await apiFetch<ActiveWorkspace>("/api/workspace/import", apiKey, {
+                      method: "POST",
+                      body: JSON.stringify({ content, name: file.name }),
+                    });
+                    setWorkspace(ws);
+                    setTaskId("none");
+                    toast.success(`Imported ${ws.name} (${ws.folders.length} folders)`);
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  }
+                }}
+              />
+              <Button variant="outline" size="sm" onClick={() => wsUploadRef.current?.click()}>
+                Import .code-workspace
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await downloadWithAuth(
+                      "/api/workspace/export",
+                      apiKey,
+                      `${workspace?.name || "orp-gateway"}.code-workspace`,
+                    );
+                    toast.success("Exported .code-workspace for VS Code / Antigravity");
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export .code-workspace
+              </Button>
+              {workspace?.imported && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const ws = await apiFetch<ActiveWorkspace>("/api/workspace", apiKey, {
+                        method: "DELETE",
+                      });
+                      setWorkspace(ws);
+                      setTaskId("none");
+                      toast.info("Reset to default repository root");
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    }
+                  }}
+                >
+                  Reset
+                </Button>
+              )}
+            </div>
           </div>
           <WorkspacesView
             apiKey={apiKey}

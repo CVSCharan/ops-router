@@ -58,6 +58,13 @@ export interface WorktreeItem {
   cost_usd: number;
 }
 
+export interface ActiveWorkspace {
+  name: string;
+  imported: boolean;
+  folders: Array<{ id: string; name: string; path: string }>;
+  detected_files: string[];
+}
+
 export interface EventsResponse {
   requests: Array<{
     timestamp: string;
