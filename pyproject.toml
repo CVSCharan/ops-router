@@ -1,6 +1,6 @@
 [project]
 name = "ops-router"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
 readme = "docs/README.md"
 requires-python = ">=3.11"
