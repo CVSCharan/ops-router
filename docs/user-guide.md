@@ -68,16 +68,16 @@ uv run orp-gateway serve
 
 ## 3. Using the Embedded Web UI (`http://127.0.0.1:4000/`)
 
-Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configured in `.env`, the UI auto-connects immediately (otherwise paste it in the top bar and click **Connect**). Supports Dark/Light theme, `Ctrl+K` / `⌘K` command palette, and `?` Help Guide.
+Open `http://127.0.0.1:4000/` in your browser—if `GATEWAY_API_KEY` is configured in `.env`, the UI auto-connects immediately (otherwise paste it in the top bar and click **Connect**). Supports Dark/Light mode, 3 Theme Presets (**Obsidian Emerald**, **Midnight Slate**, **Amber Studio**), `Ctrl+K` / `⌘K` command palette, and `?` Help Guide.
 
 | Tab | What You Can Do |
 | :--- | :--- |
 | **New Chat / Recent Chats** | Switch between **Direct** and **Hermes** (`Runner` toggle when `hermes` is installed), pick categorized models/profiles or custom providers (`custom:<id>/<model>`), expand **Override Slug**, run **`$0` Prompt Optimizer**, upload files/images, use `/` quick prompts or `@` autocomplete, toggle `Rules`, attach **`@File`**, **`@Diff`**, or **`@GH`**, manage **Workspaces** & **Isolated Worktrees** in separate dialogs, and switch threads from **Recent Chats** in the left sidebar. |
-| **Usage & Budget** *(Overview · Request Log · Analytics)* | Adjust monthly soft/hard caps live (**Budget** dialog or `orp-gateway budget`), track spend in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate & model reliability analytics, search/export/prune the **Request Log**, or sync OpenRouter balance. |
-| **Models** *(Top Picks · All Models · Compare)* | View curated **Top Picks** cards per category (`code`, `chat`, `image`, `audio`, `video`, `free`), browse **All Models**, inspect details (two-pane `Eye` modal with 1-click **Set for Profile**), compare **2–4 models** on **Compare** (`#brain/compare` with presets or via the quick modal), and click **Sync Catalog**. |
+| **Usage & Budget** *(Overview · Request Log · Analytics)* | Adjust monthly soft/hard caps live (**Budget** dialog or `orp-gateway budget`), track spend in **`$ USD` or `₹ INR`**, inspect the **14-day Daily Spend SVG chart**, burn-rate, **Workspace / Repo** spend (`X-Orp-Repo`) & model reliability analytics, export a 1-click **Markdown FinOps Report**, search/export/prune the **Request Log**, or sync OpenRouter balance. |
+| **Models** *(Top Picks · All Models · Compare)* | Browse **6 Category Benchmark Cards** (`code`, `chat`, `image`, `audio`, `video`, `free`), click any Top-5 card to open its right-side **Dotted-Matrix Battery & 4-Factor Radar** inspector (`TopModelInspector`) with remaining picks below, open the deep-linkable **`#brain/model/<slug>`** Individual Model Page (breadcrumbs `Models > All Models > <provider> > <model>`, Turn Cost Calculator, Gateway Telemetry & Verification), compare **2–4 models** on **Compare** (`#brain/compare`), and click **Sync Catalog**. |
 | **Smart Routes** *(Route Rules · Model Testing)* | Edit `config/profiles.yaml` live (**Route Rules**: Primary Model, Fallbacks, Max Tokens, Prompt Caching) or **Auto-Pick Best**, and open **Model Testing** to run 4-case verification tests, view **Live Outcome Win-Rate** rankings, and run **Sync Catalog**. |
-| **IDE Setup** | Copy-ready setup guides for **Roo Code**, **Continue**, **Claude Code** (`/v1/messages`), **Hermes Agent**, and **cURL / Python SDK**. |
-| **Doctor & Logs** | Run **Environment Doctor** (`Python >= 3.11`, `.env`, port `4000`, SQLite dirs) and inspect **Loop Guard Events** and metadata-only **Recent Requests**. |
+| **IDE Setup** | Copy-ready setup guides for **Roo Code**, **Continue**, **Claude Code** (`/v1/messages`), **OpenCode · Codex** (`opencode.json` + `/v1/responses`), **Hermes Agent**, and **cURL / Python SDK**. |
+| **Doctor & Logs** | Run **Environment Doctor** (`Python >= 3.11`, `.env`, port `4000`, SQLite dirs; or `orp-gateway doctor --bundle` for sanitized JSON diagnostics) and inspect **Loop Guard Events** and metadata-only **Recent Requests**. |
 
 > [!TIP]
 > Press **`⌘,`** / **`Ctrl+,`** (or click the gear icon in the top bar) to open **Settings** — configure General defaults, Budget & Retention, Guardrails, Write-Only API Keys, **Custom AI Providers**, and **MCP Servers** (`mcpServers` JSON import + schema-token overhead meter).
