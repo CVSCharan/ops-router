@@ -1,15 +1,19 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(cleanup);
 import { ModelCompareDialog } from "@/components/ModelCompareDialog";
-import { ModelDetailDialog } from "@/components/ModelDetailDialog";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ModelDetailPage } from "@/components/views/ModelDetailPage";
 import type { MasterBrainModel } from "@/lib/api";
 
 vi.mock("@/lib/useGateway", () => ({
   useGateway: () => ({
+    apiKey: "test-key",
     currency: "USD",
     masterBrain: { usd_inr_rate: 85 },
+    profiles: { "router/coding": { model: "anthropic/claude-sonnet-4" } },
+    refreshAll: vi.fn(),
   }),
 }));
 
@@ -81,26 +85,24 @@ const FREE_MODEL: MasterBrainModel = {
   },
 };
 
-describe("ModelDetailDialog & ModelCompareDialog", () => {
-  it("renders model metadata, breakdown, and local telemetry in ModelDetailDialog", () => {
+describe("ModelDetailPage & ModelCompareDialog", () => {
+  it("renders model metadata, breakdown, and local telemetry in ModelDetailPage", () => {
     render(
-      <ModelDetailDialog
-        model={SONNET}
-        open={true}
-        onOpenChange={() => {}}
-        inCompare={false}
-        onToggleCompare={() => {}}
-      />,
+      <TooltipProvider>
+        <ModelDetailPage
+          model={SONNET}
+          slug={SONNET.id}
+          inCompare={false}
+          onToggleCompare={() => {}}
+          onBack={() => {}}
+        />
+      </TooltipProvider>,
     );
 
-    expect(screen.getByText("Claude Sonnet 4")).toBeInTheDocument();
+    expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Frontier coding and reasoning model.")).toBeInTheDocument();
     expect(screen.getByText("200k")).toBeInTheDocument();
     expect(screen.getByText("64k")).toBeInTheDocument();
-
-    const telemetryTab = screen.getByRole("tab", { name: /Rank & Telemetry/i });
-    fireEvent.mouseDown(telemetryTab, { button: 0 });
-    fireEvent.click(telemetryTab);
     expect(screen.getByText("Smoke Passed")).toBeInTheDocument();
     expect(screen.getByText("90%")).toBeInTheDocument();
   });

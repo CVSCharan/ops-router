@@ -44,7 +44,7 @@ Confirms Python version, `.env` keys, port `4000` availability, writable directo
 uv run orp-gateway serve
 ```
 - **Open the Web UI:** Visit `http://127.0.0.1:4000/` (auto-connects when `GATEWAY_API_KEY` is set in `.env`, or paste your key and click **Connect**).
-- **Connect VS Code:** Point **Roo Code** / **Continue** to `http://127.0.0.1:4000/v1` using the same `GATEWAY_API_KEY` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md)).
+- **Connect Coding Agents:** Point **Roo Code**, **Continue**, **OpenCode** (`opencode.json`), **Codex CLI** (`/v1/responses`), **Claude Code** (`/v1/messages`), or **Hermes Agent** to `http://127.0.0.1:4000` using the same `GATEWAY_API_KEY` (see [ide/roo-code-setup.md](./ide/roo-code-setup.md) and [ide/opencode-setup.md](./ide/opencode-setup.md)).
 - **Optional Autostart:** Run `uv run orp-gateway service install` to start automatically on login (Windows Task Scheduler, macOS `launchd`, or Linux `systemd`).
 
 ---

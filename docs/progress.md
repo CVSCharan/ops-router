@@ -124,6 +124,9 @@
 - [x] **M16e (3-Tier Surface System, Theme Presets & De-Boxed Shell):** Separated `--sidebar`, `--background`, `--card`, and `--elevated` tokens in `index.css`, added topbar Theme Preset switcher (`Obsidian Emerald`, `Midnight Slate`, `Amber Studio`), de-boxed `PageHeader`, and added top-edge `Card` sheen + translucent topbar.
 - [x] **M16f (Top Picks Left-Half Split Inspector & Dotted-Matrix Battery Graph):** Replaced the bottom graph on `#brain/top` with an animated left-half `TopModelInspector.tsx` split panel triggered on model card click, featuring a **Dotted-Matrix Battery Charge Chart**, **4-Factor Morphing Radar**, and quick actions (`TopModelInspector.test.tsx`, `8` Vitest + `92` pytest passed).
 
+### Phase 17: OpenCode / Codex `/v1/responses` & Cleanup (Completed)
+- [x] **M17a (`/v1/responses` Adapter & OpenCode Setup):** Added `src/responses_adapter.py` + `POST /v1/responses` in `src/gateway.py` (streaming + tool calls), added **OpenCode · Codex** tab to `ConnectGuide.tsx` and `ide/opencode-setup.md`, and retired obsolete `ModelDetailDialog.tsx` (`94` pytest + `8` Vitest passed).
+
 ---
 
 ## Decision Log

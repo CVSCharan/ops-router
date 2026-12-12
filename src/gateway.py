@@ -30,6 +30,7 @@ from src import (
     harness_opt,
     master_brain,
     mcp_registry,
+    responses_adapter,
     routes_hermes,
     routes_workspace,
     secret_guard,
@@ -1741,6 +1742,35 @@ async def anthropic_messages(request: Request) -> Any:
     return JSONResponse(
         status_code=resp.status_code,
         content=anthropic_adapter.openai_to_anthropic_response(
+            data,
+            requested_model=requested_model,
+        ),
+        headers=dict(resp.headers),
+    )
+
+
+@app.post("/v1/responses", dependencies=[Depends(_verify_auth)])
+async def openai_responses(request: Request) -> Any:
+    """OpenAI Responses API (/v1/responses) adapter for OpenCode, Codex CLI, and SDKs."""
+    raw_body = await request.json()
+    requested_model = str(raw_body.get("model") or "router/coding")
+    openai_body = responses_adapter.responses_to_openai_request(raw_body)
+    resp = await _execute_chat_completion(request, openai_body)
+    if isinstance(resp, StreamingResponse):
+        return StreamingResponse(
+            responses_adapter.stream_openai_to_responses_sse(
+                resp.body_iterator,
+                requested_model=requested_model,
+            ),
+            media_type="text/event-stream",
+            headers=dict(resp.headers),
+        )
+    if resp.status_code >= 400:
+        return resp
+    data = json.loads(resp.body.decode("utf-8"))
+    return JSONResponse(
+        status_code=resp.status_code,
+        content=responses_adapter.openai_to_responses_response(
             data,
             requested_model=requested_model,
         ),

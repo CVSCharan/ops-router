@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **OpenAI `/v1/responses` Adapter & OpenCode/Codex Setup (`src/responses_adapter.py`, `ide/opencode-setup.md`, `ConnectGuide.tsx`):** Added native `/v1/responses` translation (streaming + `tool_calls`) for **OpenCode** (`opencode.json`) and **Codex CLI**, plus a new **OpenCode · Codex** tab in **IDE Setup** (`94` pytest passed).
 - **Top Picks Split Model Inspector (`TopModelInspector.tsx`):** Replaced the bottom graph on `#brain/top` with an animated left-half split inspector (`slide-in-from-left-4`) triggered by clicking any Top-5 model card, displaying full model specs, quick actions, and a toggleable **Dotted-Matrix Battery Charge Chart** + **4-Factor Morphing Radar** against the category Top-5 average (`TopModelInspector.test.tsx`).
 - **3-Tier Surface Theme System & Preset Switcher (`index.css`, `page-header.tsx`, `card.tsx`, `App.tsx`):** Separated `--sidebar`, `--background`, `--card`, and `--elevated` surface tokens, added a topbar **Theme Preset** switcher (`Obsidian Emerald`, `Midnight Slate`, `Amber Studio`) alongside Light/Dark mode, de-boxed `PageHeader` into an editorial canvas header, and added top-edge card sheen + translucent glass topbar.
 

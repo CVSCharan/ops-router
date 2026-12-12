@@ -45,6 +45,31 @@ claude --model router/coding
 # Optional: Expose budget, Master Brain & worktrees to Claude Code / Antigravity / Cursor via MCP:
 # command: uv  args: ["run", "orp-gateway", "mcp"]`;
 
+const OPENCODE_SNIPPET = `// opencode.json (project root or ~/.config/opencode/opencode.json)
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "orp-gateway": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "ORP Gateway (Local FinOps)",
+      "options": {
+        "baseURL": "http://127.0.0.1:4000/v1",
+        "apiKey": "{env:GATEWAY_API_KEY}"
+      },
+      "models": {
+        "router/coding": { "name": "ORP Coding (Vetted + Cached)" },
+        "router/plan": { "name": "ORP Plan (Architect)" },
+        "router/fast": { "name": "ORP Fast (Utility)" },
+        "router/free": { "name": "ORP Free ($0)" }
+      }
+    }
+  }
+}
+
+# Or for OpenAI Codex CLI (/v1/responses + /v1/chat/completions):
+export OPENAI_BASE_URL="http://127.0.0.1:4000/v1"
+export OPENAI_API_KEY="<GATEWAY_API_KEY from .env>"`;
+
 const SDK_SNIPPET = `# cURL quick test
 curl http://127.0.0.1:4000/v1/chat/completions \\
   -H "Authorization: Bearer <GATEWAY_API_KEY>" \\
@@ -214,6 +239,7 @@ export function ConnectGuide() {
             <TabsTrigger value="roo">VS Code · Roo Code</TabsTrigger>
             <TabsTrigger value="continue">VS Code · Continue</TabsTrigger>
             <TabsTrigger value="claude">Claude Code</TabsTrigger>
+            <TabsTrigger value="opencode">OpenCode · Codex</TabsTrigger>
             <TabsTrigger value="hermes">Hermes Agent</TabsTrigger>
             <TabsTrigger value="sdk">cURL / OpenAI SDK</TabsTrigger>
           </TabsList>
@@ -332,6 +358,45 @@ export function ConnectGuide() {
               </div>
               <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
                 {CLAUDE_CODE_SNIPPET}
+              </pre>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="opencode" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+              <MiniFlowSvg source="OpenCode / Codex" route="/v1/responses" />
+              <StepRow
+                num="01"
+                title="Add opencode.json Provider"
+                body="Point OpenCode's @ai-sdk/openai-compatible provider to http://127.0.0.1:4000/v1."
+              />
+              <StepRow
+                num="02"
+                title="Supports /v1/chat/completions & /v1/responses"
+                body="Codex CLI and modern OpenAI SDKs work natively with streaming, tool calls, and budget caps."
+              />
+              <StepRow
+                num="03"
+                title="Optional Local MCP Tools"
+                body="Attach `uv run orp-gateway mcp` so OpenCode can check remaining budget or create worktrees."
+              />
+            </div>
+            <div className="relative rounded-lg border border-border/70 bg-background/70 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  opencode.json / Codex CLI
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyText(OPENCODE_SNIPPET, "OpenCode config")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
+                {OPENCODE_SNIPPET}
               </pre>
             </div>
           </TabsContent>
