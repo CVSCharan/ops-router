@@ -224,7 +224,7 @@ export function ModelDetailPage({
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
           <span className="font-mono text-muted-foreground">{providerSlug}</span>
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-          <span aria-current="page" className="truncate font-medium text-foreground">
+          <span aria-current="page" className="max-w-40 truncate font-medium text-foreground sm:max-w-none">
             {model.name}
           </span>
         </nav>

@@ -477,8 +477,8 @@ export function TopModelInspector({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-              <div className="rounded-xl border border-border/70 bg-muted/20 p-3 sm:col-span-7">
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+              <div className="rounded-xl border border-border/70 bg-muted/20 p-3 xl:col-span-7">
                 {graphTab === "trading" && (
                   <div className="space-y-2">
                     <svg
@@ -833,7 +833,7 @@ export function TopModelInspector({
                 )}
               </div>
 
-              <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3 sm:col-span-5">
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3 xl:col-span-5">
                 <div className="space-y-2">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Delta vs. Top-5 Avg

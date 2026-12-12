@@ -333,7 +333,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
 
           {brainSubTab === "top" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 2xl:grid-cols-6">
                 {Object.entries(CATEGORY_LABELS).map(([catKey, label]) => {
                   const block = data?.categories?.[catKey];
                   const leader = block?.top?.[0];
