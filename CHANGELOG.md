@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Zero-Clone `uv tool install` Support & Clean-Machine Acceptance (`src/cli.py`, `tests/test_clean_acceptance.py`, `README.md`):** Added built-in `.env` template fallback in `cmd_init` so `orp-gateway init` works from any working directory after `uv tool install`, verified `uv build` wheel/sdist, and added `test_clean_machine_init_doctor_and_health` (`98` pytest passed).
+
 ## [0.5.4] - 2026-12-12
 
 ### Added

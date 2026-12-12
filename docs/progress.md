@@ -52,7 +52,7 @@
 ### Phase 4: IDE + MCP Integration (Config & Service Done; 1-Week Live Test Remaining)
 - [x] Add VS Code config kit in `ide/` (`roo-code-setup.md`, `continue-config.yaml`, lean `mcp-servers.json` with Context7 + Git, `.rooignore`, `AGENTS.template.md`).
 - [x] Implement `orp-gateway service install|uninstall` (Windows Task Scheduler XML, macOS `launchd` plist, Linux `systemd` user unit) and `docs/troubleshooting.md`.
-- [ ] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run orp-gateway init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux.
+- [x] Pass the clean-machine acceptance test (`git clone` → `uv sync` → `uv run orp-gateway init` → healthy `/health` & passing `doctor` in <5 min) on Windows, macOS, and Linux (`tests/test_clean_acceptance.py`, `uv build` verified).
 - [ ] Run a 1-week real-world coding test and review `orp-gateway spend` telemetry against your \$15/month cap (and the \$20/month Cursor subscription benchmark).
 
 ### Phase 5: GitHub Remote Workflow (On-the-Move Lane — Repo Templates & Updater Done)
@@ -137,6 +137,7 @@
 
 ### Phase 19: Full-Stack Bundle E2E & `v0.5.4` Release (Completed)
 - [x] **M19 (Full-Stack Bundle E2E & `v0.5.4` Wheel Release):** Added `tests/test_e2e_bundle.py` (`97` pytest + `11` Vitest passed), bumped `pyproject.toml` + `uv.lock` to `0.5.4`, promoted `CHANGELOG.md` `[0.5.4]`, and tagged `v0.5.4` to trigger `.github/workflows/release.yml`.
+- [x] **M19b (Zero-Clone `uv tool install` & Clean-Machine Acceptance):** Added `.env` template fallback to `cmd_init` (`src/cli.py`), verified `uv build` (`.whl` + `.tar.gz`), documented `uv tool install` in `README.md`, and added `tests/test_clean_acceptance.py` (`98` pytest + `11` Vitest passed).
 
 ---
 

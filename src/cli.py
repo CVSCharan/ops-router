@@ -56,14 +56,22 @@ def cmd_init(
     env_example = root / ".env.example"
     env_file = root / ".env"
 
-    if not env_example.exists():
-        print("Error: .env.example not found.", file=sys.stderr)
-        return 1
+    if not env_example.exists() and (BASE_DIR / ".env.example").exists():
+        env_example = BASE_DIR / ".env.example"
 
     if env_file.exists():
         print(f".env already exists at {env_file} (kept unchanged).")
     else:
-        content = env_example.read_text(encoding="utf-8")
+        content = (
+            env_example.read_text(encoding="utf-8")
+            if env_example.exists()
+            else (
+                "OPENROUTER_API_KEY=sk-or-v1-replace-me\n"
+                "GATEWAY_API_KEY=local-dev-key-change-me\n"
+                "MONTHLY_CAP_USD=15.0\n"
+                "SOFT_ALERT_USD=10.0\n"
+            )
+        )
         generated_gw_key = f"orpkey-{secrets.token_urlsafe(24)}"
         content = content.replace("local-dev-key-change-me", generated_gw_key)
 

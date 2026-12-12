@@ -20,8 +20,12 @@
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (Python 3.11+, pinned to `3.13` in `.python-version`)
 - An [OpenRouter API key](https://openrouter.ai/) (recommended: set a `$15/month` limit with auto-top-up **OFF**)
 
-### Step 1 — Clone & Install
+### Step 1 — Install (1-Command `uv tool` or Clone)
 ```bash
+# Option A: Zero-clone global install via uv
+uv tool install git+https://github.com/CVSCharan/orp-gateway.git
+
+# Option B: Clone & install locked dependencies for local development
 git clone https://github.com/CVSCharan/orp-gateway.git
 cd orp-gateway
 uv sync --locked
