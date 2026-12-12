@@ -153,6 +153,35 @@ export function ModelDetailPage({
     return () => ctrl.abort();
   }, [apiKey, modelIdForFetch]);
 
+  useEffect(() => {
+    if (!modelIdForFetch || typeof IntersectionObserver === "undefined") return;
+    const sectionIds = ["overview", "providers", "telemetry", "specs", "api"] as const;
+    const elements = sectionIds
+      .map((id) => ({ id, el: document.getElementById(`section-${id}`) }))
+      .filter((item): item is { id: (typeof sectionIds)[number]; el: HTMLElement } =>
+        Boolean(item.el),
+      );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const hit = visible[0].target.id.replace(
+            "section-",
+            "",
+          ) as (typeof sectionIds)[number];
+          setActiveSection(hit);
+        }
+      },
+      { rootMargin: "-18% 0px -65% 0px", threshold: [0, 0.1] },
+    );
+    for (const item of elements) observer.observe(item.el);
+    return () => observer.disconnect();
+  }, [modelIdForFetch]);
+
   const endpoints = endpointState.modelId === modelIdForFetch ? endpointState.items : [];
   const loadingEndpoints =
     Boolean(apiKey && modelIdForFetch.includes("/")) &&
