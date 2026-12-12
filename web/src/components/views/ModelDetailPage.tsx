@@ -990,6 +990,34 @@ print(resp.choices[0].message.content)`}
               </pre>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div className="space-y-1">
+                <CardTitle>Claude Code / OpenCode CLI</CardTitle>
+                <CardDescription>
+                  Run coding agents through your local gateway with spend caps and secret redaction.
+                </CardDescription>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs"
+                onClick={() => {
+                  const snippet = `ANTHROPIC_BASE_URL=http://127.0.0.1:4000 ANTHROPIC_API_KEY=orp-local claude --model ${model.id}`;
+                  void navigator.clipboard.writeText(snippet);
+                  toast.success("Copied CLI command");
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <pre className="overflow-x-auto rounded-xl border border-border/70 bg-muted/30 p-3.5 font-mono text-[11px] leading-relaxed text-foreground">
+{`ANTHROPIC_BASE_URL=http://127.0.0.1:4000 ANTHROPIC_API_KEY=orp-local claude --model ${model.id}`}
+              </pre>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
