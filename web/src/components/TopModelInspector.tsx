@@ -122,7 +122,7 @@ export function TopModelInspector({
   }).join(" ");
 
   return (
-    <Card className="animate-in fade-in slide-in-from-right-4 duration-300 flex h-full flex-col justify-between border-primary/40 bg-card shadow-md">
+    <Card className="animate-in fade-in slide-in-from-right-4 duration-300 border-primary/40 bg-card shadow-md">
       <CardHeader className="gap-3 border-b border-border/60 pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
