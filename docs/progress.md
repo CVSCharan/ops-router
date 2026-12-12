@@ -130,6 +130,7 @@
 - [x] **M17c (ModelDetailPage Breadcrumbs & Editorial Header Polish):** Replaced Back buttons with accessible `Models > All Models > <provider> > <model>` breadcrumbs (`aria-label="Breadcrumb"`), de-boxed the hero header, and standardized section labels (`Composite Score`, `Turn Cost Calculator`, `Gateway Telemetry & Verification`, `Specifications & Parameters`).
 - [x] **M17d (Sanitized Diagnostics Bundle & FinOps Markdown Report):** Added `orp-gateway doctor --bundle` (`secret_guard`-redacted JSON diagnostics) and 1-click **Export Report (.md)** in `FinOpsInsights.tsx` (`test_doctor_bundle_redacts_secrets`, `96` pytest + `8` Vitest passed).
 - [x] **M17e (Frontend Test Expansion & `v0.5.3` Release):** Added `FinOpsInsights.test.tsx` & `SettingsDialog.test.tsx` (`7` Vitest files / `10` passed, `96` pytest passed), bumped `pyproject.toml` to `0.5.3`, promoted `CHANGELOG.md` `[0.5.3]`, and tagged `v0.5.3`.
+- [x] **M17f (Top Picks Top-Split + Bottom-Grid Layout):** Moved `TopModelInspector` to the **right** (`lg:col-span-7`, `slide-in-from-right-4`) beside the selected card + `#1`–`#5` rank switcher (`lg:col-span-5`), placed all unselected models in a responsive bottom `Other Top Picks` grid (`sm:grid-cols-2 xl:grid-cols-4`), and cleaned Markdown syntax from preview descriptions.
 
 ---
 

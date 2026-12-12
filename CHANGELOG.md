@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Top Picks Top-Split + Bottom-Grid Layout (`CatalogBrainView.tsx`, `TopModelInspector.tsx`):** Moved the selected model's `TopModelInspector` details & graph panel to the **right** (`lg:col-span-7`, `slide-in-from-right-4`) paired with the selected card + `#1`–`#5` quick-switch bar on the **left** (`lg:col-span-5`), placed all unselected models into a balanced **Bottom Section** (`1 → 2 → 4` responsive grid) with zero empty space, and stripped raw Markdown links/formatting from model descriptions.
+
 ## [0.5.3] - 2026-12-12
 
 ### Added
