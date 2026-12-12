@@ -19,5 +19,7 @@ data/
 # Frontend build deps
 web/node_modules/
 web/.vite/
+web/playwright-report/
+web/test-results/
 *.db
 *.sqlite3
