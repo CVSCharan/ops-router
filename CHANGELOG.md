@@ -6,7 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-12
+
 ### Added
+- **Always-On Top Picks Cockpit, Right-Half Compare & Live Provider Endpoints (`src/master_brain.py`, `src/gateway.py`, `TopModelInspector.tsx`, `CatalogBrainView.tsx`, `ModelDetailPage.tsx`):** Made `#1` auto-selected by default on `#brain/top` (with mobile `#1`–`#5` rank pills), added an **`Inspect` | `Compare Top N`** switcher inside the right panel, and added `GET /api/master-brain/endpoints` (5-min TTL cache) to display live OpenRouter upstream hosting providers, quantization, and per-provider pricing on both `TopModelInspector` and `ModelDetailPage` (`99` pytest + `11` Vitest passed).
 - **Zero-Clone `uv tool install` Support & Clean-Machine Acceptance (`src/cli.py`, `tests/test_clean_acceptance.py`, `README.md`):** Added built-in `.env` template fallback in `cmd_init` so `orp-gateway init` works from any working directory after `uv tool install`, verified `uv build` wheel/sdist, and added `test_clean_machine_init_doctor_and_health` (`98` pytest passed).
 
 ## [0.5.4] - 2026-12-12

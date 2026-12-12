@@ -141,6 +141,7 @@
 
 ### Phase 20: Always-On Top Picks Cockpit, Right-Half Compare & Live Endpoints (Completed)
 - [x] **M20 (Live Provider Endpoints + Right-Half Compare + Default Cockpit):** Auto-selected `#1` on `#brain/top` (with mobile rank pills), added **`Inspect` | `Compare Top 5`** tabs in `TopModelInspector.tsx`, and added `GET /api/master-brain/endpoints` (`fetch_model_endpoints`, `test_fetch_model_endpoints_parses_providers`, `99` pytest + `11` Vitest passed).
+- [x] **M20b (`ModelDetailPage` Live Providers & `v0.5.5` Release):** Added **Live OpenRouter Hosting Providers** table (`Provider`, `Quantization`, `Context`, `In/Out 1M`) to `ModelDetailPage.tsx`, synced `CHANGELOG.md` `[0.5.5]`, bumped `pyproject.toml` + `uv.lock` to `0.5.5`, and tagged `v0.5.5`.
 
 ---
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Calculator,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   Loader2,
   MessageSquare,
   Scale,
+  Server,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -24,7 +25,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { apiFetch, formatCost, formatPrice1M, type MasterBrainModel } from "@/lib/api";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  apiFetch,
+  formatCost,
+  formatPrice1M,
+  type MasterBrainModel,
+  type ModelEndpointItem,
+  type ModelEndpointsResponse,
+} from "@/lib/api";
 import { useGateway } from "@/lib/useGateway";
 
 interface ModelDetailPageProps {
@@ -69,7 +78,43 @@ export function ModelDetailPage({
   const { apiKey, currency, masterBrain, refreshAll, setBrainSubTab } = useGateway();
   const [presetId, setPresetId] = useState("coding");
   const [smokeBusy, setSmokeBusy] = useState(false);
+  const [endpointState, setEndpointState] = useState<{
+    modelId: string;
+    items: ModelEndpointItem[];
+    loading: boolean;
+  }>({ modelId: "", items: [], loading: false });
   const usdInrRate = masterBrain?.usd_inr_rate ?? 84.5;
+
+  const modelIdForFetch = model?.id ?? "";
+  useEffect(() => {
+    if (!apiKey || !modelIdForFetch.includes("/")) return;
+    const ctrl = new AbortController();
+    apiFetch<ModelEndpointsResponse>(
+      `/api/master-brain/endpoints?model=${encodeURIComponent(modelIdForFetch)}`,
+      apiKey,
+      { signal: ctrl.signal },
+    )
+      .then((res) => {
+        if (!ctrl.signal.aborted) {
+          setEndpointState({
+            modelId: modelIdForFetch,
+            items: res.endpoints ?? [],
+            loading: false,
+          });
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) {
+          setEndpointState({ modelId: modelIdForFetch, items: [], loading: false });
+        }
+      });
+    return () => ctrl.abort();
+  }, [apiKey, modelIdForFetch]);
+
+  const endpoints = endpointState.modelId === modelIdForFetch ? endpointState.items : [];
+  const loadingEndpoints =
+    Boolean(apiKey && modelIdForFetch.includes("/")) &&
+    (endpointState.modelId !== modelIdForFetch || endpointState.loading);
 
   if (!model) {
     return (
@@ -468,6 +513,57 @@ export function ModelDetailPage({
           </CardContent>
         </Card>
       </div>
+
+      {(loadingEndpoints || endpoints.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Server className="h-4 w-4 text-primary" />
+              Live OpenRouter Hosting Providers ({endpoints.length})
+            </CardTitle>
+            <CardDescription>
+              Upstream providers, quantization, context limits, and per-1M pricing from OpenRouter.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingEndpoints && endpoints.length === 0 ? (
+              <div className="text-xs text-muted-foreground">Fetching live endpoints...</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Provider</TableHead>
+                    <TableHead>Quantization</TableHead>
+                    <TableHead>Context</TableHead>
+                    <TableHead>In / 1M ({currency})</TableHead>
+                    <TableHead>Out / 1M ({currency})</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {endpoints.map((ep, idx) => (
+                    <TableRow key={`${ep.provider_name}-${idx}`}>
+                      <TableCell className="text-xs font-medium">{ep.provider_name}</TableCell>
+                      <TableCell className="font-mono text-xs">{ep.quantization}</TableCell>
+                      <TableCell className="font-mono text-xs">{fmtTokens(ep.context_length)}</TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {formatPrice1M(ep.prompt_usd_1m, ep.prompt_inr_1m, currency, usdInrRate)}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {formatPrice1M(
+                          ep.completion_usd_1m,
+                          ep.completion_inr_1m,
+                          currency,
+                          usdInrRate,
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
