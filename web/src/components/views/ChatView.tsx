@@ -69,6 +69,7 @@ interface ChatViewProps {
     model: string;
     taskId?: string;
     folderId?: string;
+    workspaceName?: string;
     runner?: "direct" | "hermes";
     prompt: string;
     images?: Array<{ name: string; dataUrl: string }>;
@@ -436,6 +437,7 @@ export function ChatView({
       model: chosenModel,
       taskId: boundTask,
       folderId: boundFolder,
+      workspaceName: workspace?.active ? workspace.name : undefined,
       runner,
       prompt: ctxBlock,
       images: imgsToSend,

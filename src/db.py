@@ -935,6 +935,19 @@ def get_finops_insights(
             """,
             (cutoff,),
         ).fetchall()
+        workspace_rows = conn.execute(
+            """
+            SELECT COALESCE(NULLIF(repo, ''), 'General Chat / Unscoped') AS workspace,
+                   COUNT(*) AS requests,
+                   ROUND(COALESCE(SUM(cost_usd), 0.0), 6) AS cost_usd
+            FROM requests
+            WHERE timestamp >= ?
+            GROUP BY COALESCE(NULLIF(repo, ''), 'General Chat / Unscoped')
+            ORDER BY cost_usd DESC
+            LIMIT 10
+            """,
+            (cutoff,),
+        ).fetchall()
 
     active_days = len(daily_rows)
     total_window_cost = sum(float(r["cost_usd"]) for r in daily_rows)
@@ -987,5 +1000,6 @@ def get_finops_insights(
         },
         "model_reliability": model_reliability,
         "by_mode": [dict(r) for r in mode_rows],
+        "by_workspace": [dict(r) for r in workspace_rows],
         "top_sessions": [dict(r) for r in session_rows],
     }

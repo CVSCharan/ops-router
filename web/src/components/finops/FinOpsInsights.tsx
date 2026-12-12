@@ -144,6 +144,26 @@ export function FinOpsInsights({ spend, insights, currency, rate }: FinOpsInsigh
                 ))}
               </TableBody>
             </Table>
+            {(insights?.by_workspace ?? []).length > 0 && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Workspace / Repo</TableHead>
+                    <TableHead>Requests</TableHead>
+                    <TableHead>Cost ({currency})</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(insights?.by_workspace ?? []).map((w) => (
+                    <TableRow key={w.workspace}>
+                      <TableCell className="font-mono text-xs">{w.workspace}</TableCell>
+                      <TableCell className="font-mono">{w.requests}</TableCell>
+                      <TableCell className="font-mono">{formatCost(w.cost_usd, currency, rate)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
             {(insights?.top_sessions ?? []).length > 0 && (
               <Table>
                 <TableHeader>

@@ -268,6 +268,11 @@ export interface FinOpsInsightsResponse {
     requests: number;
     cost_usd: number;
   }>;
+  by_workspace?: Array<{
+    workspace: string;
+    requests: number;
+    cost_usd: number;
+  }>;
   top_sessions: Array<{
     session_id: string;
     requests: number;

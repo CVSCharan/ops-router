@@ -43,6 +43,7 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       model,
       taskId,
       folderId,
+      workspaceName,
       runner = "direct",
       prompt,
       images,
@@ -53,6 +54,7 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
       model: string;
       taskId?: string;
       folderId?: string;
+      workspaceName?: string;
       runner?: "direct" | "hermes";
       prompt: string;
       images?: Array<{ name: string; dataUrl: string }>;
@@ -130,6 +132,9 @@ export function useParallelTasks(onRefreshAll: () => Promise<void>) {
         };
         if (taskId && taskId !== "none") {
           headers["X-Orp-Task-Id"] = taskId;
+        }
+        if (workspaceName) {
+          headers["X-Orp-Repo"] = workspaceName;
         }
 
         const resp =

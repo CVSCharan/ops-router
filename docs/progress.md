@@ -126,6 +126,7 @@
 
 ### Phase 17: OpenCode / Codex `/v1/responses` & Cleanup (Completed)
 - [x] **M17a (`/v1/responses` Adapter & OpenCode Setup):** Added `src/responses_adapter.py` + `POST /v1/responses` in `src/gateway.py` (streaming + tool calls), added **OpenCode · Codex** tab to `ConnectGuide.tsx` and `ide/opencode-setup.md`, and retired obsolete `ModelDetailDialog.tsx` (`94` pytest + `8` Vitest passed).
+- [x] **M17b (Workspace-Scoped Spend Attribution):** Tagged Web Chat streams with `X-Orp-Repo` (active Workspace name), added `by_workspace` aggregation to `db.get_finops_insights`, and rendered the **Workspace / Repo** spend table in `FinOpsInsights.tsx` (`test_finops_insights_by_workspace`, `95` pytest + `8` Vitest passed).
 
 ---
 

@@ -220,3 +220,43 @@ def test_worktrees_orchestrator_and_api(tmp_path: Path, monkeypatch: pytest.Monk
         assert r_del.json()["ok"] is True
     finally:
         gateway.app.state.worktree_runner = None
+
+
+def test_finops_insights_by_workspace(tmp_path: Path) -> None:
+    settings = _make_settings(tmp_path)
+    db.init_db(settings.db_path)
+    db.record_request(
+        settings.db_path,
+        session_id="ws-1",
+        repo="payments-api",
+        role="router/coding",
+        model="anthropic/claude-sonnet-4",
+        provider="openrouter",
+        prompt_tokens=500,
+        completion_tokens=100,
+        cached_tokens=0,
+        cost_usd=0.02,
+        latency_ms=300,
+        status=200,
+        fallback_used=False,
+    )
+    db.record_request(
+        settings.db_path,
+        session_id="ws-2",
+        repo=None,
+        role="router/fast",
+        model="google/gemini-2.5-flash",
+        provider="openrouter",
+        prompt_tokens=200,
+        completion_tokens=50,
+        cached_tokens=0,
+        cost_usd=0.001,
+        latency_ms=150,
+        status=200,
+        fallback_used=False,
+    )
+    insights = db.get_finops_insights(settings.db_path, hard_cap_usd=15.0)
+    by_ws = {row["workspace"]: row for row in insights["by_workspace"]}
+    assert by_ws["payments-api"]["requests"] == 1
+    assert by_ws["payments-api"]["cost_usd"] == pytest.approx(0.02)
+    assert by_ws["General Chat / Unscoped"]["requests"] == 1
