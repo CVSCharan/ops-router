@@ -1,5 +1,17 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, BatteryCharging, Check, Copy, MessageSquare, Radar, Scale, Sparkles, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  BatteryCharging,
+  Check,
+  CheckCircle2,
+  Copy,
+  MessageSquare,
+  Radar,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,11 +34,31 @@ interface TopModelInspectorProps {
 }
 
 const RANK_COLORS = [
-  { stroke: "#10b981", fill: "rgba(16, 185, 129, 0.28)", badge: "text-emerald-500 border-emerald-500/30 bg-emerald-500/10" },
-  { stroke: "#0ea5e9", fill: "rgba(14, 165, 233, 0.26)", badge: "text-sky-500 border-sky-500/30 bg-sky-500/10" },
-  { stroke: "#8b5cf6", fill: "rgba(139, 92, 246, 0.26)", badge: "text-violet-500 border-violet-500/30 bg-violet-500/10" },
-  { stroke: "#f59e0b", fill: "rgba(245, 158, 11, 0.26)", badge: "text-amber-500 border-amber-500/30 bg-amber-500/10" },
-  { stroke: "#f43f5e", fill: "rgba(244, 63, 94, 0.26)", badge: "text-rose-500 border-rose-500/30 bg-rose-500/10" },
+  {
+    stroke: "#10b981",
+    fill: "rgba(16, 185, 129, 0.28)",
+    badge: "text-emerald-500 border-emerald-500/30 bg-emerald-500/10",
+  },
+  {
+    stroke: "#0ea5e9",
+    fill: "rgba(14, 165, 233, 0.26)",
+    badge: "text-sky-500 border-sky-500/30 bg-sky-500/10",
+  },
+  {
+    stroke: "#8b5cf6",
+    fill: "rgba(139, 92, 246, 0.26)",
+    badge: "text-violet-500 border-violet-500/30 bg-violet-500/10",
+  },
+  {
+    stroke: "#f59e0b",
+    fill: "rgba(245, 158, 11, 0.26)",
+    badge: "text-amber-500 border-amber-500/30 bg-amber-500/10",
+  },
+  {
+    stroke: "#f43f5e",
+    fill: "rgba(244, 63, 94, 0.26)",
+    badge: "text-rose-500 border-rose-500/30 bg-rose-500/10",
+  },
 ];
 
 const AXES: Array<{
@@ -35,10 +67,10 @@ const AXES: Array<{
   shortLabel: string;
   angleDeg: number;
 }> = [
-  { key: "paper_prior", label: "Paper Prior (35%)", shortLabel: "Paper", angleDeg: -90 },
-  { key: "local_reliability", label: "Reliability (35%)", shortLabel: "Reliab.", angleDeg: 0 },
-  { key: "capability", label: "Capabilities (15%)", shortLabel: "Capab.", angleDeg: 90 },
-  { key: "cost_efficiency", label: "Cost Eff. (15%)", shortLabel: "Cost", angleDeg: 180 },
+  { key: "paper_prior", label: "Paper Prior", shortLabel: "Paper", angleDeg: -90 },
+  { key: "local_reliability", label: "Reliability", shortLabel: "Reliab.", angleDeg: 0 },
+  { key: "capability", label: "Capabilities", shortLabel: "Capab.", angleDeg: 90 },
+  { key: "cost_efficiency", label: "Cost Eff.", shortLabel: "Cost", angleDeg: 180 },
 ];
 
 function polarPoint(cx: number, cy: number, radius: number, angleDeg: number): [number, number] {
@@ -72,6 +104,7 @@ export function TopModelInspector({
   const [copied, setCopied] = useState(false);
 
   const palette = RANK_COLORS[rankIndex % RANK_COLORS.length];
+  const providerSlug = model.id.includes("/") ? model.id.split("/")[0] : "openrouter";
 
   const avgBreakdown = useMemo(() => {
     const avg = { paper_prior: 0, local_reliability: 0, capability: 0, cost_efficiency: 0 };
@@ -96,22 +129,27 @@ export function TopModelInspector({
     params.has("structured_outputs") || params.has("response_format") ? "JSON" : null,
   ].filter((c): c is string => Boolean(c));
 
-  // Battery SVG dimensions
-  const bW = 420;
-  const bH = 190;
-  const padL = 34;
-  const padR = 14;
+  const pulls = model.local_telemetry?.pulls ?? 0;
+  const successes = model.local_telemetry?.successes ?? 0;
+  const successRate = pulls > 0 ? `${Math.round((successes / pulls) * 100)}%` : "—";
+  const smokePassed = model.local_telemetry?.smoke_passed ?? false;
+
+  // Tight, balanced Battery SVG dimensions (fills sm:col-span-7 cleanly)
+  const bW = 320;
+  const bH = 186;
+  const padL = 28;
+  const padR = 8;
   const padT = 22;
-  const padB = 34;
+  const padB = 28;
   const plotW = bW - padL - padR;
   const plotH = bH - padT - padB;
   const slotW = plotW / AXES.length;
-  const barW = Math.min(48, slotW * 0.56);
+  const barW = Math.min(52, slotW * 0.66);
 
   // Radar SVG dimensions
   const rCx = 135;
-  const rCy = 102;
-  const rMax = 68;
+  const rCy = 96;
+  const rMax = 64;
   const avgPolygon = AXES.map((ax) => {
     const [x, y] = polarPoint(rCx, rCy, (avgBreakdown[ax.key] / 100) * rMax, ax.angleDeg);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -127,6 +165,9 @@ export function TopModelInspector({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary">
+                {providerSlug}
+              </span>
               <Badge variant="outline" className={`font-mono text-[10px] ${palette.badge}`}>
                 <Sparkles className="mr-1 h-2.5 w-2.5" />#{rankIndex + 1} Pick
               </Badge>
@@ -139,7 +180,7 @@ export function TopModelInspector({
                 </Badge>
               )}
             </div>
-            <h3 className="truncate text-lg font-semibold tracking-tight text-foreground">
+            <h3 className="truncate text-xl font-semibold tracking-tight text-foreground">
               {model.name}
             </h3>
             <button
@@ -150,7 +191,7 @@ export function TopModelInspector({
                 toast.success(`Copied ${model.id}`);
                 setTimeout(() => setCopied(false), 1500);
               }}
-              className="inline-flex items-center gap-1.5 rounded bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
             >
               <span>{model.id}</span>
               {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
@@ -169,28 +210,35 @@ export function TopModelInspector({
           </Button>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 rounded-lg border border-border/60 bg-muted/25 p-2.5 text-xs">
-          <div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Score</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums" style={{ color: palette.stroke }}>
+            <div
+              className="mt-0.5 font-mono text-base font-bold tabular-nums"
+              style={{ color: palette.stroke }}
+            >
               {model.master_score}
             </div>
           </div>
-          <div>
+          <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Context</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
+            <div className="mt-0.5 font-mono text-base font-semibold tabular-nums">
               {Math.round(model.context_length / 1000)}k
             </div>
           </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">In / 1M</div>
-            <div className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums">
+          <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              In / 1M
+            </div>
+            <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums">
               {formatPrice1M(model.prompt_usd_1m, model.prompt_inr_1m, currency, usdInrRate)}
             </div>
           </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Out / 1M</div>
-            <div className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums">
+          <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Out / 1M
+            </div>
+            <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums">
               {formatPrice1M(model.completion_usd_1m, model.completion_inr_1m, currency, usdInrRate)}
             </div>
           </div>
@@ -198,7 +246,7 @@ export function TopModelInspector({
       </CardHeader>
 
       <CardContent className="space-y-4 pt-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             Score Breakdown vs. Top-5 Avg
           </span>
@@ -232,188 +280,235 @@ export function TopModelInspector({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
-          {graphTab === "battery" ? (
-            <svg
-              viewBox={`0 0 ${bW} ${bH}`}
-              className="h-48 w-full overflow-visible"
-              role="img"
-              aria-label={`${model.name} dotted battery matrix chart`}
-            >
-              <defs>
-                <pattern
-                  id="inspector-dot-fill"
-                  width="6"
-                  height="6"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <rect width="6" height="6" fill={palette.stroke} fillOpacity={0.14} />
-                  <circle cx="3" cy="3" r="1.45" fill={palette.stroke} fillOpacity={0.92} />
-                </pattern>
-              </defs>
-
-              {[0, 50, 100].map((tick) => {
-                const y = padT + plotH * (1 - tick / 100);
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={padL}
-                      x2={bW - padR}
-                      y1={y}
-                      y2={y}
-                      stroke="currentColor"
-                      strokeOpacity={0.1}
-                      strokeDasharray={tick === 0 ? undefined : "3 3"}
-                    />
-                    <text
-                      x={padL - 8}
-                      y={y + 3}
-                      textAnchor="end"
-                      className="fill-muted-foreground font-mono text-[10px]"
-                    >
-                      {tick}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {AXES.map((ax, idx) => {
-                const val = model.breakdown[ax.key];
-                const avg = avgBreakdown[ax.key];
-                const ratio = Math.max(0.05, Math.min(1, val / 100));
-                const barH = plotH * ratio;
-                const x = padL + idx * slotW + (slotW - barW) / 2;
-                const y = padT + plotH - barH;
-                const avgY = padT + plotH * (1 - Math.max(0.05, Math.min(1, avg / 100)));
-                return (
-                  <g key={ax.key}>
-                    <rect
-                      x={x}
-                      y={padT}
-                      width={barW}
-                      height={plotH}
-                      rx={7}
-                      fill={palette.stroke}
-                      fillOpacity={0.04}
-                      stroke={palette.stroke}
-                      strokeOpacity={0.25}
-                      strokeWidth={1}
-                    />
-                    <rect
-                      x={x + 2}
-                      y={y + 2}
-                      width={Math.max(4, barW - 4)}
-                      height={Math.max(4, barH - 4)}
-                      rx={5}
-                      fill="url(#inspector-dot-fill)"
-                      className="transition-all duration-300 ease-out"
-                    />
-                    <rect
-                      x={x + 3}
-                      y={y}
-                      width={Math.max(4, barW - 6)}
-                      height={3}
-                      rx={1.5}
-                      fill={palette.stroke}
-                      className="transition-all duration-300 ease-out"
-                    />
-                    <line
-                      x1={x - 3}
-                      x2={x + barW + 3}
-                      y1={avgY}
-                      y2={avgY}
-                      stroke="currentColor"
-                      strokeOpacity={0.55}
-                      strokeDasharray="2 2"
-                    />
-                    <text
-                      x={x + barW / 2}
-                      y={y - 6}
-                      textAnchor="middle"
-                      className="fill-foreground font-mono text-[10px] font-semibold"
-                    >
-                      {val}
-                    </text>
-                    <text
-                      x={x + barW / 2}
-                      y={bH - 10}
-                      textAnchor="middle"
-                      className="fill-muted-foreground font-mono text-[10px]"
-                    >
-                      {ax.shortLabel}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          ) : (
-            <div className="flex flex-col items-center">
+        {/* Balanced 2-pane Visualization + Delta/Telemetry */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 sm:col-span-7">
+            {graphTab === "battery" ? (
               <svg
-                viewBox="0 0 270 205"
-                className="h-48 w-full max-w-xs overflow-visible"
+                viewBox={`0 0 ${bW} ${bH}`}
+                className="h-44 w-full overflow-visible"
                 role="img"
-                aria-label={`${model.name} 4-factor radar chart`}
+                aria-label={`${model.name} dotted battery matrix chart`}
               >
-                {[25, 50, 75, 100].map((pct) => {
-                  const pts = AXES.map((ax) => {
-                    const [x, y] = polarPoint(rCx, rCy, (pct / 100) * rMax, ax.angleDeg);
-                    return `${x.toFixed(1)},${y.toFixed(1)}`;
-                  }).join(" ");
+                <defs>
+                  <pattern
+                    id="inspector-dot-fill"
+                    width="6"
+                    height="6"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <rect width="6" height="6" fill={palette.stroke} fillOpacity={0.14} />
+                    <circle cx="3" cy="3" r="1.45" fill={palette.stroke} fillOpacity={0.92} />
+                  </pattern>
+                </defs>
+
+                {[0, 50, 100].map((tick) => {
+                  const y = padT + plotH * (1 - tick / 100);
                   return (
-                    <polygon
-                      key={pct}
-                      points={pts}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeOpacity={0.14}
-                    />
-                  );
-                })}
-                {AXES.map((ax) => {
-                  const [x2, y2] = polarPoint(rCx, rCy, rMax, ax.angleDeg);
-                  const [lx, ly] = polarPoint(rCx, rCy, rMax + 18, ax.angleDeg);
-                  return (
-                    <g key={ax.key}>
+                    <g key={tick}>
                       <line
-                        x1={rCx}
-                        y1={rCy}
-                        x2={x2}
-                        y2={y2}
+                        x1={padL}
+                        x2={bW - padR}
+                        y1={y}
+                        y2={y}
                         stroke="currentColor"
-                        strokeOpacity={0.16}
+                        strokeOpacity={0.1}
+                        strokeDasharray={tick === 0 ? undefined : "3 3"}
                       />
                       <text
-                        x={lx}
-                        y={ly + 3}
-                        textAnchor="middle"
+                        x={padL - 6}
+                        y={y + 3}
+                        textAnchor="end"
                         className="fill-muted-foreground font-mono text-[9px]"
+                      >
+                        {tick}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {AXES.map((ax, idx) => {
+                  const val = model.breakdown[ax.key];
+                  const avg = avgBreakdown[ax.key];
+                  const ratio = Math.max(0.05, Math.min(1, val / 100));
+                  const barH = plotH * ratio;
+                  const x = padL + idx * slotW + (slotW - barW) / 2;
+                  const y = padT + plotH - barH;
+                  const avgY = padT + plotH * (1 - Math.max(0.05, Math.min(1, avg / 100)));
+                  return (
+                    <g key={ax.key}>
+                      <rect
+                        x={x}
+                        y={padT}
+                        width={barW}
+                        height={plotH}
+                        rx={7}
+                        fill={palette.stroke}
+                        fillOpacity={0.04}
+                        stroke={palette.stroke}
+                        strokeOpacity={0.25}
+                        strokeWidth={1}
+                      />
+                      <rect
+                        x={x + 2}
+                        y={y + 2}
+                        width={Math.max(4, barW - 4)}
+                        height={Math.max(4, barH - 4)}
+                        rx={5}
+                        fill="url(#inspector-dot-fill)"
+                        className="transition-all duration-300 ease-out"
+                      />
+                      <rect
+                        x={x + 3}
+                        y={y}
+                        width={Math.max(4, barW - 6)}
+                        height={3}
+                        rx={1.5}
+                        fill={palette.stroke}
+                        className="transition-all duration-300 ease-out"
+                      />
+                      <line
+                        x1={x - 3}
+                        x2={x + barW + 3}
+                        y1={avgY}
+                        y2={avgY}
+                        stroke="currentColor"
+                        strokeOpacity={0.55}
+                        strokeDasharray="2 2"
+                      />
+                      <text
+                        x={x + barW / 2}
+                        y={y - 6}
+                        textAnchor="middle"
+                        className="fill-foreground font-mono text-[10px] font-semibold"
+                      >
+                        {val}
+                      </text>
+                      <text
+                        x={x + barW / 2}
+                        y={bH - 6}
+                        textAnchor="middle"
+                        className="fill-muted-foreground font-mono text-[10px]"
                       >
                         {ax.shortLabel}
                       </text>
                     </g>
                   );
                 })}
-                <polygon
-                  points={avgPolygon}
-                  fill="rgba(148, 163, 184, 0.14)"
-                  stroke="#94a3b8"
-                  strokeDasharray="3 3"
-                  strokeWidth={1.5}
-                />
-                <polygon
-                  points={modelPolygon}
-                  fill={palette.fill}
-                  stroke={palette.stroke}
-                  strokeWidth={2}
-                  className="transition-all duration-300 ease-out"
-                />
               </svg>
+            ) : (
+              <div className="flex flex-col items-center">
+                <svg
+                  viewBox="0 0 270 192"
+                  className="h-44 w-full max-w-xs overflow-visible"
+                  role="img"
+                  aria-label={`${model.name} 4-factor radar chart`}
+                >
+                  {[25, 50, 75, 100].map((pct) => {
+                    const pts = AXES.map((ax) => {
+                      const [x, y] = polarPoint(rCx, rCy, (pct / 100) * rMax, ax.angleDeg);
+                      return `${x.toFixed(1)},${y.toFixed(1)}`;
+                    }).join(" ");
+                    return (
+                      <polygon
+                        key={pct}
+                        points={pts}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeOpacity={0.14}
+                      />
+                    );
+                  })}
+                  {AXES.map((ax) => {
+                    const [x2, y2] = polarPoint(rCx, rCy, rMax, ax.angleDeg);
+                    const [lx, ly] = polarPoint(rCx, rCy, rMax + 18, ax.angleDeg);
+                    return (
+                      <g key={ax.key}>
+                        <line
+                          x1={rCx}
+                          y1={rCy}
+                          x2={x2}
+                          y2={y2}
+                          stroke="currentColor"
+                          strokeOpacity={0.16}
+                        />
+                        <text
+                          x={lx}
+                          y={ly + 3}
+                          textAnchor="middle"
+                          className="fill-muted-foreground font-mono text-[9px]"
+                        >
+                          {ax.shortLabel}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <polygon
+                    points={avgPolygon}
+                    fill="rgba(148, 163, 184, 0.14)"
+                    stroke="#94a3b8"
+                    strokeDasharray="3 3"
+                    strokeWidth={1.5}
+                  />
+                  <polygon
+                    points={modelPolygon}
+                    fill={palette.fill}
+                    stroke={palette.stroke}
+                    strokeWidth={2}
+                    className="transition-all duration-300 ease-out"
+                  />
+                </svg>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3 sm:col-span-5">
+            <div className="space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Delta vs. Top-5 Avg
+              </div>
+              {AXES.map((ax) => {
+                const val = model.breakdown[ax.key];
+                const diff = Math.round((val - avgBreakdown[ax.key]) * 10) / 10;
+                return (
+                  <div key={ax.key} className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">{ax.label}</span>
+                    <span className="font-mono tabular-nums">
+                      <strong className="text-foreground">{val}</strong>{" "}
+                      <span
+                        className={`text-[10px] ${
+                          diff >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-amber-600 dark:text-amber-400"
+                        }`}
+                      >
+                        {diff >= 0 ? `+${diff}` : diff}
+                      </span>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          )}
+
+            <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px]">
+              <span className="font-mono text-muted-foreground">
+                {pulls} calls · {successRate} ok
+              </span>
+              {smokePassed ? (
+                <Badge variant="success" className="gap-1 px-1.5 py-0 font-mono text-[9px]">
+                  <CheckCircle2 className="h-2.5 w-2.5" /> Verified
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="gap-1 px-1.5 py-0 font-mono text-[9px]">
+                  <ShieldCheck className="h-2.5 w-2.5" /> Unverified
+                </Badge>
+              )}
+            </div>
+          </div>
         </div>
 
         {model.description && (
-          <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
             {cleanDescription(model.description)}
           </p>
         )}
