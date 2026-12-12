@@ -141,7 +141,7 @@ async def _hardening_middleware(request: Request, call_next: Any) -> Response:
 
 _REQUIRED_PAYLOAD_KEYS = {"model", "messages", "stream", "stream_options", "max_tokens"}
 _ESCALATION_ROLES = {"router/reasoning", "router/plan"}
-_TRANSIENT_STATUS_CODES = {502, 503, 504}
+_TRANSIENT_STATUS_CODES = {429, 502, 503, 504}
 _UI_DIR = Path(__file__).resolve().parent / "ui"
 _UI_DIST_HTML = _UI_DIR / "dist" / "index.html"
 _UI_FALLBACK_HTML = _UI_DIR / "index.html"
@@ -240,8 +240,22 @@ def _resolve_payload(body: dict[str, Any]) -> tuple[dict[str, Any], str, bool, l
         if profile.prompt_caching and "messages" in payload:
             payload["messages"] = _apply_prompt_caching(payload["messages"])
 
-        if profile.fallbacks:
-            ordered = model_cooldown.prioritize_healthy([profile.model, *profile.fallbacks])
+        effective_fallbacks = list(profile.fallbacks)
+        if requested_model == "router/free" and not effective_fallbacks:
+            cached_brain = master_brain.get_master_brain_snapshot(settings)
+            top_free = (
+                cached_brain.get("categories", {}).get("free", {}).get("top", [])
+                if isinstance(cached_brain, dict)
+                else []
+            )
+            effective_fallbacks = [
+                str(m["id"])
+                for m in top_free
+                if isinstance(m, dict) and m.get("id") and m["id"] != profile.model
+            ][:3]
+
+        if effective_fallbacks:
+            ordered = model_cooldown.prioritize_healthy([profile.model, *effective_fallbacks])
             payload["model"] = ordered[0]
             payload["models"] = ordered
             fallbacks = ordered[1:]
@@ -311,9 +325,15 @@ def _safe_json_error(resp: httpx.Response) -> dict[str, Any]:
     """Parse upstream error JSON safely without crashing on HTML/text error pages."""
     try:
         parsed = resp.json()
-        return parsed if isinstance(parsed, dict) else {"error": {"message": str(parsed)}}
+        out = parsed if isinstance(parsed, dict) else {"error": {"message": str(parsed)}}
     except ValueError:
-        return {"error": {"message": resp.text[:500] or f"Upstream HTTP {resp.status_code}"}}
+        out = {"error": {"message": resp.text[:500] or f"Upstream HTTP {resp.status_code}"}}
+    if resp.status_code == 404 and "data policy" in json.dumps(out).lower():
+        out["orp_hint"] = (
+            "OpenRouter :free models often require enabling prompt logging/training in "
+            "https://openrouter.ai/settings/privacy — or switch to router/coding / a paid route."
+        )
+    return out
 
 
 def _extract_cached_tokens(usage: dict[str, Any]) -> int:

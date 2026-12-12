@@ -558,3 +558,69 @@ def test_free_model_blocks_agentic_tool_workflows() -> None:
     )
     assert resp.status_code == 400
     assert "restricted to chat/testing only" in resp.json()["detail"]
+
+
+def test_router_free_rotates_to_master_brain_fallback_on_429(monkeypatch) -> None:
+    monkeypatch.setattr(
+        gateway.master_brain,
+        "get_master_brain_snapshot",
+        lambda _settings: {
+            "categories": {
+                "free": {
+                    "top": [
+                        {"id": "google/gemma-4-26b-a4b-it:free", "is_free": True},
+                        {"id": "qwen/qwen3-coder:free", "is_free": True},
+                    ]
+                }
+            }
+        },
+    )
+    seen_models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_models.append(body["model"])
+        if len(seen_models) == 1:
+            return httpx.Response(429, json={"error": {"message": "Rate limit exceeded"}})
+        return httpx.Response(
+            200,
+            json={
+                "id": "gen-free-fb",
+                "model": body["model"],
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.0},
+            },
+        )
+
+    monkeypatch.setattr(gateway.app.state, "upstream_transport", httpx.MockTransport(handler))
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={"model": "router/free", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert resp.status_code == 200
+    assert seen_models == ["openrouter/free", "google/gemma-4-26b-a4b-it:free"]
+
+
+def test_free_data_policy_404_includes_actionable_hint(monkeypatch) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            404,
+            json={"error": {"message": "No endpoints found matching your data policy"}},
+        )
+
+    monkeypatch.setattr(gateway.app.state, "upstream_transport", httpx.MockTransport(handler))
+    headers = {"Authorization": f"Bearer {gateway.settings.gateway_api_key}"}
+    resp = _request(
+        "POST",
+        "/v1/chat/completions",
+        headers=headers,
+        json={
+            "model": "qwen/qwen3-coder:free",
+            "messages": [{"role": "user", "content": "hi"}],
+        },
+    )
+    assert resp.status_code == 404
+    assert "openrouter.ai/settings/privacy" in resp.json()["orp_hint"]
