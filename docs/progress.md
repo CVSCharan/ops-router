@@ -132,6 +132,9 @@
 - [x] **M17e (Frontend Test Expansion & `v0.5.3` Release):** Added `FinOpsInsights.test.tsx` & `SettingsDialog.test.tsx` (`7` Vitest files / `10` passed, `96` pytest passed), bumped `pyproject.toml` to `0.5.3`, promoted `CHANGELOG.md` `[0.5.3]`, and tagged `v0.5.3`.
 - [x] **M17f (Top Picks Top-Split + Bottom-Grid Layout):** Moved `TopModelInspector` to the **right** (`lg:col-span-7`, `slide-in-from-right-4`) beside the selected card + `#1`–`#5` rank switcher (`lg:col-span-5`), placed all unselected models in a responsive bottom `Other Top Picks` grid (`sm:grid-cols-2 xl:grid-cols-4`), and cleaned Markdown syntax from preview descriptions.
 
+### Phase 18: What-If Cost Simulator & Release Wheel Automation (Completed)
+- [x] **M18 (Request Log What-If Simulator & Release Wheel CI):** Added per-row **What-If Cost Simulator** (`FinOpsLedger.tsx`, `FinOpsLedger.test.tsx`) and `.github/workflows/release.yml` for automated `uv build` wheel/sdist GitHub Releases (`11` Vitest + `96` pytest passed).
+
 ---
 
 ## Decision Log

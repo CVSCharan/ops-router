@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Request Log What-If Cost Simulator (`FinOpsLedger.tsx`):** Added a per-row `Calculator` action in **Usage & Budget → Request Log** that compares the logged request's exact input/output tokens against Top Code & Free models in `$ USD` / `₹ INR` (`FinOpsLedger.test.tsx`, `11` Vitest passed).
+- **Release Wheel Workflow (`.github/workflows/release.yml`):** Added automated `v*` GitHub Release workflow that builds `web/`, verifies `ruff` + `pytest`, builds `.whl`/`.tar.gz` via `uv build`, and attaches artifacts to the release.
+
 ### Changed
 - **Top Picks Top-Split + Bottom-Grid Layout (`CatalogBrainView.tsx`, `TopModelInspector.tsx`):** Moved the selected model's `TopModelInspector` details & graph panel to the **right** (`lg:col-span-7`, `slide-in-from-right-4`) paired with the selected card + `#1`–`#5` quick-switch bar on the **left** (`lg:col-span-5`), placed all unselected models into a balanced **Bottom Section** (`1 → 2 → 4` responsive grid) with zero empty space, and stripped raw Markdown links/formatting from model descriptions.
 
