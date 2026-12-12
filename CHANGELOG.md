@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-12
+
+### Added
+- **Full-Stack Compiled UI Bundle E2E Test (`tests/test_e2e_bundle.py`):** Verifies `GET /` serves the compiled React SPA, `/assets/*` returns `200` with `immutable` cache headers, `/health` is `ok`, and `/api/*` enforces Bearer auth + `no-store` (`97` pytest + `11` Vitest passed).
+
 ### Added
 - **Request Log What-If Cost Simulator (`FinOpsLedger.tsx`):** Added a per-row `Calculator` action in **Usage & Budget → Request Log** that compares the logged request's exact input/output tokens against Top Code & Free models in `$ USD` / `₹ INR` (`FinOpsLedger.test.tsx`, `11` Vitest passed).
 - **Release Wheel Workflow (`.github/workflows/release.yml`):** Added automated `v*` GitHub Release workflow that builds `web/`, verifies `ruff` + `pytest`, builds `.whl`/`.tar.gz` via `uv build`, and attaches artifacts to the release.

@@ -135,6 +135,9 @@
 ### Phase 18: What-If Cost Simulator & Release Wheel Automation (Completed)
 - [x] **M18 (Request Log What-If Simulator & Release Wheel CI):** Added per-row **What-If Cost Simulator** (`FinOpsLedger.tsx`, `FinOpsLedger.test.tsx`) and `.github/workflows/release.yml` for automated `uv build` wheel/sdist GitHub Releases (`11` Vitest + `96` pytest passed).
 
+### Phase 19: Full-Stack Bundle E2E & `v0.5.4` Release (Completed)
+- [x] **M19 (Full-Stack Bundle E2E & `v0.5.4` Wheel Release):** Added `tests/test_e2e_bundle.py` (`97` pytest + `11` Vitest passed), bumped `pyproject.toml` + `uv.lock` to `0.5.4`, promoted `CHANGELOG.md` `[0.5.4]`, and tagged `v0.5.4` to trigger `.github/workflows/release.yml`.
+
 ---
 
 ## Decision Log
