@@ -326,6 +326,9 @@ export interface ModelEndpointItem {
   status?: number | null;
   context_length: number;
   max_completion_tokens?: number | null;
+  uptime_last_30m?: number | null;
+  latency_last_30m?: Record<string, number> | number | null;
+  throughput_last_30m?: Record<string, number> | number | null;
   prompt_usd_1m: number;
   completion_usd_1m: number;
   prompt_inr_1m: number;

@@ -39,3 +39,11 @@ def test_compiled_ui_bundle_and_assets_served(tmp_path: Path, monkeypatch) -> No
     spend = client.get("/api/spend", headers={"Authorization": "Bearer e2e-test-key"})
     assert spend.status_code == 200
     assert "no-store" in spend.headers.get("cache-control", "")
+
+    # /api/master-brain/endpoints route is registered and returns 200 (never 404)
+    ep = client.get(
+        "/api/master-brain/endpoints?model=invalid",
+        headers={"Authorization": "Bearer e2e-test-key"},
+    )
+    assert ep.status_code == 200
+    assert ep.json() == {"model": "invalid", "endpoints": []}

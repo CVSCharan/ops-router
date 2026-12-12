@@ -14,6 +14,8 @@ import {
   Server,
   ShieldCheck,
   Sparkles,
+  Terminal,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   apiFetch,
   formatCost,
@@ -93,6 +96,13 @@ const SCORE_AXES: Array<{
 function polarPoint(cx: number, cy: number, radius: number, angleDeg: number): [number, number] {
   const rad = (angleDeg * Math.PI) / 180;
   return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)];
+}
+
+function fmtStat(val: Record<string, number> | number | null | undefined, suffix: string): string {
+  if (val == null) return "—";
+  if (typeof val === "number") return `${Math.round(val)}${suffix}`;
+  const p50 = val.p50 ?? val.median ?? val.avg;
+  return p50 != null ? `${Math.round(p50)}${suffix}` : "—";
 }
 
 export function ModelDetailPage({
@@ -321,6 +331,20 @@ export function ModelDetailPage({
                   Released {releaseDate}
                 </span>
               )}
+              {smokePassed ? (
+                <>
+                  <Badge variant="success" className="gap-1 font-mono text-[10px]">
+                    <CheckCircle2 className="h-3 w-3" /> Verified
+                  </Badge>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {successRate}
+                  </Badge>
+                </>
+              ) : (
+                <Badge variant="outline" className="gap-1 font-mono text-[10px]">
+                  <ShieldCheck className="h-3 w-3" /> Not Verified
+                </Badge>
+              )}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">{model.name}</h1>
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
@@ -399,7 +423,21 @@ export function ModelDetailPage({
         </div>
       </header>
 
-      <Card>
+      <Tabs defaultValue="overview" className="space-y-4">
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto sm:grid-cols-none">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="providers">
+            Providers{endpoints.length > 0 ? ` (${endpoints.length})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
+          <TabsTrigger value="api" className="gap-1.5">
+            <Terminal className="h-3.5 w-3.5" />
+            API &amp; Code
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
@@ -454,8 +492,7 @@ export function ModelDetailPage({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-        <Card className="flex h-full flex-col justify-between lg:col-span-7">
+      <Card>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
               <CardTitle>Weighted Score Breakdown</CardTitle>
@@ -666,163 +703,295 @@ export function ModelDetailPage({
             </div>
           </CardContent>
         </Card>
-
-        <Card className="flex h-full flex-col justify-between lg:col-span-5">
-          <CardHeader className="flex flex-row items-start justify-between gap-2">
-            <div className="space-y-1">
-              <CardTitle>Gateway Telemetry &amp; Verification</CardTitle>
-              <CardDescription>
-                Live calls, fallbacks, and 4-case verification recorded in local SQLite.
-              </CardDescription>
-            </div>
-            {smokePassed ? (
-              <Badge variant="success" className="gap-1 font-mono text-[10px]">
-                <CheckCircle2 className="h-3 w-3" /> Verified
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="gap-1 font-mono text-[10px]">
-                <ShieldCheck className="h-3 w-3" /> Not Verified
-              </Badge>
-            )}
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-lg bg-muted/35 px-3 py-2">
-                <div className="text-[11px] text-muted-foreground">Calls</div>
-                <div className="font-mono text-sm font-semibold tabular-nums">{pulls}</div>
-              </div>
-              <div className="rounded-lg bg-muted/35 px-3 py-2">
-                <div className="text-[11px] text-muted-foreground">Success</div>
-                <div className="font-mono text-sm font-semibold tabular-nums">{successRate}</div>
-              </div>
-              <div className="rounded-lg bg-muted/35 px-3 py-2">
-                <div className="text-[11px] text-muted-foreground">Fallbacks</div>
-                <div className="font-mono text-sm font-semibold tabular-nums">
-                  {model.local_telemetry?.fallbacks ?? 0}
-                </div>
-              </div>
-              <div className="rounded-lg bg-muted/35 px-3 py-2">
-                <div className="text-[11px] text-muted-foreground">Loops</div>
-                <div className="font-mono text-sm font-semibold tabular-nums">
-                  {model.local_telemetry?.loops ?? 0}
-                </div>
-              </div>
-            </div>
-            {apiKey && (
-              <div className="flex justify-end pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={smokeBusy}
-                  onClick={() => void runSmokeTest()}
-                >
-                  {smokeBusy ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <FlaskConical className="h-3.5 w-3.5 text-emerald-500" />
-                  )}
-                  {smokeBusy ? "Verifying Model..." : "Run Model Verification"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {(loadingEndpoints || endpoints.length > 0) && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Server className="h-4 w-4 text-primary" />
-              Live OpenRouter Hosting Providers ({endpoints.length})
-            </CardTitle>
+            <CardTitle>Specifications &amp; Parameters</CardTitle>
             <CardDescription>
-              Upstream providers, quantization, context limits, and per-1M pricing from OpenRouter.
+              Modalities, tokenizer, and OpenRouter API parameters advertised by this model.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            {loadingEndpoints && endpoints.length === 0 ? (
-              <div className="text-xs text-muted-foreground">Fetching live endpoints...</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Provider</TableHead>
-                    <TableHead>Quantization</TableHead>
-                    <TableHead>Context</TableHead>
-                    <TableHead>In / 1M ({currency})</TableHead>
-                    <TableHead>Out / 1M ({currency})</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {endpoints.map((ep, idx) => (
-                    <TableRow key={`${ep.provider_name}-${idx}`}>
-                      <TableCell className="text-xs font-medium">{ep.provider_name}</TableCell>
-                      <TableCell className="font-mono text-xs">{ep.quantization}</TableCell>
-                      <TableCell className="font-mono text-xs">{fmtTokens(ep.context_length)}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {formatPrice1M(ep.prompt_usd_1m, ep.prompt_inr_1m, currency, usdInrRate)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {formatPrice1M(
-                          ep.completion_usd_1m,
-                          ep.completion_inr_1m,
-                          currency,
-                          usdInrRate,
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+          <CardContent className="space-y-4 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="font-mono text-[11px]">
+                Input: {(model.input_modalities ?? ["text"]).join(", ")}
+              </Badge>
+              <Badge variant="outline" className="font-mono text-[11px]">
+                Output: {(model.output_modalities ?? ["text"]).join(", ")}
+              </Badge>
+              {model.tokenizer && (
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Tokenizer: {model.tokenizer}
+                </Badge>
+              )}
+              {(model.cache_read_usd_1m ?? 0) > 0 && (
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Cache Read/1M:{" "}
+                  {formatPrice1M(model.cache_read_usd_1m, model.cache_read_inr_1m, currency, usdInrRate)}
+                </Badge>
+              )}
+              {model.is_moderated && (
+                <Badge variant="secondary" className="font-mono text-[11px]">
+                  Moderated
+                </Badge>
+              )}
+            </div>
+            {model.supported_parameters.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {model.supported_parameters.map((param) => (
+                  <Badge key={param} variant="secondary" className="font-mono text-[10px]">
+                    {param}
+                  </Badge>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
-      )}
+        </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Specifications &amp; Parameters</CardTitle>
-          <CardDescription>
-            Modalities, tokenizer, and OpenRouter API parameters advertised by this model.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono text-[11px]">
-              Input: {(model.input_modalities ?? ["text"]).join(", ")}
-            </Badge>
-            <Badge variant="outline" className="font-mono text-[11px]">
-              Output: {(model.output_modalities ?? ["text"]).join(", ")}
-            </Badge>
-            {model.tokenizer && (
-              <Badge variant="outline" className="font-mono text-[11px]">
-                Tokenizer: {model.tokenizer}
-              </Badge>
-            )}
-            {(model.cache_read_usd_1m ?? 0) > 0 && (
-              <Badge variant="outline" className="font-mono text-[11px]">
-                Cache Read/1M:{" "}
-                {formatPrice1M(model.cache_read_usd_1m, model.cache_read_inr_1m, currency, usdInrRate)}
-              </Badge>
-            )}
-            {model.is_moderated && (
-              <Badge variant="secondary" className="font-mono text-[11px]">
-                Moderated
-              </Badge>
-            )}
-          </div>
-          {model.supported_parameters.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {model.supported_parameters.map((param) => (
-                <Badge key={param} variant="secondary" className="font-mono text-[10px]">
-                  {param}
+        <TabsContent value="providers" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-primary" />
+                  OpenRouter Routing Variants
+                </CardTitle>
+                <CardDescription>
+                  Append <code className="font-mono">:nitro</code> for highest throughput or{" "}
+                  <code className="font-mono">:floor</code> for lowest per-token price.
+                </CardDescription>
+              </div>
+              {onUseInChat && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 font-mono text-xs"
+                    onClick={() => onUseInChat(`${model.id}:nitro`)}
+                  >
+                    <Zap className="h-3.5 w-3.5 text-amber-500" />
+                    Use :nitro
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 font-mono text-xs"
+                    onClick={() => onUseInChat(`${model.id}:floor`)}
+                  >
+                    <Scale className="h-3.5 w-3.5 text-emerald-500" />
+                    Use :floor
+                  </Button>
+                </div>
+              )}
+            </CardHeader>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Server className="h-4 w-4 text-primary" />
+                Live OpenRouter Hosting Providers ({endpoints.length})
+              </CardTitle>
+              <CardDescription>
+                Upstream providers, quantization, context limits, 30m uptime/latency/throughput, and per-1M pricing.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingEndpoints && endpoints.length === 0 ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Fetching live endpoints...
+                </div>
+              ) : endpoints.length === 0 ? (
+                <div className="text-xs text-muted-foreground">
+                  No per-provider endpoint breakdown returned by OpenRouter for{" "}
+                  <code className="font-mono">{model.id}</code>.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Provider</TableHead>
+                        <TableHead>Quantization</TableHead>
+                        <TableHead>Context</TableHead>
+                        <TableHead>Uptime</TableHead>
+                        <TableHead>Latency</TableHead>
+                        <TableHead>Throughput</TableHead>
+                        <TableHead>In / 1M ({currency})</TableHead>
+                        <TableHead>Out / 1M ({currency})</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {endpoints.map((ep, idx) => (
+                        <TableRow key={`${ep.provider_name}-${idx}`}>
+                          <TableCell className="text-xs font-medium">{ep.provider_name}</TableCell>
+                          <TableCell className="font-mono text-xs">{ep.quantization}</TableCell>
+                          <TableCell className="font-mono text-xs">{fmtTokens(ep.context_length)}</TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {fmtStat(ep.uptime_last_30m, "%")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {fmtStat(ep.latency_last_30m, "ms")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {fmtStat(ep.throughput_last_30m, " t/s")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {formatPrice1M(ep.prompt_usd_1m, ep.prompt_inr_1m, currency, usdInrRate)}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {formatPrice1M(
+                              ep.completion_usd_1m,
+                              ep.completion_inr_1m,
+                              currency,
+                              usdInrRate,
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="telemetry" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div className="space-y-1">
+                <CardTitle>Gateway Telemetry &amp; Verification</CardTitle>
+                <CardDescription>
+                  Live calls, fallbacks, and 4-case verification recorded in local SQLite.
+                </CardDescription>
+              </div>
+              {smokePassed ? (
+                <Badge variant="success" className="gap-1 font-mono text-[10px]">
+                  <CheckCircle2 className="h-3 w-3" /> Verified
                 </Badge>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              ) : (
+                <Badge variant="outline" className="gap-1 font-mono text-[10px]">
+                  <ShieldCheck className="h-3 w-3" /> Not Verified
+                </Badge>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="rounded-lg bg-muted/35 px-3 py-2">
+                  <div className="text-[11px] text-muted-foreground">Calls</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">{pulls}</div>
+                </div>
+                <div className="rounded-lg bg-muted/35 px-3 py-2">
+                  <div className="text-[11px] text-muted-foreground">Success</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">{successRate}</div>
+                </div>
+                <div className="rounded-lg bg-muted/35 px-3 py-2">
+                  <div className="text-[11px] text-muted-foreground">Fallbacks</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {model.local_telemetry?.fallbacks ?? 0}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-muted/35 px-3 py-2">
+                  <div className="text-[11px] text-muted-foreground">Loops</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {model.local_telemetry?.loops ?? 0}
+                  </div>
+                </div>
+              </div>
+              {apiKey && (
+                <div className="flex justify-end pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={smokeBusy}
+                    onClick={() => void runSmokeTest()}
+                  >
+                    {smokeBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <FlaskConical className="h-3.5 w-3.5 text-emerald-500" />
+                    )}
+                    {smokeBusy ? "Verifying Model..." : "Run Model Verification"}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="api" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div className="space-y-1">
+                <CardTitle>cURL (ORP Gateway)</CardTitle>
+                <CardDescription>
+                  Route through your local gateway with spend tracking, caching, and Loop Guard.
+                </CardDescription>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs"
+                onClick={() => {
+                  const snippet = `curl http://127.0.0.1:4000/v1/chat/completions \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer $OPENROUTER_API_KEY" \\\n  -d '{\n    "model": "${model.id}",\n    "messages": [{"role": "user", "content": "Hello"}]\n  }'`;
+                  void navigator.clipboard.writeText(snippet);
+                  toast.success("Copied cURL snippet");
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <pre className="overflow-x-auto rounded-xl border border-border/70 bg-muted/30 p-3.5 font-mono text-[11px] leading-relaxed text-foreground">
+{`curl http://127.0.0.1:4000/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $OPENROUTER_API_KEY" \\
+  -d '{
+    "model": "${model.id}",
+    "messages": [{"role": "user", "content": "Hello"}]
+  }'`}
+              </pre>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div className="space-y-1">
+                <CardTitle>Python (OpenAI SDK)</CardTitle>
+                <CardDescription>
+                  Drop-in OpenAI-compatible client pointed at <code className="font-mono">http://127.0.0.1:4000/v1</code>.
+                </CardDescription>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs"
+                onClick={() => {
+                  const snippet = `from openai import OpenAI\n\nclient = OpenAI(base_url="http://127.0.0.1:4000/v1", api_key="orp-local")\nresp = client.chat.completions.create(\n    model="${model.id}",\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(resp.choices[0].message.content)`;
+                  void navigator.clipboard.writeText(snippet);
+                  toast.success("Copied Python snippet");
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <pre className="overflow-x-auto rounded-xl border border-border/70 bg-muted/30 p-3.5 font-mono text-[11px] leading-relaxed text-foreground">
+{`from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:4000/v1", api_key="orp-local")
+resp = client.chat.completions.create(
+    model="${model.id}",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+print(resp.choices[0].message.content)`}
+              </pre>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

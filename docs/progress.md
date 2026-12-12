@@ -144,6 +144,7 @@
 - [x] **M20b (`ModelDetailPage` Live Providers & `v0.5.5` Release):** Added **Live OpenRouter Hosting Providers** table (`Provider`, `Quantization`, `Context`, `In/Out 1M`) to `ModelDetailPage.tsx`, synced `CHANGELOG.md` `[0.5.5]`, bumped `pyproject.toml` + `uv.lock` to `0.5.5`, and tagged `v0.5.5`.
 - [x] **M20c (5-Model Trading Chart, Hover Highlighting & Equal-Height Split):** Added default multi-series **Trading Chart** across all 5 Top models in `TopModelInspector.tsx`, linked left-leaderboard hover (`hoveredModelId`) to live curve & delta highlighting, and matched left/right column heights (`items-stretch`, `flex-1`, `h-full`, `12` Vitest + `99` pytest passed).
 - [x] **M20d (`ModelDetailPage` SVG Graph Aesthetics):** Replaced plain bars on `ModelDetailPage.tsx` with the **Dotted-Matrix Battery & 4-Factor Radar** SVG card (`lg:col-span-7`) matched to `Gateway Telemetry & Verification` (`lg:col-span-5`, `items-stretch`), and cleaned Markdown syntax from descriptions.
+- [x] **M20e (OpenRouter-Style 4-Tab `ModelDetailPage` & 30m Endpoint Telemetry):** Added 4 sub-tabs (`Overview`, `Providers`, `Telemetry`, `API & Code`) with `:nitro`/`:floor` routing buttons, 30m `uptime_last_30m`/`latency_last_30m`/`throughput_last_30m` columns in `src/master_brain.py`, copyable `cURL` & `Python OpenAI SDK` snippets, and `/api/master-brain/endpoints` regression coverage in `tests/test_e2e_bundle.py` (`12` Vitest + `99` pytest passed).
 
 ---
 
