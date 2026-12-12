@@ -1,8 +1,9 @@
 [project]
 name = "orp-gateway"
 version = "0.5.3"
-description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
-readme = "docs/README.md"
+description = "Local smart-routing AI gateway (OpenAI, Anthropic, Responses API) with FinOps budget caps, Loop Guard, and embedded Web UI backed by OpenRouter"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
@@ -13,6 +14,11 @@ dependencies = [
     "pyyaml>=6.0.2",
     "uvicorn[standard]>=0.32.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/CVSCharan/orp-gateway"
+Repository = "https://github.com/CVSCharan/orp-gateway"
+Changelog = "https://github.com/CVSCharan/orp-gateway/blob/main/CHANGELOG.md"
 
 [project.scripts]
 orp-gateway = "src.cli:main"
