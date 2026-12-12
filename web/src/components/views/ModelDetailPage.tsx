@@ -30,7 +30,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   apiFetch,
   formatCost,
@@ -117,6 +116,9 @@ export function ModelDetailPage({
   const { apiKey, currency, masterBrain, refreshAll, setBrainSubTab } = useGateway();
   const [presetId, setPresetId] = useState("coding");
   const [graphTab, setGraphTab] = useState<"battery" | "radar">("battery");
+  const [activeSection, setActiveSection] = useState<
+    "overview" | "providers" | "telemetry" | "specs" | "api"
+  >("overview");
   const [smokeBusy, setSmokeBusy] = useState(false);
   const [endpointState, setEndpointState] = useState<{
     modelId: string;
@@ -331,20 +333,6 @@ export function ModelDetailPage({
                   Released {releaseDate}
                 </span>
               )}
-              {smokePassed ? (
-                <>
-                  <Badge variant="success" className="gap-1 font-mono text-[10px]">
-                    <CheckCircle2 className="h-3 w-3" /> Verified
-                  </Badge>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    {successRate}
-                  </Badge>
-                </>
-              ) : (
-                <Badge variant="outline" className="gap-1 font-mono text-[10px]">
-                  <ShieldCheck className="h-3 w-3" /> Not Verified
-                </Badge>
-              )}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">{model.name}</h1>
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
@@ -423,21 +411,128 @@ export function ModelDetailPage({
         </div>
       </header>
 
-      <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto sm:grid-cols-none">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="providers">
-            Providers{endpoints.length > 0 ? ` (${endpoints.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
-          <TabsTrigger value="api" className="gap-1.5">
-            <Terminal className="h-3.5 w-3.5" />
-            API &amp; Code
-          </TabsTrigger>
-        </TabsList>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+          <Card className="border-border/80">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                On This Page
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 pt-0">
+              {(
+                [
+                  { id: "overview", label: "Overview & Cost", icon: Calculator },
+                  {
+                    id: "providers",
+                    label: `Hosting Providers${endpoints.length > 0 ? ` (${endpoints.length})` : ""}`,
+                    icon: Server,
+                  },
+                  { id: "telemetry", label: "Gateway Telemetry", icon: ShieldCheck },
+                  { id: "specs", label: "Specs & Parameters", icon: Sparkles },
+                  { id: "api", label: "API & Code Snippets", icon: Terminal },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      document
+                        .getElementById(`section-${item.id}`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      isActive
+                        ? "border border-primary/25 bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-3.5 w-3.5" />
+                      {item.label}
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
 
-        <TabsContent value="overview" className="space-y-4">
-          <Card>
+          <Card className="border-border/80">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Quick Routing &amp; Economics
+              </CardTitle>
+              <CardDescription className="text-[11px]">
+                Launch this model directly or append OpenRouter speed/price modifiers.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-0 text-xs">
+              <div className="rounded-lg border border-border/70 bg-muted/25 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{preset.label}</span>
+                  <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatCost(estTotalUsd, currency, usdInrRate)}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Cache Read / 1M</span>
+                  <span className="font-mono">
+                    {(model.cache_read_usd_1m ?? 0) > 0
+                      ? formatPrice1M(
+                          model.cache_read_usd_1m,
+                          model.cache_read_inr_1m,
+                          currency,
+                          usdInrRate,
+                        )
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+
+              {onUseInChat && (
+                <div className="space-y-2">
+                  <Button
+                    size="sm"
+                    className="w-full gap-1.5"
+                    onClick={() => onUseInChat(model.id)}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Open in Chat
+                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 font-mono text-[11px]"
+                      onClick={() => onUseInChat(`${model.id}:nitro`)}
+                    >
+                      <Zap className="h-3 w-3 text-amber-500" />
+                      :nitro
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 font-mono text-[11px]"
+                      onClick={() => onUseInChat(`${model.id}:floor`)}
+                    >
+                      <Scale className="h-3 w-3 text-emerald-500" />
+                      :floor
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+
+        <div className="space-y-6 lg:col-span-8">
+          <section id="section-overview" className="scroll-mt-20 space-y-4">
+            <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
@@ -703,7 +798,7 @@ export function ModelDetailPage({
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card id="section-specs" className="scroll-mt-20">
           <CardHeader>
             <CardTitle>Specifications &amp; Parameters</CardTitle>
             <CardDescription>
@@ -746,9 +841,9 @@ export function ModelDetailPage({
             )}
           </CardContent>
         </Card>
-        </TabsContent>
+          </section>
 
-        <TabsContent value="providers" className="space-y-4">
+          <section id="section-providers" className="scroll-mt-20 space-y-4">
           <Card>
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
@@ -856,9 +951,9 @@ export function ModelDetailPage({
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+          </section>
 
-        <TabsContent value="telemetry" className="space-y-4">
+          <section id="section-telemetry" className="scroll-mt-20 space-y-4">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-2">
               <div className="space-y-1">
@@ -919,9 +1014,9 @@ export function ModelDetailPage({
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+          </section>
 
-        <TabsContent value="api" className="space-y-4">
+          <section id="section-api" className="scroll-mt-20 space-y-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <div className="space-y-1">
@@ -1018,8 +1113,9 @@ print(resp.choices[0].message.content)`}
               </pre>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
