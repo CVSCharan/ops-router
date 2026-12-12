@@ -98,12 +98,12 @@ function MiniFlowSvg({ source, route }: { source: string; route: string }) {
       <text x="60" y="23" textAnchor="middle" className="fill-foreground text-[10px] font-mono">
         {source}
       </text>
-      <path d="M118 20 H148" stroke="#10b981" strokeWidth="1.5" strokeDasharray="3 2" />
-      <rect x="150" y="7" width="76" height="26" rx="6" className="fill-card" stroke="#10b981" strokeOpacity="0.6" />
-      <text x="188" y="23" textAnchor="middle" className="fill-emerald-500 text-[10px] font-mono font-semibold">
+      <path d="M118 20 H148" stroke="var(--primary)" strokeWidth="1.5" strokeDasharray="3 2" />
+      <rect x="150" y="7" width="76" height="26" rx="6" className="fill-card" stroke="var(--primary)" strokeOpacity="0.6" />
+      <text x="188" y="23" textAnchor="middle" className="fill-primary text-[10px] font-mono font-semibold">
         :4000/v1
       </text>
-      <path d="M230 20 H258" stroke="#10b981" strokeWidth="1.5" />
+      <path d="M230 20 H258" stroke="var(--primary)" strokeWidth="1.5" />
       <rect x="260" y="7" width="94" height="26" rx="6" className="fill-card stroke-border" />
       <text x="307" y="23" textAnchor="middle" className="fill-muted-foreground text-[10px] font-mono">
         {route}
@@ -115,7 +115,7 @@ function MiniFlowSvg({ source, route }: { source: string; route: string }) {
 function StepRow({ num, title, body }: { num: string; title: string; body: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-5 w-6 shrink-0 items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 font-mono text-[10px] font-semibold text-emerald-500">
+      <span className="mt-0.5 flex h-5 w-6 shrink-0 items-center justify-center rounded border border-primary/40 bg-primary/10 font-mono text-[10px] font-semibold text-primary">
         {num}
       </span>
       <div className="space-y-0.5 text-xs">
@@ -182,12 +182,12 @@ export function ConnectGuide() {
 
             <path
               d="M204 60 H266"
-              stroke="#10b981"
+              stroke="var(--primary)"
               strokeWidth="2"
               strokeDasharray="4 3"
               strokeLinecap="round"
             />
-            <circle cx="266" cy="60" r="3.5" fill="#10b981" />
+            <circle cx="266" cy="60" r="3.5" fill="var(--primary)" />
 
             <rect
               x="272"
@@ -196,7 +196,7 @@ export function ConnectGuide() {
               height="96"
               rx="10"
               className="fill-card"
-              stroke="#10b981"
+              stroke="var(--primary)"
               strokeOpacity="0.6"
               strokeWidth="1.5"
             />
@@ -215,11 +215,11 @@ export function ConnectGuide() {
 
             <path
               d="M504 60 H564"
-              stroke="#10b981"
+              stroke="var(--primary)"
               strokeWidth="2"
               strokeLinecap="round"
             />
-            <circle cx="564" cy="60" r="3.5" fill="#10b981" />
+            <circle cx="564" cy="60" r="3.5" fill="var(--primary)" />
 
             <rect x="570" y="20" width="180" height="80" rx="10" className="fill-card stroke-border" />
             <text x="588" y="48" className="fill-foreground text-[12px] font-semibold">

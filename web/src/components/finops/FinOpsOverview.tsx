@@ -55,7 +55,7 @@ export function FinOpsOverview({
             <div className="text-2xl font-bold font-mono">{formatCost(spent, currency, rate)}</div>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary">
               <div
-                className={`h-full transition-all ${spent >= soft ? "bg-amber-500" : "bg-emerald-500"}`}
+                className={`h-full transition-all ${spent >= soft ? "bg-amber-500" : "bg-primary"}`}
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -170,7 +170,7 @@ export function FinOpsOverview({
                         width={Math.max(10, slot - 8)}
                         height={h}
                         rx={4}
-                        className="fill-emerald-500/80 hover:fill-emerald-400 transition-colors"
+                        className="fill-primary/80 hover:fill-primary transition-colors"
                       >
                         <title>{`${d.date}: $${d.cost_usd.toFixed(4)} (${d.requests} reqs)`}</title>
                       </rect>

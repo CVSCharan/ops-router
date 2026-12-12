@@ -331,11 +331,11 @@ function GatewayShell() {
               }}
               className={
                 tab === "chat"
-                  ? "mb-2.5 w-full justify-start gap-2 border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-foreground hover:bg-emerald-500/15"
+                  ? "mb-2.5 w-full justify-start gap-2 border border-primary/25 bg-primary/10 text-xs font-medium text-foreground hover:bg-primary/15"
                   : "mb-2.5 w-full justify-start gap-2 text-xs font-medium"
               }
             >
-              <SquarePen className={`h-4 w-4 shrink-0 ${tab === "chat" ? "text-emerald-500" : ""}`} />
+              <SquarePen className={`h-4 w-4 shrink-0 ${tab === "chat" ? "text-primary" : ""}`} />
               New Chat
             </Button>
             <div className="flex items-center justify-between px-1">
@@ -374,7 +374,7 @@ function GatewayShell() {
                       key={c.id}
                       className={`group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${
                         isChatActive
-                          ? "bg-emerald-500/10 font-medium text-foreground"
+                          ? "bg-primary/10 font-medium text-foreground"
                           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                       }`}
                     >
@@ -387,7 +387,7 @@ function GatewayShell() {
                         className="flex min-w-0 flex-1 items-center gap-2 text-left"
                       >
                         {isStreaming ? (
-                          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
                         ) : (
                           <MessageSquare className="h-3 w-3 shrink-0 opacity-60" />
                         )}

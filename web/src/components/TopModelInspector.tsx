@@ -49,10 +49,10 @@ interface TopModelInspectorProps {
 
 const RANK_COLORS = [
   {
-    stroke: "#10b981",
-    fill: "rgba(16, 185, 129, 0.22)",
-    dot: "bg-emerald-500",
-    badge: "text-emerald-500 border-emerald-500/30 bg-emerald-500/10",
+    stroke: "var(--primary)",
+    fill: "color-mix(in oklch, var(--primary) 22%, transparent)",
+    dot: "bg-primary",
+    badge: "text-primary border-primary/30 bg-primary/10",
   },
   {
     stroke: "#0ea5e9",

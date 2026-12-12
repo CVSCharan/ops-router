@@ -665,7 +665,7 @@ export function ChatView({
                   aria-label="Override model slug"
                   className={`h-8 gap-1.5 px-2 text-xs ${
                     customModel.trim()
-                      ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      ? "border border-primary/30 bg-primary/10 text-primary"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -708,7 +708,7 @@ export function ChatView({
                       onClick={() => setRunner("hermes")}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                         runner === "hermes"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shadow-xs"
+                          ? "bg-primary/15 text-primary shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -820,7 +820,7 @@ export function ChatView({
                 >
                   <FolderPlus className="h-3.5 w-3.5" />
                   {(workspace?.workspaces?.length ?? 0) > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-semibold text-white">
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground">
                       {workspace?.workspaces?.length}
                     </span>
                   )}
@@ -840,7 +840,7 @@ export function ChatView({
                 >
                   <GitBranch className="h-3.5 w-3.5" />
                   {worktrees.length > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-semibold text-white">
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground">
                       {worktrees.length}
                     </span>
                   )}
@@ -882,7 +882,7 @@ export function ChatView({
                     href="https://openrouter.ai/models"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                    className="text-[10px] font-medium text-primary hover:underline"
                   >
                     Browse Slugs ↗
                   </a>
@@ -1032,8 +1032,8 @@ export function ChatView({
 
       <div className="mx-auto w-full max-w-3xl shrink-0 space-y-1.5">
         <div
-          className={`rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none transition-colors focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/20 space-y-2 ${
-            dragOver ? "border-emerald-500 ring-1 ring-emerald-500/40" : ""
+          className={`rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none transition-colors focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 space-y-2 ${
+            dragOver ? "border-primary ring-1 ring-primary/40" : ""
           }`}
           onDragOver={(e) => {
             e.preventDefault();
@@ -1657,7 +1657,7 @@ export function ChatView({
                     <div
                       key={w.id}
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
-                        w.active ? "border-emerald-500/50 bg-emerald-500/10" : "border-border"
+                        w.active ? "border-primary/50 bg-primary/10" : "border-border"
                       }`}
                     >
                       <button

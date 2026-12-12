@@ -25,7 +25,7 @@ export function EmptyState({
       )}
     >
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-xs">
-        <Icon className="h-4 w-4 text-emerald-500" />
+        <Icon className="h-4 w-4 text-primary" />
       </div>
       <h4 className="text-xs font-semibold tracking-tight text-foreground">{title}</h4>
       <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-muted-foreground">

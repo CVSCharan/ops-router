@@ -669,8 +669,8 @@ export function ModelDetailPage({
                       height="6"
                       patternUnits="userSpaceOnUse"
                     >
-                      <rect width="6" height="6" fill="#10b981" fillOpacity={0.14} />
-                      <circle cx="3" cy="3" r="1.45" fill="#10b981" fillOpacity={0.92} />
+                      <rect width="6" height="6" fill="var(--primary)" fillOpacity={0.14} />
+                      <circle cx="3" cy="3" r="1.45" fill="var(--primary)" fillOpacity={0.92} />
                     </pattern>
                   </defs>
                   {[0, 50, 100].map((tick) => {
@@ -713,9 +713,9 @@ export function ModelDetailPage({
                           width={barW}
                           height={132}
                           rx={7}
-                          fill="#10b981"
+                          fill="var(--primary)"
                           fillOpacity={0.04}
-                          stroke="#10b981"
+                          stroke="var(--primary)"
                           strokeOpacity={0.25}
                         />
                         <rect
@@ -726,7 +726,7 @@ export function ModelDetailPage({
                           rx={5}
                           fill="url(#detail-dot-fill)"
                         />
-                        <rect x={x + 3} y={y} width={barW - 6} height={3} rx={1.5} fill="#10b981" />
+                        <rect x={x + 3} y={y} width={barW - 6} height={3} rx={1.5} fill="var(--primary)" />
                         <text
                           x={x + barW / 2}
                           y={y - 6}
@@ -804,8 +804,9 @@ export function ModelDetailPage({
                         );
                         return `${px.toFixed(1)},${py.toFixed(1)}`;
                       }).join(" ")}
-                      fill="rgba(16, 185, 129, 0.24)"
-                      stroke="#10b981"
+                      fill="var(--primary)"
+                      fillOpacity={0.24}
+                      stroke="var(--primary)"
                       strokeWidth={2}
                     />
                   </svg>
