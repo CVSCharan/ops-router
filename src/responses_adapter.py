@@ -96,9 +96,7 @@ def responses_to_openai_request(body: dict[str, Any]) -> dict[str, Any]:
                 )
             elif itype == "function_call_output":
                 out_val = item.get("output")
-                out_text = (
-                    out_val if isinstance(out_val, str) else json.dumps(out_val or "")
-                )
+                out_text = out_val if isinstance(out_val, str) else json.dumps(out_val or "")
                 messages.append(
                     {
                         "role": "tool",

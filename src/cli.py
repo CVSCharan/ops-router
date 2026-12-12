@@ -214,9 +214,7 @@ def cmd_doctor(
             "log_tail": log_tail,
         }
         out_path = (
-            bundle_out
-            if bundle_out is not None
-            else settings.data_dir / "orp-diagnostics.json"
+            bundle_out if bundle_out is not None else settings.data_dir / "orp-diagnostics.json"
         )
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
