@@ -143,6 +143,7 @@
 - [x] **M20 (Live Provider Endpoints + Right-Half Compare + Default Cockpit):** Auto-selected `#1` on `#brain/top` (with mobile rank pills), added **`Inspect` | `Compare Top 5`** tabs in `TopModelInspector.tsx`, and added `GET /api/master-brain/endpoints` (`fetch_model_endpoints`, `test_fetch_model_endpoints_parses_providers`, `99` pytest + `11` Vitest passed).
 - [x] **M20b (`ModelDetailPage` Live Providers & `v0.5.5` Release):** Added **Live OpenRouter Hosting Providers** table (`Provider`, `Quantization`, `Context`, `In/Out 1M`) to `ModelDetailPage.tsx`, synced `CHANGELOG.md` `[0.5.5]`, bumped `pyproject.toml` + `uv.lock` to `0.5.5`, and tagged `v0.5.5`.
 - [x] **M20c (5-Model Trading Chart, Hover Highlighting & Equal-Height Split):** Added default multi-series **Trading Chart** across all 5 Top models in `TopModelInspector.tsx`, linked left-leaderboard hover (`hoveredModelId`) to live curve & delta highlighting, and matched left/right column heights (`items-stretch`, `flex-1`, `h-full`, `12` Vitest + `99` pytest passed).
+- [x] **M20d (`ModelDetailPage` SVG Graph Aesthetics):** Replaced plain bars on `ModelDetailPage.tsx` with the **Dotted-Matrix Battery & 4-Factor Radar** SVG card (`lg:col-span-7`) matched to `Gateway Telemetry & Verification` (`lg:col-span-5`, `items-stretch`), and cleaned Markdown syntax from descriptions.
 
 ---
 

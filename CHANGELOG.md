@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Individual Model Page Aesthetics (`ModelDetailPage.tsx`):** Upgraded `Weighted Score Breakdown` from plain progress bars to the interactive **Dotted-Matrix Battery & 4-Factor Radar** SVG charts (`lg:col-span-7`) paired with **Gateway Telemetry & Verification** (`lg:col-span-5`, equal-height `items-stretch`) and cleaned Markdown syntax from model descriptions.
 - **5-Model Trading Comparison Chart, Hover Highlighting & Equal-Height Split (`TopModelInspector.tsx`, `CatalogBrainView.tsx`):** Added a multi-series **Trading Chart** (default in right panel) plotting all 5 Top models simultaneously across `Paper Prior`, `Reliability`, `Capabilities`, and `Cost Eff.`, synced left-list hover (`hoveredModelId`) to highlight the hovered curve + live delta preview, and stretched both left & right halves (`items-stretch` + `flex-1` + `h-full`) to identical height (`12` Vitest + `99` pytest passed).
 
 ## [0.5.5] - 2026-12-12

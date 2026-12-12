@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  BatteryCharging,
   Calculator,
   CheckCircle2,
   ChevronRight,
@@ -8,6 +9,7 @@ import {
   FlaskConical,
   Loader2,
   MessageSquare,
+  Radar,
   Scale,
   Server,
   ShieldCheck,
@@ -66,6 +68,33 @@ function fmtDate(epochSeconds?: number | null): string | null {
   return d.toISOString().slice(0, 10);
 }
 
+function cleanDescription(raw: string): string {
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const SCORE_AXES: Array<{
+  key: keyof MasterBrainModel["breakdown"];
+  label: string;
+  shortLabel: string;
+  angleDeg: number;
+}> = [
+  { key: "paper_prior", label: "Paper Prior (35%)", shortLabel: "Paper", angleDeg: -90 },
+  { key: "local_reliability", label: "Reliability (35%)", shortLabel: "Reliab.", angleDeg: 0 },
+  { key: "capability", label: "Capabilities (15%)", shortLabel: "Capab.", angleDeg: 90 },
+  { key: "cost_efficiency", label: "Cost Eff. (15%)", shortLabel: "Cost", angleDeg: 180 },
+];
+
+function polarPoint(cx: number, cy: number, radius: number, angleDeg: number): [number, number] {
+  const rad = (angleDeg * Math.PI) / 180;
+  return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)];
+}
+
 export function ModelDetailPage({
   model,
   slug,
@@ -77,6 +106,7 @@ export function ModelDetailPage({
 }: ModelDetailPageProps) {
   const { apiKey, currency, masterBrain, refreshAll, setBrainSubTab } = useGateway();
   const [presetId, setPresetId] = useState("coding");
+  const [graphTab, setGraphTab] = useState<"battery" | "radar">("battery");
   const [smokeBusy, setSmokeBusy] = useState(false);
   const [endpointState, setEndpointState] = useState<{
     modelId: string;
@@ -329,7 +359,7 @@ export function ModelDetailPage({
 
         {model.description && (
           <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
-            {model.description}
+            {cleanDescription(model.description)}
           </p>
         )}
 
@@ -424,35 +454,220 @@ export function ModelDetailPage({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Weighted Score Breakdown</CardTitle>
-            <CardDescription>
-              How ORP Gateway ranks this model across priors, local reliability, specs, and cost.
-            </CardDescription>
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <Card className="flex h-full flex-col justify-between lg:col-span-7">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <CardTitle>Weighted Score Breakdown</CardTitle>
+              <CardDescription>
+                4-factor Master Brain profile across priors, local reliability, specs, and cost.
+              </CardDescription>
+            </div>
+            <div
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5"
+              role="group"
+              aria-label="Detail page score chart mode"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={graphTab === "battery" ? "secondary" : "ghost"}
+                aria-pressed={graphTab === "battery"}
+                onClick={() => setGraphTab("battery")}
+                className="h-6 gap-1 px-2 text-[11px]"
+              >
+                <BatteryCharging className="h-3 w-3" />
+                Battery Matrix
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={graphTab === "radar" ? "secondary" : "ghost"}
+                aria-pressed={graphTab === "radar"}
+                onClick={() => setGraphTab("radar")}
+                className="h-6 gap-1 px-2 text-[11px]"
+              >
+                <Radar className="h-3 w-3" />
+                Radar
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            {breakdownRows.map((row) => (
-              <div key={row.label} className="space-y-1">
-                <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>{row.label}</span>
-                  <span className="font-mono font-semibold tabular-nums text-foreground">
+            <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
+              {graphTab === "battery" ? (
+                <svg
+                  viewBox="0 0 360 184"
+                  className="h-44 w-full overflow-visible"
+                  role="img"
+                  aria-label={`${model.name} dotted battery matrix chart`}
+                >
+                  <defs>
+                    <pattern
+                      id="detail-dot-fill"
+                      width="6"
+                      height="6"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect width="6" height="6" fill="#10b981" fillOpacity={0.14} />
+                      <circle cx="3" cy="3" r="1.45" fill="#10b981" fillOpacity={0.92} />
+                    </pattern>
+                  </defs>
+                  {[0, 50, 100].map((tick) => {
+                    const y = 20 + 132 * (1 - tick / 100);
+                    return (
+                      <g key={tick}>
+                        <line
+                          x1={28}
+                          x2={350}
+                          y1={y}
+                          y2={y}
+                          stroke="currentColor"
+                          strokeOpacity={0.1}
+                          strokeDasharray={tick === 0 ? undefined : "3 3"}
+                        />
+                        <text
+                          x={22}
+                          y={y + 3}
+                          textAnchor="end"
+                          className="fill-muted-foreground font-mono text-[9px]"
+                        >
+                          {tick}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {SCORE_AXES.map((ax, idx) => {
+                    const val = model.breakdown[ax.key];
+                    const ratio = Math.max(0.05, Math.min(1, val / 100));
+                    const barH = 132 * ratio;
+                    const slotW = 322 / SCORE_AXES.length;
+                    const barW = 50;
+                    const x = 28 + idx * slotW + (slotW - barW) / 2;
+                    const y = 20 + 132 - barH;
+                    return (
+                      <g key={ax.key}>
+                        <rect
+                          x={x}
+                          y={20}
+                          width={barW}
+                          height={132}
+                          rx={7}
+                          fill="#10b981"
+                          fillOpacity={0.04}
+                          stroke="#10b981"
+                          strokeOpacity={0.25}
+                        />
+                        <rect
+                          x={x + 2}
+                          y={y + 2}
+                          width={barW - 4}
+                          height={Math.max(4, barH - 4)}
+                          rx={5}
+                          fill="url(#detail-dot-fill)"
+                        />
+                        <rect x={x + 3} y={y} width={barW - 6} height={3} rx={1.5} fill="#10b981" />
+                        <text
+                          x={x + barW / 2}
+                          y={y - 6}
+                          textAnchor="middle"
+                          className="fill-foreground font-mono text-[10px] font-semibold"
+                        >
+                          {val}
+                        </text>
+                        <text
+                          x={x + barW / 2}
+                          y={174}
+                          textAnchor="middle"
+                          className="fill-muted-foreground font-mono text-[10px]"
+                        >
+                          {ax.shortLabel}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              ) : (
+                <div className="flex justify-center">
+                  <svg
+                    viewBox="0 0 270 190"
+                    className="h-44 w-full max-w-xs overflow-visible"
+                    role="img"
+                    aria-label={`${model.name} 4-factor radar chart`}
+                  >
+                    {[25, 50, 75, 100].map((pct) => {
+                      const pts = SCORE_AXES.map((ax) => {
+                        const [px, py] = polarPoint(135, 95, (pct / 100) * 64, ax.angleDeg);
+                        return `${px.toFixed(1)},${py.toFixed(1)}`;
+                      }).join(" ");
+                      return (
+                        <polygon
+                          key={pct}
+                          points={pts}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeOpacity={0.14}
+                        />
+                      );
+                    })}
+                    {SCORE_AXES.map((ax) => {
+                      const [x2, y2] = polarPoint(135, 95, 64, ax.angleDeg);
+                      const [lx, ly] = polarPoint(135, 95, 82, ax.angleDeg);
+                      return (
+                        <g key={ax.key}>
+                          <line
+                            x1={135}
+                            y1={95}
+                            x2={x2}
+                            y2={y2}
+                            stroke="currentColor"
+                            strokeOpacity={0.16}
+                          />
+                          <text
+                            x={lx}
+                            y={ly + 3}
+                            textAnchor="middle"
+                            className="fill-muted-foreground font-mono text-[9px]"
+                          >
+                            {ax.shortLabel}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    <polygon
+                      points={SCORE_AXES.map((ax) => {
+                        const [px, py] = polarPoint(
+                          135,
+                          95,
+                          (model.breakdown[ax.key] / 100) * 64,
+                          ax.angleDeg,
+                        );
+                        return `${px.toFixed(1)},${py.toFixed(1)}`;
+                      }).join(" ")}
+                      fill="rgba(16, 185, 129, 0.24)"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                    />
+                  </svg>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {breakdownRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="rounded-lg border border-border/60 bg-muted/20 px-2.5 py-1.5"
+                >
+                  <div className="truncate text-[10px] text-muted-foreground">{row.label}</div>
+                  <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
                     {row.value}
-                  </span>
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex h-full flex-col justify-between lg:col-span-5">
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div className="space-y-1">
               <CardTitle>Gateway Telemetry &amp; Verification</CardTitle>
