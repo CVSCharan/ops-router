@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **3-Tier Surface Theme System & Preset Switcher (`index.css`, `page-header.tsx`, `card.tsx`, `App.tsx`):** Separated `--sidebar`, `--background`, `--card`, and `--elevated` surface tokens, added a topbar **Theme Preset** switcher (`Obsidian Emerald`, `Midnight Slate`, `Amber Studio`) alongside Light/Dark mode, de-boxed `PageHeader` into an editorial canvas header, and added top-edge card sheen + translucent glass topbar.
 
 ### Changed
-- **Individual Model Page (`#brain/model/<slug>`):** Replaced the cramped `ModelDetailDialog` trigger in `CatalogBrainView.tsx` with a full-width, deep-linkable `ModelDetailPage.tsx` (`openModelDetail(slug)`) featuring breadcrumb navigation, OpenRouter/Hugging Face-style hero specs, interactive Turn Cost Estimator (`USD`/`INR`), weighted 4-factor score breakdown, real SQLite telemetry + 4-case Smoke Test runner, and full supported parameters.
+- **Individual Model Page (`#brain/model/<slug>`):** Replaced the cramped `ModelDetailDialog` trigger in `CatalogBrainView.tsx` with a full-width, deep-linkable `ModelDetailPage.tsx` (`openModelDetail(slug)`) featuring accessible `Models > All Models > <provider> > <model>` breadcrumbs (no Back button), de-boxed editorial hero header, interactive **Turn Cost Calculator** (`USD`/`INR`), weighted 4-factor score breakdown, **Gateway Telemetry & Verification** (`Verified` / `Run Model Verification`), and **Specifications & Parameters**.
 
 ## [0.5.2] - 2026-12-12
 

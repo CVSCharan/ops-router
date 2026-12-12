@@ -14,6 +14,7 @@ vi.mock("@/lib/useGateway", () => ({
     masterBrain: { usd_inr_rate: 85 },
     profiles: { "router/coding": { model: "anthropic/claude-sonnet-4" } },
     refreshAll: vi.fn(),
+    setBrainSubTab: vi.fn(),
   }),
 }));
 
@@ -103,7 +104,7 @@ describe("ModelDetailPage & ModelCompareDialog", () => {
     expect(screen.getByText("Frontier coding and reasoning model.")).toBeInTheDocument();
     expect(screen.getByText("200k")).toBeInTheDocument();
     expect(screen.getByText("64k")).toBeInTheDocument();
-    expect(screen.getByText("Smoke Passed")).toBeInTheDocument();
+    expect(screen.getByText("Verified")).toBeInTheDocument();
     expect(screen.getByText("90%")).toBeInTheDocument();
   });
 

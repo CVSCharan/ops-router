@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-  ArrowLeft,
   Calculator,
   CheckCircle2,
+  ChevronRight,
   Copy,
   ExternalLink,
   FlaskConical,
@@ -66,26 +66,35 @@ export function ModelDetailPage({
   onUseInChat,
   onSyncCatalog,
 }: ModelDetailPageProps) {
-  const { apiKey, currency, masterBrain, refreshAll } = useGateway();
+  const { apiKey, currency, masterBrain, refreshAll, setBrainSubTab } = useGateway();
   const [presetId, setPresetId] = useState("coding");
   const [smokeBusy, setSmokeBusy] = useState(false);
   const usdInrRate = masterBrain?.usd_inr_rate ?? 84.5;
 
   if (!model) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Models
-        </Button>
+      <div className="space-y-5">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <button
+            type="button"
+            onClick={onBack}
+            className="font-medium transition-colors hover:text-foreground"
+          >
+            Models
+          </button>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span aria-current="page" className="truncate font-mono text-foreground">
+            {slug ?? "Model"}
+          </span>
+        </nav>
         <EmptyState
           icon={Sparkles}
           title={slug ? `Model "${slug}" not in synced catalog` : "No model selected"}
-          description="Sync the live OpenRouter catalog or return to Models to pick a model."
+          description="Sync the live OpenRouter catalog or open Models to choose another model."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button variant="outline" size="sm" onClick={onBack}>
-                Back to Models
+                Browse Top Picks
               </Button>
               {onSyncCatalog && (
                 <Button size="sm" onClick={onSyncCatalog}>
@@ -143,17 +152,38 @@ export function ModelDetailPage({
     }
   }
 
+  const providerSlug = model.id.includes("/") ? model.id.split("/")[0] : "openrouter";
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Button variant="ghost" size="sm" onClick={onBack} className="h-7 gap-1.5 px-2">
-            <ArrowLeft className="h-3.5 w-3.5" />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+        >
+          <button
+            type="button"
+            onClick={onBack}
+            className="font-medium transition-colors hover:text-foreground"
+          >
             Models
-          </Button>
-          <span>/</span>
-          <span className="font-mono text-foreground">{model.id}</span>
-        </div>
+          </button>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <button
+            type="button"
+            onClick={() => setBrainSubTab?.("catalog")}
+            className="font-medium transition-colors hover:text-foreground"
+          >
+            All Models
+          </button>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span className="font-mono text-muted-foreground">{providerSlug}</span>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span aria-current="page" className="truncate font-medium text-foreground">
+            {model.name}
+          </span>
+        </nav>
+
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={inCompare ? "secondary" : "outline"}
@@ -161,7 +191,7 @@ export function ModelDetailPage({
             onClick={() => onToggleCompare(model.id)}
           >
             <Scale className="h-3.5 w-3.5" />
-            {inCompare ? "In Compare" : "Add to Compare"}
+            {inCompare ? "In Compare" : "Compare"}
           </Button>
           {apiKey && (
             <Select
@@ -178,8 +208,8 @@ export function ModelDetailPage({
                 }
               }}
             >
-              <SelectTrigger className="h-8 w-40 font-mono text-[11px]" aria-label="Set for profile">
-                <SelectValue placeholder="Set for Profile..." />
+              <SelectTrigger className="h-8 w-44 font-mono text-[11px]" aria-label="Assign to route">
+                <SelectValue placeholder="Assign to Route..." />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="router/coding">router/coding</SelectItem>
@@ -198,21 +228,27 @@ export function ModelDetailPage({
         </div>
       </div>
 
-      <Card className="p-5 space-y-4">
+      <header className="space-y-4 border-b border-border/60 pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              {model.is_free && <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />}
-              <h2 className="text-lg font-semibold tracking-tight">{model.name}</h2>
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
+                {providerSlug}
+              </span>
               <Badge variant="secondary" className="font-mono text-[10px]">
                 {model.level}
               </Badge>
               <Badge variant={model.is_free ? "success" : "outline"} className="font-mono text-[10px]">
                 {model.is_free ? (currency === "INR" ? "FREE ₹0" : "FREE $0") : "PAID"}
               </Badge>
+              {releaseDate && (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Released {releaseDate}
+                </span>
+              )}
             </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{model.name}</h1>
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
-              <span className="font-mono">{model.id}</span>
               <button
                 type="button"
                 aria-label={`Copy ${model.id}`}
@@ -220,27 +256,26 @@ export function ModelDetailPage({
                   navigator.clipboard.writeText(model.id);
                   toast.success(`Copied ${model.id}`);
                 }}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:bg-accent"
               >
-                <Copy className="h-3 w-3" />
-                Copy
+                <span>{model.id}</span>
+                <Copy className="h-3 w-3 text-muted-foreground" />
               </button>
               <a
                 href={`https://openrouter.ai/${model.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-emerald-600 hover:underline dark:text-emerald-400"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
               >
                 OpenRouter <ExternalLink className="h-3 w-3" />
               </a>
-              {releaseDate && <span className="font-mono text-[11px]">· Released {releaseDate}</span>}
             </div>
           </div>
-          <div className="text-right">
+          <div className="rounded-xl border border-border/70 bg-card px-4 py-2.5 text-right">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Weighted Score
+              Composite Score
             </div>
-            <div className="font-mono text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <div className="font-mono text-2xl font-bold tabular-nums text-primary">
               {model.master_score}
               <span className="text-xs font-normal text-muted-foreground"> / 100</span>
             </div>
@@ -248,11 +283,13 @@ export function ModelDetailPage({
         </div>
 
         {model.description && (
-          <p className="text-xs leading-relaxed text-muted-foreground">{model.description}</p>
+          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+            {model.description}
+          </p>
         )}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-lg border border-border bg-muted/25 p-3">
+        <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
+          <div className="rounded-xl border border-border/70 bg-card p-3.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               Context Window
             </div>
@@ -260,7 +297,7 @@ export function ModelDetailPage({
               {fmtTokens(model.context_length)}
             </div>
           </div>
-          <div className="rounded-lg border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-border/70 bg-card p-3.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               Max Output
             </div>
@@ -268,7 +305,7 @@ export function ModelDetailPage({
               {fmtTokens(model.max_completion_tokens)}
             </div>
           </div>
-          <div className="rounded-lg border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-border/70 bg-card p-3.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               Input / 1M ({currency})
             </div>
@@ -276,7 +313,7 @@ export function ModelDetailPage({
               {formatPrice1M(model.prompt_usd_1m, model.prompt_inr_1m, currency, usdInrRate)}
             </div>
           </div>
-          <div className="rounded-lg border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-border/70 bg-card p-3.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               Output / 1M ({currency})
             </div>
@@ -285,14 +322,14 @@ export function ModelDetailPage({
             </div>
           </div>
         </div>
-      </Card>
+      </header>
 
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
-              <Calculator className="h-4 w-4 text-emerald-500" />
-              Turn Cost Estimator ({currency})
+              <Calculator className="h-4 w-4 text-primary" />
+              Turn Cost Calculator ({currency})
             </CardTitle>
             <CardDescription>
               Preview real request cost using current OpenRouter per-1M pricing.
@@ -373,14 +410,14 @@ export function ModelDetailPage({
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div className="space-y-1">
-              <CardTitle>Local Gateway Telemetry</CardTitle>
+              <CardTitle>Gateway Telemetry &amp; Verification</CardTitle>
               <CardDescription>
-                Real calls, fallbacks, and 4-case verification recorded in your local SQLite DB.
+                Live calls, fallbacks, and 4-case verification recorded in local SQLite.
               </CardDescription>
             </div>
             {smokePassed ? (
               <Badge variant="success" className="gap-1 font-mono text-[10px]">
-                <CheckCircle2 className="h-3 w-3" /> Smoke Passed
+                <CheckCircle2 className="h-3 w-3" /> Verified
               </Badge>
             ) : (
               <Badge variant="outline" className="gap-1 font-mono text-[10px]">
@@ -424,7 +461,7 @@ export function ModelDetailPage({
                   ) : (
                     <FlaskConical className="h-3.5 w-3.5 text-emerald-500" />
                   )}
-                  {smokeBusy ? "Running 4-Case Test..." : "Run 4-Case Smoke Test"}
+                  {smokeBusy ? "Verifying Model..." : "Run Model Verification"}
                 </Button>
               </div>
             )}
@@ -434,7 +471,7 @@ export function ModelDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Technical Specifications &amp; Supported Parameters</CardTitle>
+          <CardTitle>Specifications &amp; Parameters</CardTitle>
           <CardDescription>
             Modalities, tokenizer, and OpenRouter API parameters advertised by this model.
           </CardDescription>
