@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-12
+
 ### Added
 - **Diagnostics Bundle & FinOps Markdown Report (`src/cli.py`, `FinOpsInsights.tsx`):** Added `orp-gateway doctor --bundle` to export a secret-redacted JSON diagnostics bundle (`data/orp-diagnostics.json`) for issue reporting, plus 1-click **Export Report (.md)** in **Usage & Budget → Analytics** (`96` pytest passed).
 - **Workspace-Scoped Spend Attribution (`src/db.py`, `useParallelTasks.ts`, `ChatView.tsx`, `FinOpsInsights.tsx`):** Web Chat now tags requests with the active Workspace name (`X-Orp-Repo`), and `GET /api/analytics/insights` + **Usage & Budget → Analytics** aggregate and display **Workspace / Repo** spend (`95` pytest passed).

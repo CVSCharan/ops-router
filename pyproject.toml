@@ -1,6 +1,6 @@
 [project]
 name = "orp-gateway"
-version = "0.5.2"
+version = "0.5.3"
 description = "Local OpenAI-compatible smart-routing gateway for VS Code agents backed by OpenRouter"
 readme = "docs/README.md"
 requires-python = ">=3.11"
