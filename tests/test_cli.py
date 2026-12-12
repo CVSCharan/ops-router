@@ -81,3 +81,32 @@ def test_spend_cli_outputs_sqlite_summary(
     assert "Spent: $0.0025 / $15.00" in out
     assert "Cached: 150" in out
     assert "router/coding" in out
+
+
+def test_doctor_bundle_redacts_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log_dir = tmp_path / "logs"
+    log_dir.mkdir(parents=True)
+    (log_dir / "gateway.log").write_text(
+        "INFO leaked sk-or-v1-secret1234567890abcdef and gw-secret-key\n",
+        encoding="utf-8",
+    )
+    orig_settings = cli.Settings
+    monkeypatch.setattr(
+        cli,
+        "Settings",
+        lambda _env_file=None: orig_settings(
+            data_dir=tmp_path / "data",
+            db_path=tmp_path / "data" / "gateway.db",
+            usage_log_path=log_dir / "usage.jsonl",
+            gateway_api_key="gw-secret-key",
+        ),
+    )
+    monkeypatch.setattr(cli, "_check_port_free", lambda _host, _port: True)
+    out_file = tmp_path / "diag.json"
+    rc = cli.cmd_doctor(repo_root=tmp_path, bundle=True, bundle_out=out_file)
+    assert rc == 0
+    content = out_file.read_text(encoding="utf-8")
+    assert "sk-or-v1-" not in content
+    assert "gw-secret-key" not in content
+    assert "[REDACTED_SECRET]" in content
+    assert "[REDACTED_LOCAL_KEY]" in content

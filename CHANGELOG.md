@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Diagnostics Bundle & FinOps Markdown Report (`src/cli.py`, `FinOpsInsights.tsx`):** Added `orp-gateway doctor --bundle` to export a secret-redacted JSON diagnostics bundle (`data/orp-diagnostics.json`) for issue reporting, plus 1-click **Export Report (.md)** in **Usage & Budget → Analytics** (`96` pytest passed).
 - **Workspace-Scoped Spend Attribution (`src/db.py`, `useParallelTasks.ts`, `ChatView.tsx`, `FinOpsInsights.tsx`):** Web Chat now tags requests with the active Workspace name (`X-Orp-Repo`), and `GET /api/analytics/insights` + **Usage & Budget → Analytics** aggregate and display **Workspace / Repo** spend (`95` pytest passed).
 - **OpenAI `/v1/responses` Adapter & OpenCode/Codex Setup (`src/responses_adapter.py`, `ide/opencode-setup.md`, `ConnectGuide.tsx`):** Added native `/v1/responses` translation (streaming + `tool_calls`) for **OpenCode** (`opencode.json`) and **Codex CLI**, plus a new **OpenCode · Codex** tab in **IDE Setup** (`94` pytest passed).
 - **Top Picks Split Model Inspector (`TopModelInspector.tsx`):** Replaced the bottom graph on `#brain/top` with an animated left-half split inspector (`slide-in-from-left-4`) triggered by clicking any Top-5 model card, displaying full model specs, quick actions, and a toggleable **Dotted-Matrix Battery Charge Chart** + **4-Factor Morphing Radar** against the category Top-5 average (`TopModelInspector.test.tsx`).

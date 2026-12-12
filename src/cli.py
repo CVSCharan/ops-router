@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import os
+import platform
 import secrets
 import socket
 import sys
@@ -20,6 +22,7 @@ from src import (
     db,
     master_brain,
     mcp_server,
+    secret_guard,
     service,
     smoke_test,
     sync_models,
@@ -122,6 +125,8 @@ def cmd_doctor(
     repo_root: Path | None = None,
     check_network: bool = False,
     port: int = 4000,
+    bundle: bool = False,
+    bundle_out: Path | None = None,
 ) -> int:
     """Run local environment diagnostics (network check is opt-in via --network)."""
     root = repo_root if repo_root is not None else BASE_DIR
@@ -167,6 +172,47 @@ def cmd_doctor(
         if not ok and name not in {"openrouter_key_set", "env_file_present"}:
             all_ok = False
         print(f"[{status}] {name}: {detail}")
+
+    if bundle:
+        log_file = settings.usage_log_path.parent / "gateway.log"
+        log_tail: list[str] = []
+        if log_file.exists():
+            raw_lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+            for line in raw_lines:
+                cleaned, _ = secret_guard.redact_text(line)
+                if settings.gateway_api_key and settings.gateway_api_key in cleaned:
+                    cleaned = cleaned.replace(settings.gateway_api_key, "[REDACTED_LOCAL_KEY]")
+                log_tail.append(cleaned)
+        profiles = {
+            role: {"model": cfg.model, "fallbacks": cfg.fallbacks, "max_tokens": cfg.max_tokens}
+            for role, cfg in load_profiles().items()
+        }
+        spend = db.get_spend_summary(
+            settings.db_path,
+            soft_alert_usd=settings.soft_alert_usd,
+            hard_cap_usd=settings.monthly_cap_usd,
+        )
+        payload = {
+            "platform": platform.platform(),
+            "python": sys.version.split()[0],
+            "checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in checks],
+            "spend": {
+                "month": spend["month"],
+                "spent_usd": spend["spent_usd"],
+                "hard_cap_usd": spend["hard_cap_usd"],
+                "total_requests": spend["total_requests"],
+            },
+            "profiles": profiles,
+            "log_tail": log_tail,
+        }
+        out_path = (
+            bundle_out
+            if bundle_out is not None
+            else settings.data_dir / "orp-diagnostics.json"
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        print(f"[BUNDLE] Sanitized diagnostics written to {out_path}")
 
     return 0 if all_ok else 1
 
@@ -471,6 +517,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Opt-in check for OpenRouter API reachability",
     )
+    doc_p.add_argument(
+        "--bundle",
+        action="store_true",
+        help="Write a sanitized JSON diagnostics bundle (secrets redacted)",
+    )
+    doc_p.add_argument(
+        "--bundle-out",
+        type=Path,
+        default=None,
+        help="Optional output path for --bundle (default: data/orp-diagnostics.json)",
+    )
 
     spend_p = sub.add_parser("spend", help="Show monthly FinOps spend and token telemetry")
     spend_p.add_argument("--month", default=None, help="UTC month (YYYY-MM), defaults to current")
@@ -547,7 +604,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "serve":
         return cmd_serve(host=args.host, port=args.port)
     if args.command == "doctor":
-        return cmd_doctor(check_network=args.network, port=args.port)
+        return cmd_doctor(
+            check_network=args.network,
+            port=args.port,
+            bundle=args.bundle,
+            bundle_out=args.bundle_out,
+        )
     if args.command == "spend":
         return cmd_spend(month=args.month, live=args.live)
     if args.command == "sync-models":

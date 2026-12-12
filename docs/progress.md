@@ -128,6 +128,7 @@
 - [x] **M17a (`/v1/responses` Adapter & OpenCode Setup):** Added `src/responses_adapter.py` + `POST /v1/responses` in `src/gateway.py` (streaming + tool calls), added **OpenCode · Codex** tab to `ConnectGuide.tsx` and `ide/opencode-setup.md`, and retired obsolete `ModelDetailDialog.tsx` (`94` pytest + `8` Vitest passed).
 - [x] **M17b (Workspace-Scoped Spend Attribution):** Tagged Web Chat streams with `X-Orp-Repo` (active Workspace name), added `by_workspace` aggregation to `db.get_finops_insights`, and rendered the **Workspace / Repo** spend table in `FinOpsInsights.tsx` (`test_finops_insights_by_workspace`, `95` pytest + `8` Vitest passed).
 - [x] **M17c (ModelDetailPage Breadcrumbs & Editorial Header Polish):** Replaced Back buttons with accessible `Models > All Models > <provider> > <model>` breadcrumbs (`aria-label="Breadcrumb"`), de-boxed the hero header, and standardized section labels (`Composite Score`, `Turn Cost Calculator`, `Gateway Telemetry & Verification`, `Specifications & Parameters`).
+- [x] **M17d (Sanitized Diagnostics Bundle & FinOps Markdown Report):** Added `orp-gateway doctor --bundle` (`secret_guard`-redacted JSON diagnostics) and 1-click **Export Report (.md)** in `FinOpsInsights.tsx` (`test_doctor_bundle_redacts_secrets`, `96` pytest + `8` Vitest passed).
 
 ---
 
