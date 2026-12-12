@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -279,3 +280,72 @@ def get_master_brain_snapshot(settings: Settings) -> dict[str, Any]:
         },
         "categories": {cat: {"available_count": 0, "top": [], "catalog": []} for cat in CATEGORIES},
     }
+
+
+_ENDPOINTS_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_ENDPOINTS_TTL_SECONDS = 300.0
+
+
+def _to_1m_usd(raw_price: Any) -> float:
+    try:
+        return round(float(raw_price or 0.0) * 1_000_000, 4)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def fetch_model_endpoints(
+    settings: Settings,
+    model_id: str,
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, Any]:
+    """Fetch live OpenRouter provider endpoints, quantization, and status for a model."""
+    clean_id = model_id.strip()
+    if "/" not in clean_id:
+        return {"model": clean_id, "endpoints": []}
+
+    base_slug = clean_id.split(":", 1)[0]
+    cache_key = f"{base_slug}:{settings.usd_inr_rate}"
+    now = time.monotonic()
+    cached = _ENDPOINTS_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _ENDPOINTS_TTL_SECONDS and transport is None:
+        return cached[1]
+
+    url = f"{settings.openrouter_base_url.rstrip('/')}/models/{base_slug}/endpoints"
+    try:
+        with httpx.Client(timeout=8.0, transport=transport) as client:
+            resp = client.get(url)
+        if resp.status_code != 200:
+            return {"model": clean_id, "endpoints": [], "status": resp.status_code}
+        payload = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"model": clean_id, "endpoints": [], "error": str(exc)}
+
+    raw_endpoints = (payload.get("data") or {}).get("endpoints") or []
+    rate = settings.usd_inr_rate
+    items: list[dict[str, Any]] = []
+    for ep in raw_endpoints:
+        if not isinstance(ep, dict):
+            continue
+        pricing = ep.get("pricing") or {}
+        p_usd = _to_1m_usd(pricing.get("prompt"))
+        c_usd = _to_1m_usd(pricing.get("completion"))
+        items.append(
+            {
+                "provider_name": str(ep.get("provider_name") or ep.get("name") or "Unknown"),
+                "name": str(ep.get("name") or ""),
+                "quantization": str(ep.get("quantization") or "—"),
+                "status": ep.get("status"),
+                "context_length": int(ep.get("context_length") or 0),
+                "max_completion_tokens": ep.get("max_completion_tokens"),
+                "prompt_usd_1m": p_usd,
+                "completion_usd_1m": c_usd,
+                "prompt_inr_1m": round(p_usd * rate, 2),
+                "completion_inr_1m": round(c_usd * rate, 2),
+            }
+        )
+
+    result = {"model": clean_id, "endpoints": items}
+    if transport is None:
+        _ENDPOINTS_CACHE[cache_key] = (now, result)
+    return result

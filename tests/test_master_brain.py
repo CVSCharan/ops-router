@@ -9,6 +9,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from src import cli, gateway, master_brain
+from src.config import Settings
 
 
 def _sample_catalog() -> dict:
@@ -153,3 +154,40 @@ def test_score_model_includes_detail_and_telemetry_metadata() -> None:
         "loops": 0,
         "smoke_passed": True,
     }
+
+
+def test_fetch_model_endpoints_parses_providers(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/models/qwen/qwen3.7-flash/endpoints")
+        return httpx.Response(
+            200,
+            json={
+                "data": {
+                    "id": "qwen/qwen3.7-flash",
+                    "endpoints": [
+                        {
+                            "name": "Alibaba | qwen3.7-flash",
+                            "provider_name": "Alibaba",
+                            "quantization": "bf16",
+                            "status": 0,
+                            "context_length": 1000000,
+                            "max_completion_tokens": 32768,
+                            "pricing": {"prompt": "0.00000003", "completion": "0.00000013"},
+                        }
+                    ],
+                }
+            },
+        )
+
+    settings = Settings(data_dir=tmp_path / "data", usd_inr_rate=85.0)
+    res = master_brain.fetch_model_endpoints(
+        settings,
+        "qwen/qwen3.7-flash:free",
+        transport=httpx.MockTransport(handler),
+    )
+    assert res["model"] == "qwen/qwen3.7-flash:free"
+    assert len(res["endpoints"]) == 1
+    assert res["endpoints"][0]["provider_name"] == "Alibaba"
+    assert res["endpoints"][0]["quantization"] == "bf16"
+    assert res["endpoints"][0]["prompt_usd_1m"] == 0.03
+    assert res["endpoints"][0]["prompt_inr_1m"] == 2.55

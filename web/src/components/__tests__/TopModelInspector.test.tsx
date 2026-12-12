@@ -53,9 +53,9 @@ const SAMPLE_MODELS: MasterBrainModel[] = [
 ];
 
 describe("TopModelInspector", () => {
-  it("renders dotted battery matrix and switches to 4-factor radar", () => {
+  it("renders dotted battery matrix, switches to radar, and toggles Compare Top 2", () => {
     const onOpenFullPage = vi.fn();
-    const onClose = vi.fn();
+    const onSelectModel = vi.fn();
 
     render(
       <TopModelInspector
@@ -65,10 +65,10 @@ describe("TopModelInspector", () => {
         currency="USD"
         usdInrRate={84.5}
         inCompare={false}
+        onSelectModel={onSelectModel}
         onToggleCompare={vi.fn()}
         onUseInChat={vi.fn()}
         onOpenFullPage={onOpenFullPage}
-        onClose={onClose}
       />,
     );
 
@@ -81,10 +81,10 @@ describe("TopModelInspector", () => {
       screen.getByRole("img", { name: "Claude Sonnet 4 4-factor radar chart" }),
     ).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Compare Top 2" }));
+    expect(screen.getByText("DeepSeek V3 Free")).toBeTruthy();
+
     fireEvent.click(screen.getByRole("button", { name: /Full Specs/i }));
     expect(onOpenFullPage).toHaveBeenCalledWith("anthropic/claude-sonnet-4");
-
-    fireEvent.click(screen.getByRole("button", { name: "Close model inspector" }));
-    expect(onClose).toHaveBeenCalled();
   });
 });

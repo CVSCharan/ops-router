@@ -139,6 +139,9 @@
 - [x] **M19 (Full-Stack Bundle E2E & `v0.5.4` Wheel Release):** Added `tests/test_e2e_bundle.py` (`97` pytest + `11` Vitest passed), bumped `pyproject.toml` + `uv.lock` to `0.5.4`, promoted `CHANGELOG.md` `[0.5.4]`, and tagged `v0.5.4` to trigger `.github/workflows/release.yml`.
 - [x] **M19b (Zero-Clone `uv tool install` & Clean-Machine Acceptance):** Added `.env` template fallback to `cmd_init` (`src/cli.py`), verified `uv build` (`.whl` + `.tar.gz`), documented `uv tool install` in `README.md`, and added `tests/test_clean_acceptance.py` (`98` pytest + `11` Vitest passed).
 
+### Phase 20: Always-On Top Picks Cockpit, Right-Half Compare & Live Endpoints (Completed)
+- [x] **M20 (Live Provider Endpoints + Right-Half Compare + Default Cockpit):** Auto-selected `#1` on `#brain/top` (with mobile rank pills), added **`Inspect` | `Compare Top 5`** tabs in `TopModelInspector.tsx`, and added `GET /api/master-brain/endpoints` (`fetch_model_endpoints`, `test_fetch_model_endpoints_parses_providers`, `99` pytest + `11` Vitest passed).
+
 ---
 
 ## Decision Log

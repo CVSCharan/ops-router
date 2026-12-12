@@ -1304,6 +1304,16 @@ def api_refresh_master_brain() -> dict[str, Any]:
     )
 
 
+@app.get("/api/master-brain/endpoints", dependencies=[Depends(_verify_auth)])
+def api_master_brain_endpoints(model: str) -> dict[str, Any]:
+    """Return live OpenRouter provider endpoints, quantization, and status for a model."""
+    return master_brain.fetch_model_endpoints(
+        settings,
+        model,
+        transport=app.state.sync_transport,
+    )
+
+
 app.include_router(routes_workspace.build_workspace_router(_verify_auth))
 app.include_router(routes_hermes.build_hermes_router(_verify_auth))
 

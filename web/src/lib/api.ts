@@ -319,6 +319,24 @@ export interface MasterBrainModel {
   };
 }
 
+export interface ModelEndpointItem {
+  provider_name: string;
+  name: string;
+  quantization: string;
+  status?: number | null;
+  context_length: number;
+  max_completion_tokens?: number | null;
+  prompt_usd_1m: number;
+  completion_usd_1m: number;
+  prompt_inr_1m: number;
+  completion_inr_1m: number;
+}
+
+export interface ModelEndpointsResponse {
+  model: string;
+  endpoints: ModelEndpointItem[];
+}
+
 export interface MasterBrainResponse {
   refreshed_at: string | null;
   total_models: number;
