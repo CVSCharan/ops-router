@@ -83,6 +83,7 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
   const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
   const [focusedChartModelId, setFocusedChartModelId] = useState<string | null>(null);
+  const [hoveredChartModelId, setHoveredChartModelId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -447,20 +448,25 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                         })}
                       </div>
 
-                      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-                        {/* Left (Desktop): Compact Top-5 Leaderboard */}
-                        <div className="hidden space-y-2 lg:col-span-5 lg:block">
+                      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+                        {/* Left (Desktop): Equal-Height Top-5 Leaderboard */}
+                        <div className="hidden lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:gap-2.5">
                           {catBlock.top.map((m, idx) => {
                             const isSelected = m.id === inspectedModel.id;
+                            const isHovered = m.id === hoveredChartModelId;
                             return (
                               <button
                                 key={m.id}
                                 type="button"
+                                onMouseEnter={() => setHoveredChartModelId(m.id)}
+                                onMouseLeave={() => setHoveredChartModelId(null)}
                                 onClick={() => setFocusedChartModelId(m.id)}
-                                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all ${
+                                className={`flex flex-1 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all ${
                                   isSelected
                                     ? "border-primary bg-primary/[0.08] ring-1 ring-primary/35"
-                                    : "border-border/75 bg-card/70 hover:border-foreground/25 hover:bg-card"
+                                    : isHovered
+                                      ? "border-primary/60 bg-primary/[0.04]"
+                                      : "border-border/75 bg-card/70 hover:border-foreground/25 hover:bg-card"
                                 }`}
                               >
                                 <div className="min-w-0 space-y-1">
@@ -505,13 +511,15 @@ export function CatalogBrainView({ apiKey, onUpdated, onUseInChat }: CatalogBrai
                           })}
                         </div>
 
-                        {/* Right: Animated Model Details, Live Providers & Compare Panel */}
+                        {/* Right: Equal-Height Animated Model Details, Trading Chart & Compare Panel */}
                         <div className="lg:col-span-7">
                           <TopModelInspector
                             apiKey={apiKey}
                             model={inspectedModel}
                             rankIndex={inspectedIdx}
                             allTopModels={catBlock.top}
+                            hoveredModelId={hoveredChartModelId}
+                            onHoverModel={setHoveredChartModelId}
                             currency={currency}
                             usdInrRate={usdInrRate}
                             inCompare={compareIds.includes(inspectedModel.id)}

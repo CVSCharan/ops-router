@@ -53,7 +53,7 @@ const SAMPLE_MODELS: MasterBrainModel[] = [
 ];
 
 describe("TopModelInspector", () => {
-  it("renders dotted battery matrix, switches to radar, and toggles Compare Top 2", () => {
+  it("renders 5-model Trading Chart by default and switches modes cleanly", () => {
     const onOpenFullPage = vi.fn();
     const onSelectModel = vi.fn();
 
@@ -72,6 +72,9 @@ describe("TopModelInspector", () => {
       />,
     );
 
+    expect(screen.getByRole("img", { name: "Top 5 models trading comparison chart" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Battery Matrix" }));
     expect(
       screen.getByRole("img", { name: "Claude Sonnet 4 dotted battery matrix chart" }),
     ).toBeTruthy();
@@ -86,5 +89,24 @@ describe("TopModelInspector", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Full Specs/i }));
     expect(onOpenFullPage).toHaveBeenCalledWith("anthropic/claude-sonnet-4");
+  });
+
+  it("highlights hovered model preview live", () => {
+    render(
+      <TopModelInspector
+        model={SAMPLE_MODELS[0]}
+        rankIndex={0}
+        allTopModels={SAMPLE_MODELS}
+        hoveredModelId={SAMPLE_MODELS[1].id}
+        currency="USD"
+        usdInrRate={84.5}
+        inCompare={false}
+        onToggleCompare={vi.fn()}
+        onOpenFullPage={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Hover Preview")).toBeTruthy();
+    expect(screen.getByText("DeepSeek V3 Free")).toBeTruthy();
   });
 });
